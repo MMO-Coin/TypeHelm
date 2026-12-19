@@ -1,4 +1,4 @@
-// The editor plugin: TypeSOL's diagnostics through a real TypeScript language service, for the editor's text.
+// The editor plugin: TypeHelm's diagnostics through a real TypeScript language service, for the editor's text.
 import { createRequire } from "node:module";
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -10,11 +10,11 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const require = createRequire(import.meta.url);
-type PluginLS = ts.LanguageService & { typesolReady(): Promise<unknown> };
+type PluginLS = ts.LanguageService & { typehelmReady(): Promise<unknown> };
 const plugin = require("../../ts-plugin/index.js") as (m: { typescript: typeof ts }) => { create(info: unknown): PluginLS };
 
 function project() {
-  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "typesol-plugin-")));
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "typehelm-plugin-")));
   expect(spawnSync("node", [path.join(ROOT, "dist/cli.js"), "init", ".", "--name", "app"], { cwd: dir }).status).toBe(0);
   // init sets VS Code up to use the workspace's TypeScript, which loads tsconfig plugins.
   expect(JSON.parse(readFileSync(path.join(dir, ".vscode/settings.json"), "utf8"))).toMatchObject({ "typescript.tsdk": "node_modules/typescript/lib" });
@@ -25,7 +25,7 @@ function project() {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
-    paths: { typesol: [path.join(ROOT, "lib/typesol.d.ts")] },
+    paths: { typehelm: [path.join(ROOT, "lib/typesol.d.ts")] },
     noEmit: true,
     types: [],
     lib: ["lib.es2022.d.ts"], // no DOM: `window` and `document` are unknown names, as in a program
@@ -34,25 +34,25 @@ function project() {
   const host: ts.LanguageServiceHost = {
     getCompilationSettings: () => options,
     getScriptFileNames: () => [...texts.keys()],
-    getScriptVersion: (f) => String(versions.get(f) ?? 0),
+    getScriptVersion: (f) => String(versions.get(path.normalize(f)) ?? 0),
     getScriptSnapshot: (f) => {
-      const t = texts.get(f) ?? ts.sys.readFile(f);
+      const t = texts.get(path.normalize(f)) ?? ts.sys.readFile(f);
       return t === undefined ? undefined : ts.ScriptSnapshot.fromString(t);
     },
     getCurrentDirectory: () => dir,
     getDefaultLibFileName: (o) => ts.getDefaultLibFilePath(o),
-    fileExists: (f) => texts.has(f) || ts.sys.fileExists(f),
-    readFile: (f) => texts.get(f) ?? ts.sys.readFile(f),
+    fileExists: (f) => texts.has(path.normalize(f)) || ts.sys.fileExists(f),
+    readFile: (f) => texts.get(path.normalize(f)) ?? ts.sys.readFile(f),
   };
   const ls = plugin({ typescript: ts }).create({ languageService: ts.createLanguageService(host), project: { projectService: { logger: { info() {} } } } });
   const edit = (f: string, text: string) => {
     texts.set(f, text);
-    versions.set(f, (versions.get(f) ?? 0) + 1);
+    versions.set(f, (versions.get(path.normalize(f)) ?? 0) + 1);
   };
   return { dir, file, ls, edit, text: () => texts.get(file)! };
 }
 
-describe("typesol/ts-plugin", () => {
+describe("typehelm/ts-plugin", () => {
   it("adds nothing for a valid program", () => {
     const p = project();
     expect(p.ls.getSemanticDiagnostics(p.file)).toEqual([]);
@@ -66,13 +66,13 @@ describe("typesol/ts-plugin", () => {
     const diags = p.ls.getSemanticDiagnostics(p.file);
     // A floating-point literal, at the literal.
     expect(diags.map((d) => String(d.messageText))).toEqual([expect.stringMatching(/no floating-point numbers/)]);
-    expect(diags[0]).toMatchObject({ source: "typesol", code: 9900, category: ts.DiagnosticCategory.Error });
+    expect(diags[0]).toMatchObject({ source: "typehelm", code: 9900, category: ts.DiagnosticCategory.Error });
     expect(bad.slice(diags[0].start!, diags[0].start! + diags[0].length!)).toBe("1.5"); // the whole construct
   });
 
   it("checks in the editor's process once the compiler has loaded, with the same result", async () => {
     const p = project();
-    await p.ls.typesolReady();
+    await p.ls.typehelmReady();
     p.edit(p.file, p.text().replace("counter.count += by;", "const rate = 1.5;\n  counter.count += by;"));
     const started = performance.now();
     const diags = p.ls.getSemanticDiagnostics(p.file);
@@ -82,14 +82,14 @@ describe("typesol/ts-plugin", () => {
 
   it("shows a refusal in a file the entry imports, for its unsaved text", async () => {
     const p = project();
-    await p.ls.typesolReady();
+    await p.ls.typehelmReady();
     const helper = path.join(p.dir, "programs/math.ts");
-    writeFileSync(helper, `import { type u64 } from "typesol";\nexport function double(x: u64): u64 {\n  return x * 2n;\n}\n`);
+    writeFileSync(helper, `import { type u64 } from "typehelm";\nexport function double(x: u64): u64 {\n  return x * 2n;\n}\n`);
     p.edit(helper, readFileSync(helper, "utf8"));
     p.edit(p.file, `import { double } from "./math";\n${p.text().replace("counter.count += by;", "counter.count += double(by);")}`);
     expect(p.ls.getSemanticDiagnostics(helper)).toEqual([]);
     // Unsaved: a construct the compiler refuses, in the helper.
-    p.edit(helper, `import { type u64 } from "typesol";\nexport function double(x: u64): u64 {\n  const half = 0.5;\n  return x * 2n;\n}\n`);
+    p.edit(helper, `import { type u64 } from "typehelm";\nexport function double(x: u64): u64 {\n  const half = 0.5;\n  return x * 2n;\n}\n`);
     const diags = p.ls.getSemanticDiagnostics(helper);
     expect(diags.map((d) => String(d.messageText))).toEqual([expect.stringMatching(/no floating-point numbers/)]);
     expect(p.ls.getSemanticDiagnostics(p.file)).toEqual([]); // reported where it is, not in the entry
@@ -100,25 +100,25 @@ describe("typesol/ts-plugin", () => {
     p.edit(p.file, p.text().replace("counter.count += by;", "counter.count += 1;")); // a TypeScript error (number vs bigint)
     const diags = p.ls.getSemanticDiagnostics(p.file);
     expect(diags.length).toBeGreaterThan(0);
-    expect(diags.every((d) => d.source !== "typesol")).toBe(true);
+    expect(diags.every((d) => d.source !== "typehelm")).toBe(true);
     const helper = path.join(p.dir, "programs/math.ts");
-    p.edit(helper, `import { type u64 } from "typesol";\nexport const f = (x: u64) => x;\n`);
+    p.edit(helper, `import { type u64 } from "typehelm";\nexport const f = (x: u64) => x;\n`);
     expect(p.ls.getSemanticDiagnostics(helper)).toEqual([]);
   });
 
   it("adds the CLI's hint under a TypeScript error in a program file", async () => {
     const p = project();
-    await p.ls.typesolReady();
+    await p.ls.typehelmReady();
     p.edit(p.file, p.text().replace("counter.count += by;", "counter.count += 1;"));
     const diags = p.ls.getSemanticDiagnostics(p.file);
     const text = diags.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")).join("\n");
-    expect(text).toMatch(/cannot be applied[\s\S]*hint: integers .* are bigint in TypeSOL: write 1n/);
-    expect(diags.every((d) => d.source !== "typesol")).toBe(true); // still TypeScript's error, with its code
+    expect(text).toMatch(/cannot be applied[\s\S]*hint: integers .* are bigint in TypeHelm: write 1n/);
+    expect(diags.every((d) => d.source !== "typehelm")).toBe(true); // still TypeScript's error, with its code
   });
 
   it("replaces TypeScript's message as the CLI does, also for a name the CLI gives no hint for", async () => {
     const p = project();
-    await p.ls.typesolReady();
+    await p.ls.typehelmReady();
     for (const [code, message] of [
       ['window.alert("x");', "'window' does not exist in a Solana program"],
       ['document.title = "x";', "'document' does not exist in a Solana program"],

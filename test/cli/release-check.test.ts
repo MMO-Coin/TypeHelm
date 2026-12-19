@@ -115,7 +115,7 @@ describe("release check", () => {
     expect(bad.stdout).toContain(`shasum: published ${"0".repeat(40)}, recorded ${SHASUM_0_43_0}`);
     const none = spawnSync("node", [SCRIPT, "9.9.9", "--verify", "--shasum", SHASUM_0_43_0], { encoding: "utf8" });
     expect(none.status).toBe(1);
-    expect(none.stderr).toMatch(/releases\/9\.9\.9\.json does not exist/);
+    expect(none.stderr.replaceAll("\\", "/")).toMatch(/releases\/9\.9\.9\.json does not exist/);
     expect(spawnSync("node", [SCRIPT], { encoding: "utf8" }).stderr).toMatch(/usage: node scripts\/release-check\.ts <version>/);
   });
 });

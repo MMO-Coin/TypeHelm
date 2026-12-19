@@ -1,5 +1,5 @@
 /**
- * `typesol/testing`: test a project's program in LiteSVM (an in-process Solana runtime) without the boilerplate.
+ * `typehelm/testing`: test a project's program in LiteSVM (an in-process Solana runtime) without the boilerplate.
  *
  *   const t = await testProgram("counter", import.meta.url);
  *   const alice = await t.wallet();
@@ -216,8 +216,8 @@ const EVENT_IX_TAG = Buffer.from([0xe4, 0x45, 0xa5, 0x2e, 0x51, 0xcb, 0x9a, 0x1d
 export async function testProgram(program: string, from: string | URL): Promise<TestProgram> {
   const start = typeof from === "string" && !from.startsWith("file:") ? from : path.dirname(fileURLToPath(from));
   const ws = findWorkspace(start);
-  if (!ws) throw new Error(`no typesol.json at or above ${start}`);
-  if (!ws.programs[program]) throw new Error(`typesol.json has no program "${program}" (it has ${Object.keys(ws.programs).join(", ")})`);
+  if (!ws) throw new Error(`no typehelm.json or typesol.json at or above ${start}`);
+  if (!ws.programs[program]) throw new Error(`${path.basename(ws.file)} has no program "${program}" (it has ${Object.keys(ws.programs).join(", ")})`);
   // Every test file calls this, often in parallel workers: an up-to-date build is reused, and concurrent builds of the
   // same program wait for each other instead of writing over each other's files.
   const built = buildForTest(ws, program);

@@ -9,5 +9,5 @@ export const MIN_NODE = [22, 12] as const;
 export function nodeVersionProblem(version: string): string | undefined {
   const [major = 0, minor = 0] = version.split(".").map(Number);
   if (major > MIN_NODE[0] || (major === MIN_NODE[0] && minor >= MIN_NODE[1])) return undefined;
-  return `error: TypeSOL needs Node.js ${MIN_NODE.join(".")} or later, and this is Node.js ${version}. Install a newer one from https://nodejs.org (or \`nvm install 22\` with nvm), then run the command again.`;
+  return `error: TypeHelm needs Node.js ${MIN_NODE.join(".")} or later, and this is Node.js ${version}. Install a newer one from https://nodejs.org (or \`nvm install 22\` with nvm), then run the command again.`;
 }

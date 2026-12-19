@@ -1,5 +1,5 @@
 /**
- * Projects: `typesol init` scaffolds one, `typesol.json` lists its programs, `typesol build` / `typesol deploy`
+ * Projects: `typehelm init` scaffolds one, `typehelm.json` lists its programs, `typehelm build` / `typehelm deploy`
  * work on all of them.
  *
  *   {
@@ -9,12 +9,13 @@
  *   }
  *
  * Program keypairs live in `<out>/deploy/<name>-keypair.json` (created on first build; keep them, never commit them).
- * The address is recorded in typesol.json on first build, so a lost or swapped keypair is caught before deploying.
+ * The address is recorded in typehelm.json on first build, so a lost or swapped keypair is caught before deploying.
  */
 import { agentsMd, CLAUDE_MD, cursorRule, MCP_JSON } from "./ai.js";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeSync } from "node:fs";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import ts from "typescript";
 import { writeClient } from "./tools/clientgen.js";
@@ -23,9 +24,10 @@ import { checkToolchain, RUNTIME_DIR, toolchainInfo } from "./compiler/toolchain
 import { loadOrCreateKeypair } from "./keys.js";
 import { TEMPLATES, type TemplateName } from "./templates.js";
 
-export const CONFIG = "typesol.json";
+export const CONFIG = "typehelm.json";
+const LEGACY_CONFIG = "typesol.json";
 
-/** A program entry in typesol.json: its entry file and (recorded on first build) its address. */
+/** A program entry in typehelm.json: its entry file and (recorded on first build) its address. */
 export interface ProgramEntry {
   path: string;
   address?: string;
@@ -37,7 +39,7 @@ export interface Workspace {
   programs: Record<string, ProgramEntry>;
   out: string;
   sbpf: Sbpf;
-  /** Cluster accounts `typesol clone` copies for the tests (Anchor's `[test.validator.clone]`). */
+  /** Cluster accounts `typehelm clone` copies for the tests (Anchor's `[test.validator.clone]`). */
   clone: string[];
   /** Where cloned accounts are kept and testProgram loads them from (default tests/accounts). */
   accounts: string;
@@ -46,7 +48,12 @@ export interface Workspace {
 export function findWorkspace(dir: string): Workspace | undefined {
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {
     const file = path.join(d, CONFIG);
-    if (existsSync(file)) return readWorkspace(file);
+    const legacy = path.join(d, LEGACY_CONFIG);
+    if (existsSync(file)) {
+      if (existsSync(legacy)) throw new Error(`Found both ${CONFIG} and ${LEGACY_CONFIG} in ${d}. Keep one project configuration.`);
+      return readWorkspace(file);
+    }
+    if (existsSync(legacy)) return readWorkspace(legacy);
     if (path.dirname(d) === d) return undefined;
   }
 }
@@ -92,7 +99,7 @@ export interface ProgramPaths {
 
 export function programPaths(ws: Workspace, name: string): ProgramPaths {
   const entry = ws.programs[name];
-  if (!entry) throw new Error(`no program "${name}" in ${CONFIG} (have: ${Object.keys(ws.programs).join(", ")})`);
+  if (!entry) throw new Error(`no program "${name}" in ${path.basename(ws.file)} (have: ${Object.keys(ws.programs).join(", ")})`);
   const out = path.resolve(ws.root, ws.out);
   return { name, entry: path.resolve(ws.root, entry.path), outDir: path.join(out, name), keypair: path.join(out, "deploy", `${name}-keypair.json`) };
 }
@@ -104,7 +111,7 @@ export function programForEntry(ws: Workspace, file: string): string | undefined
 }
 
 /**
- * The program's keypair (created on first use) checked against the address recorded in typesol.json, which is
+ * The program's keypair (created on first use) checked against the address recorded in typehelm.json, which is
  * recorded on first build. A mismatch means the keypair was lost or replaced: deploying would create a new program.
  * Building and testing only need the address: without the keypair (a fresh clone, CI) they use the recorded one,
  * and only deploying (`needKeypair`) refuses.
@@ -115,12 +122,14 @@ export function programAddress(ws: Workspace, name: string, opts: { needKeypair?
   if (recorded && !existsSync(paths.keypair) && !opts.needKeypair) return { address: recorded, created: false, keyless: true };
   if (recorded && !existsSync(paths.keypair))
     throw new Error(
-      `${name}: ${path.relative(ws.root, paths.keypair)} is missing, but ${CONFIG} records ${recorded}. Restore the keypair (it is the program's address); removing "address" from ${CONFIG} would give the program a new address.`,
+      `${name}: ${path.relative(ws.root, paths.keypair)} is missing, but ${path.basename(ws.file)} records ${recorded}. Restore the keypair (it is the program's address); removing "address" from ${path.basename(ws.file)} would give the program a new address.`,
     );
   mkdirSync(path.dirname(paths.keypair), { recursive: true });
   const { address, created } = loadOrCreateKeypair(paths.keypair);
   if (recorded && recorded !== address)
-    throw new Error(`${name}: ${path.relative(ws.root, paths.keypair)} is ${address}, but ${CONFIG} records ${recorded}. Restore the right keypair.`);
+    throw new Error(
+      `${name}: ${path.relative(ws.root, paths.keypair)} is ${address}, but ${path.basename(ws.file)} records ${recorded}. Restore the right keypair.`,
+    );
   if (!recorded) {
     // Another process (a first build of another program, under its own lock) may be recording its address now.
     updateConfig(ws, (raw) => {
@@ -128,7 +137,7 @@ export function programAddress(ws: Workspace, name: string, opts: { needKeypair?
       const current = typeof entry === "object" ? entry : { path: entry ?? ws.programs[name].path };
       if (current.address && current.address !== address)
         throw new Error(
-          `${name}: ${CONFIG} now records ${current.address}, but ${path.relative(ws.root, paths.keypair)} is ${address}. Restore the right keypair.`,
+          `${name}: ${path.basename(ws.file)} now records ${current.address}, but ${path.relative(ws.root, paths.keypair)} is ${address}. Restore the right keypair.`,
         );
       raw.programs[name] = { ...current, address };
     });
@@ -138,7 +147,7 @@ export function programAddress(ws: Workspace, name: string, opts: { needKeypair?
 }
 
 /**
- * Change typesol.json: read it, `edit` it and write it back, one process at a time (`<file>.lock`, as a build's
+ * Change typehelm.json: read it, `edit` it and write it back, one process at a time (`<file>.lock`, as a build's
  * lock), the new text written to a temporary file and renamed over it, so that concurrent first builds each keep
  * their address and no reader sees a partly written file.
  */
@@ -146,7 +155,7 @@ export function updateConfig(ws: Workspace, edit: (raw: { programs: Record<strin
   withLockFile(`${ws.file}.lock`, () => {
     const raw = JSON.parse(readFileSync(ws.file, "utf8")) as { programs: Record<string, string | ProgramEntry> };
     edit(raw);
-    // A linked typesol.json stays a link: the file it points to is the one replaced.
+    // A linked typehelm.json stays a link: the file it points to is the one replaced.
     const target = realpathSync(ws.file);
     const tmp = `${target}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
     writeNewFile(tmp, JSON.stringify(raw, null, 2) + "\n");
@@ -208,7 +217,7 @@ export function buildForTest(ws: Workspace, name: string): BuiltProgram {
     if (hasContainerBuild(paths))
       console.error(
         `note: ${path.relative(process.cwd(), paths.outDir) || "."} held a --docker build that is out of date (its sources, SBPF version or address changed); ` +
-          `the test builds it with the local toolchain: run \`typesol build --docker\` again before deploying`,
+          `the test builds it with the local toolchain: run \`typehelm build --docker\` again before deploying`,
       );
     const result = build(paths.entry, paths.outDir, address, { sbpf: ws.sbpf });
     writeClient(result.idl, path.join(paths.outDir, `${result.model.name}.client.ts`));
@@ -376,15 +385,18 @@ export function deployArgs(soPath: string, keypair: string, opts: { url?: string
 }
 
 /** The files `scaffold` writes for AI coding agents (left out with `agentFiles: false`, `init --no-agent-files`). */
-export const AGENT_FILES = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/typesol.mdc", ".mcp.json", ".cursor/mcp.json"] as const;
+export const AGENT_FILES = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/typehelm.mdc", ".mcp.json", ".cursor/mcp.json"] as const;
 
 /**
- * Create a project: typesol.json, one program from a template, its LiteSVM test, configs (editor settings included)
+ * Create a project: typehelm.json, one program from a template, its LiteSVM test, configs (editor settings included)
  * and, unless `agentFiles` is false, the AGENT_FILES. Refuses to overwrite files.
  */
 export function scaffold(dir: string, name: string, template: TemplateName = "counter", opts: { agentFiles?: boolean } = {}): string[] {
   const t = TEMPLATES[template];
   if (!/^[a-z][a-z0-9_]*$/.test(name)) throw new Error(`program name "${name}" must be snake_case`);
+  if (existsSync(path.join(dir, LEGACY_CONFIG))) throw new Error(`refusing to overwrite: ${LEGACY_CONFIG}`);
+  const packageRoot = fileURLToPath(new URL("../", import.meta.url));
+  const localPath = path.relative(dir, packageRoot).split(path.sep).join("/") || ".";
   const files: Record<string, string> = {
     [CONFIG]: JSON.stringify({ programs: { [name]: { path: `programs/${name}.ts` } }, out: "target", sbpf: "v0" }, null, 2) + "\n",
     [`programs/${name}.ts`]: t.program,
@@ -399,8 +411,8 @@ export function scaffold(dir: string, name: string, template: TemplateName = "co
             noEmit: true,
             types: [],
             lib: ["ES2022"],
-            // TypeSOL's own errors in the editor (with the workspace's TypeScript; see docs/cli.md).
-            plugins: [{ name: "typesol/ts-plugin" }],
+            // TypeHelm's own errors in the editor (with the workspace's TypeScript; see docs/cli.md).
+            plugins: [{ name: "typehelm/ts-plugin" }],
           },
           include: ["**/*.ts"],
         },
@@ -415,18 +427,18 @@ export function scaffold(dir: string, name: string, template: TemplateName = "co
           private: true,
           type: "module",
           scripts: {
-            build: "typesol build",
+            build: "typehelm build",
             // The tests and the typecheck import the client the build writes: build first.
-            pretest: "typesol build --quiet",
+            pretest: "typehelm build --quiet",
             test: "vitest run",
-            pretypecheck: "typesol build --quiet",
+            pretypecheck: "typehelm build --quiet",
             typecheck: "tsc -p tsconfig.json",
-            deploy: "typesol deploy",
+            deploy: "typehelm deploy",
           },
           engines: { node: ">=22.12" },
           devDependencies: {
-            // Published as @typesol/cli, installed under the name programs import ("typesol", "typesol/workspace").
-            typesol: `npm:@typesol/cli@^${COMPILER_VERSION}`,
+            // Use the local compiler until MMO publishes a TypeHelm package.
+            typehelm: `file:${localPath}`,
             "@types/node": "^22.0.0",
             typescript: "^6.0.3",
             "@solana/kit": "^8.5.0",
@@ -439,18 +451,18 @@ export function scaffold(dir: string, name: string, template: TemplateName = "co
         2,
       ) + "\n",
     // AI coding agents: the rules (AGENTS.md, and CLAUDE.md / Cursor's rules pointing at the same text) and the
-    // TypeSOL MCP server (check, IDL, docs as tools).
+    // TypeHelm MCP server (check, IDL, docs as tools).
     "AGENTS.md": agentsMd(name),
     "CLAUDE.md": CLAUDE_MD,
-    ".cursor/rules/typesol.mdc": cursorRule(),
+    ".cursor/rules/typehelm.mdc": cursorRule(),
     ".mcp.json": MCP_JSON,
     ".cursor/mcp.json": MCP_JSON,
-    // VS Code loads tsconfig plugins (typesol/ts-plugin) only with the workspace's TypeScript: offer to switch to it.
+    // VS Code loads tsconfig plugins (typehelm/ts-plugin) only with the workspace's TypeScript: offer to switch to it.
     ".vscode/settings.json":
       JSON.stringify({ "typescript.tsdk": "node_modules/typescript/lib", "typescript.enablePromptUseWorkspaceTsdk": true }, null, 2) + "\n",
     // target/deploy/*-keypair.json are the programs' addresses: never commit them, but keep a backup.
     ".gitignore":
-      "node_modules/\n# target/deploy/*-keypair.json are the programs' addresses (and upgrade keys): never commit them, but BACK THEM UP.\n# Without it, a fresh clone still builds and tests at the address recorded in typesol.json, but cannot deploy.\ntarget/\n",
+      "node_modules/\n# target/deploy/*-keypair.json are the programs' addresses (and upgrade keys): never commit them, but BACK THEM UP.\n# Without it, a fresh clone still builds and tests at the address recorded in typehelm.json, but cannot deploy.\ntarget/\n",
     "tsconfig.json":
       JSON.stringify(
         {
@@ -525,18 +537,21 @@ function writeNewFile(file: string, text: string): void {
 
 /**
  * Add a program to an existing project: programs/<name>.ts and tests/<name>.test.ts from a template, and its entry in
- * typesol.json. Returns the files written and the template's extra devDependencies the package.json lacks.
+ * typehelm.json. Returns the files written and the template's extra devDependencies the package.json lacks.
  */
 export function addProgram(ws: Workspace, name: string, template: TemplateName = "counter"): { files: string[]; missing: string[] } {
   if (!/^[a-z][a-z0-9_]*$/.test(name)) throw new Error(`program name "${name}" must be snake_case`);
-  if (ws.programs[name]) throw new Error(`${CONFIG} already has a program "${name}"`);
+  if (ws.programs[name]) throw new Error(`${path.basename(ws.file)} already has a program "${name}"`);
   const t = TEMPLATES[template];
-  const files: Record<string, string> = { [`programs/${name}.ts`]: t.program, [`tests/${name}.test.ts`]: t.test(name) };
+  const config = path.basename(ws.file);
+  const imports = (text: string) =>
+    config === LEGACY_CONFIG ? text.replaceAll('from "typehelm"', 'from "typesol"').replaceAll('from "typehelm/testing"', 'from "typesol/testing"') : text;
+  const files: Record<string, string> = { [`programs/${name}.ts`]: imports(t.program), [`tests/${name}.test.ts`]: imports(t.test(name)) };
   const existing = Object.keys(files).filter((f) => existsSync(path.join(ws.root, f)));
   if (existing.length) throw new Error(`refusing to overwrite: ${existing.join(", ")}`);
   writeProjectFiles(ws.root, files);
   updateConfig(ws, (raw) => {
-    if (raw.programs[name]) throw new Error(`${CONFIG} already has a program "${name}"`);
+    if (raw.programs[name]) throw new Error(`${path.basename(ws.file)} already has a program "${name}"`);
     raw.programs[name] = { path: `programs/${name}.ts` };
   });
   ws.programs[name] = { path: `programs/${name}.ts` };
@@ -548,5 +563,5 @@ export function addProgram(ws: Workspace, name: string, template: TemplateName =
   const missing = Object.entries(t.devDependencies ?? {})
     .filter(([dep]) => !(dep in have))
     .map(([dep, v]) => `${dep}@${v}`);
-  return { files: [...Object.keys(files), CONFIG], missing };
+  return { files: [...Object.keys(files), config], missing };
 }

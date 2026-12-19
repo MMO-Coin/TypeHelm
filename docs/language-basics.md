@@ -1,14 +1,13 @@
 # Language basics
 
-This page explains what a TypeSOL program is: the file, its imports, its instructions and account data, and what the
-compiler derives from them. It is the first page of the [language guide](language.md). It assumes you know
+This page covers program files, imports, instructions and account data. It is the first page of the [language guide](language.md). It assumes you know
 TypeScript; it does not assume you know [Anchor](glossary.md#anchor) or Rust, and [Solana in a dozen
 lines](#solana-in-a-dozen-lines) introduces the chain's terms.
 
 ## A program is a TypeScript file
 
-A TypeSOL program is a `.ts` file, the entry file, and the TypeSOL files it imports. The TypeScript compiler
-type-checks it against `lib/typesol.d.ts` (the package's declarations), then TypeSOL checks that it stays inside the
+A TypeHelm program is a `.ts` file, the entry file, and the TypeHelm files it imports. The TypeScript compiler
+type-checks it against `lib/typesol.d.ts` (the package's declarations), then TypeHelm checks that it stays inside the
 language, lowers it to C and builds a Solana SBF program with clang. Nothing runs on chain but the compiled code: there
 is no interpreter and no JavaScript runtime.
 
@@ -24,7 +23,7 @@ The file is made of:
 | `const NAME = …` | a compile-time [constant](#constants) |
 | `type Name = …` | a [type alias](#type-aliases) |
 | `interface Name { … }` (not exported) | a [file-local struct](language-types.md#file-local-structs), left out of the IDL |
-| `import { … } from "typesol"` or `"./file"` | the language's built-ins, or another TypeSOL file |
+| `import { … } from "typehelm"` or `"./file"` | the language's built-ins, or another TypeHelm file |
 
 Every other top-level statement is refused: `class`, `namespace`, `let` and `var`, and expressions with effects (see
 [what is refused](language-statements.md#what-is-refused)).
@@ -58,7 +57,7 @@ A poll: anyone opens one at an address derived from their key and a number, anyo
 gets the number of votes back as the instruction's result.
 
 ```ts
-import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u64, type u8, emit, require } from "typesol";
+import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u64, type u8, emit, require } from "typehelm";
 
 /** One poll: the votes for and against. */
 export interface Poll {
@@ -108,7 +107,7 @@ function total(poll: Account<Poll>): u64 {
 
 Line by line:
 
-- **The import.** Everything the program uses comes from `"typesol"`. Types (`u64`, `Mut`, `Signer`) are imported
+- **The import.** Everything the program uses comes from `"typehelm"`. Types (`u64`, `Mut`, `Signer`) are imported
   with `type`; functions (`require`, `emit`) without it. There is no other module to import from: no Node.js, no npm
   packages, no `console`.
 - **`export interface Poll`.** An exported interface is a struct. Used as an account's type (`Init<Poll>`,
@@ -144,7 +143,7 @@ errors.
 ## Imports
 
 ```ts
-import { type Mut, type u64, require, u8 } from "typesol";
+import { type Mut, type u64, require, u8 } from "typehelm";
 
 export interface Gauge {
   level: u8;
@@ -156,13 +155,13 @@ export function set(gauge: Mut<Gauge>, value: u64): void {
 }
 ```
 
-- `"typesol"` is the language's library. Import types with `type`, and functions and constants without it.
+- `"typehelm"` provides the built-in types and functions. Legacy programs may still import `"typesol"`. Import types with `type`, and functions and constants without it.
 - A cast is a function as well as a type: `u8(x)` converts, `x: u8` declares. Import `u8` without `type` when the
   code calls it; one import serves as both.
-- `import { … } from "./math"` imports another TypeSOL file of the program ([multiple files](#multiple-files)).
-- Nothing else can be imported: `only imports from "typesol" and relative TypeSOL files ("./math") are allowed`.
-  Imports must be named imports (`use named imports: import { ... } from "typesol"`), not a default or namespace
-  import. Names from `"typesol"` may be renamed (`import { log as say }`); names from TypeSOL files may not.
+- `import { … } from "./math"` imports another TypeHelm file of the program ([multiple files](#multiple-files)).
+- Nothing else can be imported: `only imports from "typehelm", "typesol" and relative program files ("./math") are allowed`.
+  Imports must be named imports (`use named imports: import { ... } from "typehelm"`), not a default or namespace
+  import. Names from `"typehelm"` may be renamed (`import { log as say }`); names from TypeHelm files may not.
 
 ## Instructions
 
@@ -204,7 +203,7 @@ An exported interface whose fields have a fixed size is a struct. As the type of
 account's data:
 
 ```ts
-import { type Mut, type Pubkey, type u64, type FixedArray } from "typesol";
+import { type Mut, type Pubkey, type u64, type FixedArray } from "typehelm";
 
 export interface Point {
   x: u64;
@@ -246,7 +245,7 @@ and cannot call themselves. See [functions and helpers](language-statements.md#h
 ## Constants
 
 ```ts
-import { type Mut, type u16, type u64, log } from "typesol";
+import { type Mut, type u16, type u64, log } from "typehelm";
 
 const SEED = "vault";
 const FEE_BPS: u16 = 30n;
@@ -287,7 +286,7 @@ export function setup(config: Mut<Config>): void {
 ## Type aliases
 
 ```ts
-import { type FixedVec, type Mut, type Pubkey, type u64, type u8 } from "typesol";
+import { type FixedVec, type Mut, type Pubkey, type u64, type u8 } from "typehelm";
 
 type Price = u64;
 type Key = Pubkey;
@@ -314,7 +313,7 @@ types (`type Event = Fill | Place`) is neither an alias nor a data enum: write t
 ## Multiple files
 
 ```ts file=math.ts
-import { type u64 } from "typesol";
+import { type u64 } from "typehelm";
 
 export const BPS = 10000n;
 
@@ -324,7 +323,7 @@ export function fee(amount: u64, bps: u64): u64 {
 ```
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 import { fee } from "./math";
 
 export interface Vault {
@@ -338,7 +337,7 @@ export function charge(vault: Mut<Vault>, amount: u64): void {
 
 - Structs, enums, constants and helpers can live in other files. Only the entry file's exported functions are
   instructions; every function of an imported file is a helper.
-- Names are program-wide, so imports from TypeSOL files cannot be renamed (`import { a as b }` is refused).
+- Names are program-wide, so imports from TypeHelm files cannot be renamed (`import { a as b }` is refused).
 - Error codes number the imported files' error enums first.
 
 ## What the compiler derives
@@ -380,9 +379,9 @@ step, until the program fits:
 Each step is printed as a note (`note: instruction f did not fit the stack (4864 bytes; SBPF v0 allows 4096); now 64
 bytes`, `note: helper settle() kept out of line, for instruction trade …`) and recorded in `<name>.build.json` as
 `stack.actions` ([cli.md](cli.md)). The steps depend only on the sources and clang's measurements, so a
-rebuild (`typesol verify`, `--docker`) takes the same ones and gives the same bytes. When none of them is enough, the
+rebuild (`typehelm verify`, `--docker`) takes the same ones and gives the same bytes. When none of them is enough, the
 build fails with the error it would have given, and a line saying what it tried. `const STACK_AUTO = false` in the
-program (or `typesol build --stack-auto off` for one build) turns this off: the program then fails to build instead.
+program (or `typehelm build --stack-auto off` for one build) turns this off: the program then fails to build instead.
 
 `const HEAP_SIZE_KIB = 64n` (32 to 256) lets the program use a bigger heap; the client must then add a ComputeBudget
 `requestHeapFrame` instruction with that size to the transaction.
@@ -396,7 +395,7 @@ The cluster sets these; the numbers are those at the time of writing.
   it in the program, and `close(account, destination)` moves every lamport, the rent included, to `destination`.
 - **Compute.** A transaction gets 200,000 compute units per instruction by default and at most 1,400,000, which the
   client asks for with a ComputeBudget `SetComputeUnitLimit` instruction; past its budget the transaction fails. To
-  see where a program spends them, build with `typesol build --profile` and pass the transaction's logs to `typesol
+  see where a program spends them, build with `typehelm build --profile` and pass the transaction's logs to `typesol
   profile` ([cli.md](cli.md)), which gives compute units per TypeScript line.
 - **Transaction size.** At most 1,232 bytes, everything included: the signatures (64 bytes each), the message
   header, every account's 32-byte address (one byte for an account read from an address lookup table), a recent
@@ -405,13 +404,13 @@ The cluster sets these; the numbers are those at the time of writing.
 - **Account size.** At most 10 MiB. `create` allocates at most 10 KiB, and an account grows by at most 10 KiB per
   instruction (3016): grow a larger one over several instructions.
 
-TypeSOL sets one more: at most 32 accounts per instruction (5113), unless the program raises it with
+TypeHelm sets one more: at most 32 accounts per instruction (5113), unless the program raises it with
 [`MAX_ACCOUNTS`](language-accounts.md#how-many-accounts).
 
 ## Next
 
 - [Types](language-types.md): integers, strings, enums, structs, options and lists.
-- [Statements and functions](language-statements.md): which TypeScript is TypeSOL.
+- [Statements and functions](language-statements.md): which TypeScript is TypeHelm.
 - [Accounts](language-accounts.md): account parameters and the checks they emit.
-- A complete program that moves tokens: [`examples/escrow.ts`](https://github.com/typesol-lang/typesol/blob/main/examples/escrow.ts), which `typesol init my-app
+- A complete program that moves tokens: [`examples/escrow.ts`](https://github.com/typesol-lang/typesol/blob/main/examples/escrow.ts), which `typehelm init my-app
   --template escrow` scaffolds with its tests ([tokens](language-cpi.md#tokens)).

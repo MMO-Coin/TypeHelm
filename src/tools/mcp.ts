@@ -1,5 +1,5 @@
-// `typesol mcp`: a Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0), so an AI coding agent
-// (Claude Code, Cursor, …) can check a program, read its IDL and search the TypeSOL docs as tools. No dependencies.
+// `typehelm mcp`: a Model Context Protocol server over stdio (newline-delimited JSON-RPC 2.0), so an AI coding agent
+// (Claude Code, Cursor, …) can check a program, read its IDL and search the TypeHelm docs as tools. No dependencies.
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -20,7 +20,7 @@ interface Tool {
   run(args: Record<string, unknown>): { text: string; isError?: boolean };
 }
 
-/** The program to work on: a file path, or source text (written to a temporary file, so imports of "typesol" work). */
+/** The program to work on: a file path, or source text (written to a temporary file, so imports of "typehelm" work). */
 function withProgram<T>(args: Record<string, unknown>, fn: (entry: string, files?: Map<string, string>) => T): T {
   if (typeof args.file === "string") {
     const file = path.resolve(args.file);
@@ -28,7 +28,7 @@ function withProgram<T>(args: Record<string, unknown>, fn: (entry: string, files
     return fn(file);
   }
   if (typeof args.source !== "string") throw new Error("give `file` (a path) or `source` (the program's text)");
-  const dir = mkdtempSync(path.join(os.tmpdir(), "typesol-mcp-"));
+  const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-mcp-"));
   const entry = path.join(dir, "program.ts");
   writeFileSync(entry, args.source);
   try {
@@ -72,7 +72,7 @@ const TOOLS: Tool[] = [
   {
     name: "check",
     description:
-      "Type-check a TypeSOL program and list what the compiler refuses, each with its file, line, column, message and, for the usual mistakes, a hint saying what to write instead. Give `file` (a path) or `source` (the program's text).",
+      "Type-check a TypeHelm program and list what the compiler refuses, each with its file, line, column, message and, for the usual mistakes, a hint saying what to write instead. Give `file` (a path) or `source` (the program's text).",
     inputSchema: {
       type: "object",
       properties: {
@@ -96,7 +96,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: "idl",
-    description: "The Anchor-compatible IDL a TypeSOL program compiles to (instructions, accounts, types, errors, events). Give `file` or `source`.",
+    description: "The Anchor-compatible IDL a TypeHelm program compiles to (instructions, accounts, types, errors, events). Give `file` or `source`.",
     inputSchema: {
       type: "object",
       properties: { file: { type: "string" }, source: { type: "string" }, address: { type: "string", description: "the program address to record" } },
@@ -116,7 +116,7 @@ const TOOLS: Tool[] = [
   {
     name: "docs",
     description:
-      "Search the TypeSOL documentation (the language reference, errors, testing, CLI, porting from Anchor, case studies). Returns the best-matching sections.",
+      "Search the TypeHelm documentation (the language reference, errors, testing, CLI, porting from Anchor, case studies). Returns the best-matching sections.",
     inputSchema: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } }, required: ["query"] },
     run(args) {
       const words = String(args.query ?? "")
@@ -140,7 +140,7 @@ const TOOLS: Tool[] = [
   {
     name: "rules",
     description:
-      "The rules a TypeSOL program follows that ordinary TypeScript habits break (bigint integers, imports, no throw/async/class, Mut<T> for changed accounts, …), and how to check and test.",
+      "The rules a TypeHelm program follows that ordinary TypeScript habits break (bigint integers, imports, no throw/async/class, Mut<T> for changed accounts, …), and how to check and test.",
     inputSchema: { type: "object", properties: {} },
     run() {
       return { text: AGENT_RULES };
@@ -160,8 +160,8 @@ export function handle(msg: Message): object | undefined {
       return reply({
         protocolVersion: typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : "2025-06-18",
         capabilities: { tools: {} },
-        serverInfo: { name: "typesol", version: COMPILER_VERSION },
-        instructions: "TypeSOL compiles a TypeScript subset to Solana programs. Call `rules` first, `check` after every edit, `docs` for the reference.",
+        serverInfo: { name: "typehelm", version: COMPILER_VERSION },
+        instructions: "TypeHelm compiles a TypeScript subset to Solana programs. Call `rules` first, `check` after every edit, `docs` for the reference.",
       });
     case "ping":
       return reply({});

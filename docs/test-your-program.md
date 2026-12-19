@@ -1,15 +1,15 @@
 # Test your program
 
-`typesol/testing` runs your program in LiteSVM, an in-process Solana runtime: no validator, no SOL, a few
-milliseconds per transaction. Projects from `typesol init` already use it in `tests/<name>.test.ts`.
+`typehelm/testing` runs your program in LiteSVM, an in-process Solana runtime: no validator, no SOL, a few
+milliseconds per transaction. Projects from `typehelm init` already use it in `tests/<name>.test.ts`.
 
 ```ts
-import { testProgram, type TestProgram } from "typesol/testing";
+import { testProgram, type TestProgram } from "typehelm/testing";
 import { beforeAll, expect, it } from "vitest";
 
 let t: TestProgram;
 beforeAll(async () => {
-  t = await testProgram("counter", import.meta.url); // builds the program of typesol.json and loads it
+  t = await testProgram("counter", import.meta.url); // builds the program of typehelm.json and loads it
 });
 
 it("counts", async () => {
@@ -76,7 +76,7 @@ looks like one.
 | `t.returned(instruction, res)` | the instruction's return data: an integer, boolean, Pubkey or struct |
 | `t.events(res)` | the events the transaction emitted, decoded, in order: `[{ name, data }]` ([events](#events)) |
 | `t.balance(address)` | lamports |
-| `t.errorName(code)` | the name of an error code: your program's, TypeSOL's or Anchor's |
+| `t.errorName(code)` | the name of an error code: your program's, TypeHelm's or Anchor's |
 | `t.connection` | `{ rpc, rpcSubscriptions }` answered by this LiteSVM, for the generated client: `counter.sendInstructions(t.connection, alice, [ix])`, `counter.accounts.Counter.fetch(t.connection.rpc, address)`, views, `resolve`, `watch` and `watchEvents` (as on a cluster: `watch` yields when a later transaction changes the account, not at once; `watchEvents` gets transactions sent after it subscribed, failed ones included in the stream and skipped by the client) |
 
 ### Expecting an error
@@ -138,8 +138,8 @@ what a program can emit.
 
 ## Accounts from a cluster
 
-To test against accounts that exist on mainnet (a mint, an oracle, another program), list them in `typesol.json` as
-`"clone": ["<address>", …]` and run `typesol clone --url mainnet-beta` once (or `typesol clone <address>…`). They are
+To test against accounts that exist on mainnet (a mint, an oracle, another program), list them in `typehelm.json` as
+`"clone": ["<address>", …]` and run `typehelm clone --url mainnet-beta` once (or `typehelm clone <address>…`). They are
 written to `tests/accounts/`, which `testProgram` loads into its LiteSVM before your first test; commit the directory so
 the tests run offline. `loadClonedAccounts(svm, dir)` does the same for a LiteSVM of your own.
 
@@ -149,7 +149,7 @@ program you loaded yourself, and `svmConnection(svm)` the RPC pair alone (for an
 program loaded). Transactions sent through it run at once; `getProgramAccounts` (`fetchAll`) sees the accounts those
 transactions named, plus any you `track(...)`.
 
-The module needs `litesvm`, which `typesol init` adds to `devDependencies`. It encodes arguments and decodes accounts,
+The module needs `litesvm`, which `typehelm init` adds to `devDependencies`. It encodes arguments and decodes accounts,
 return data and events from the IDL with its own Borsh coder, so Anchor's TypeScript package is not needed.
 
 ## Epochs and staking

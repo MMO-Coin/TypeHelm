@@ -306,7 +306,7 @@ function typecheck(entry: string, files?: SourceOverrides): { program: ts.Progra
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     types: [],
     lib: ["lib.es2022.d.ts"],
-    paths: { typesol: [LIB_PATH] },
+    paths: { typehelm: [LIB_PATH], typesol: [LIB_PATH] },
     skipLibCheck: true,
   };
   const host = ts.createCompilerHost(options);
@@ -379,9 +379,9 @@ function checkImports(entry: string, files?: SourceOverrides): void {
     for (const stmt of sf.statements) {
       if (ts.isImportDeclaration(stmt) || (ts.isExportDeclaration(stmt) && stmt.moduleSpecifier)) {
         const spec = (stmt.moduleSpecifier as ts.StringLiteral).text;
-        if (spec === "typesol") continue;
+        if (spec === "typehelm" || spec === "typesol") continue;
         if (!isRelative(spec)) {
-          reporter.error(stmt, `only imports from "typesol" and relative TypeSOL files ("./math") are allowed, got "${spec}"`);
+          reporter.error(stmt, `only imports from "typehelm", "typesol" and relative program files ("./math") are allowed, got "${spec}"`);
           continue;
         }
         const target = resolveRelative(file, spec);
@@ -463,7 +463,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
           const spec = (stmt.moduleSpecifier as ts.StringLiteral).text;
           const bindings = stmt.importClause?.namedBindings;
           if (!bindings || !ts.isNamedImports(bindings) || stmt.importClause?.name) reporter.fail(stmt, `use named imports: import { ... } from "${spec}"`);
-          if (spec === "typesol") {
+          if (spec === "typehelm" || spec === "typesol") {
             for (const el of bindings.elements) imports.set(el.name.text, (el.propertyName ?? el.name).text);
           } else {
             // Structs, enums and helpers share one program-wide namespace in the generated C, so keep names.

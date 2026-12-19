@@ -10,35 +10,35 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const CLI = path.join(ROOT, "dist/cli.js");
 const dirs: string[] = [];
 const tmp = () => {
-  const d = realpathSync(mkdtempSync(path.join(os.tmpdir(), "typesol-ws-")));
+  const d = realpathSync(mkdtempSync(path.join(os.tmpdir(), "typehelm-ws-")));
   dirs.push(d);
   return d;
 };
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 const run = (args: string[], cwd: string) => spawnSync("node", [CLI, ...args], { cwd, encoding: "utf8" });
 
-/** Typecheck and run a scaffolded project's own test (`typesol` linked to this checkout; other dev dependencies from this repo). */
+/** Typecheck and run a scaffolded project's own test (`typehelm` linked to this checkout; other dev dependencies from this repo). */
 function runGeneratedTest(dir: string) {
   mkdirSync(path.join(dir, "node_modules"), { recursive: true });
-  symlinkSync(ROOT, path.join(dir, "node_modules/typesol"), "dir");
+  symlinkSync(ROOT, path.join(dir, "node_modules/typehelm"), "dir");
   for (const dep of ["@solana", "@solana-program", "litesvm", "vitest", "@types", "typescript"])
     symlinkSync(path.join(ROOT, "node_modules", dep), path.join(dir, "node_modules", dep), "dir");
   execFileSync("node", [path.join(ROOT, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.json"], { cwd: dir, stdio: "pipe" });
   execFileSync("node", [path.join(ROOT, "node_modules/vitest/vitest.mjs"), "run", "--root", dir], { cwd: dir, stdio: "pipe" });
 }
 
-describe("projects: typesol init / build / deploy --dry-run", () => {
+describe("projects: typehelm init / build / deploy --dry-run", () => {
   it("scaffolds a project that typechecks and whose own test passes; records the program address", () => {
     const dir = tmp();
     expect(run(["init", ".", "--name", "tally"], dir).status).toBe(0);
-    for (const f of ["typesol.json", "programs/tally.ts", "tests/tally.test.ts", "package.json", "tsconfig.json"])
+    for (const f of ["typehelm.json", "programs/tally.ts", "tests/tally.test.ts", "package.json", "tsconfig.json"])
       expect(existsSync(path.join(dir, f))).toBe(true);
     expect(run(["init", ".", "--name", "tally"], dir).stderr).toMatch(/refusing to overwrite/);
 
     const out = run(["build"], dir);
     expect(out.status).toBe(0);
     const address = /tally\s+(\w{32,44})/.exec(out.stdout)![1];
-    const config = JSON.parse(readFileSync(path.join(dir, "typesol.json"), "utf8"));
+    const config = JSON.parse(readFileSync(path.join(dir, "typehelm.json"), "utf8"));
     expect(config.programs.tally).toEqual({ path: "programs/tally.ts", address });
     expect(JSON.parse(readFileSync(path.join(dir, "target/tally/tally.json"), "utf8")).address).toBe(address);
     // The .ts of a configured program builds as that program (same keypair and output).
@@ -64,20 +64,20 @@ describe("projects: typesol init / build / deploy --dry-run", () => {
     expect(keyless.status).toBe(0);
     expect(keyless.stdout).toMatch(/no keypair here: deploying needs it/);
     expect(existsSync(path.join(dir, "target/deploy/tally-keypair.json"))).toBe(false);
-    expect(run(["deploy", "--dry-run"], dir).stderr).toMatch(/is missing, but typesol\.json records/);
+    expect(run(["deploy", "--dry-run"], dir).stderr).toMatch(/is missing, but typehelm\.json records/);
     renameSync(path.join(dir, "kp.bak"), path.join(dir, "target/deploy/tally-keypair.json"));
 
     // The generated test typechecks and passes.
     runGeneratedTest(dir);
   });
 
-  it("adds programs with typesol new and checks the whole project with typesol check", () => {
+  it("adds programs with typehelm new and checks the whole project with typehelm check", () => {
     const dir = tmp();
     expect(run(["init", ".", "--name", "tally"], dir).status).toBe(0);
     const added = run(["new", "vaults", "--template", "vault"], dir);
     expect(added.status).toBe(0);
-    expect(added.stdout).toMatch(/created programs\/vaults\.ts[\s\S]*updated typesol\.json/);
-    expect(JSON.parse(readFileSync(path.join(dir, "typesol.json"), "utf8")).programs.vaults).toEqual({ path: "programs/vaults.ts" });
+    expect(added.stdout.replaceAll("\\", "/")).toMatch(/created programs\/vaults\.ts[\s\S]*updated typehelm\.json/);
+    expect(JSON.parse(readFileSync(path.join(dir, "typehelm.json"), "utf8")).programs.vaults).toEqual({ path: "programs/vaults.ts" });
     expect(run(["new", "vaults"], dir).stderr).toMatch(/already has a program "vaults"/);
     expect(run(["new", "Bad-Name"], dir).status).toBe(2);
 
@@ -100,24 +100,30 @@ describe("projects: typesol init / build / deploy --dry-run", () => {
   it.each(["vault", "escrow"])("--template %s: the program is the matching example and the generated test passes", (template) => {
     const dir = tmp();
     expect(run(["init", ".", "--name", "app", "--template", template], dir).status).toBe(0);
-    expect(readFileSync(path.join(dir, "programs/app.ts"), "utf8")).toBe(readFileSync(path.join(ROOT, `examples/${template}.ts`), "utf8"));
+    expect(readFileSync(path.join(dir, "programs/app.ts"), "utf8")).toBe(
+      readFileSync(path.join(ROOT, `examples/${template}.ts`), "utf8")
+        .replaceAll("\r\n", "\n")
+        .replace('from "typesol"', 'from "typehelm"'),
+    );
     runGeneratedTest(dir);
   });
 
   it("the default template is examples/counter.ts; unknown templates are usage errors", () => {
     const dir = tmp();
     expect(run(["init", ".", "--name", "app"], dir).status).toBe(0);
-    expect(readFileSync(path.join(dir, "programs/app.ts"), "utf8")).toBe(readFileSync(path.join(ROOT, "examples/counter.ts"), "utf8"));
+    expect(readFileSync(path.join(dir, "programs/app.ts"), "utf8")).toBe(
+      readFileSync(path.join(ROOT, "examples/counter.ts"), "utf8").replaceAll("\r\n", "\n").replace('from "typesol"', 'from "typehelm"'),
+    );
     const bad = run(["init", "other", "--template", "nope"], dir);
     expect([bad.status, bad.stderr]).toEqual([2, expect.stringMatching(/--template "nope" is not one of counter, vault, escrow/)]);
     expect(existsSync(path.join(dir, "other"))).toBe(false);
   });
 
-  it("explains instead of crashing: bad typesol.json, unknown commands, missing files", () => {
+  it("explains instead of crashing: bad typehelm.json, unknown commands, missing files", () => {
     const dir = tmp();
-    writeFileSync(path.join(dir, "typesol.json"), "{ programs: ");
+    writeFileSync(path.join(dir, "typehelm.json"), "{ programs: ");
     const bad = run(["build"], dir);
-    expect([bad.status, bad.stderr]).toEqual([1, expect.stringMatching(/typesol\.json: not valid JSON/)]);
+    expect([bad.status, bad.stderr]).toEqual([1, expect.stringMatching(/typehelm\.json: not valid JSON/)]);
     expect(run(["frobnicate"], dir).status).toBe(2);
     expect(run(["profile", "nosuch.txt"], dir).stderr).toMatch(/does not exist/);
     expect(run(["cpi", "x.json", "--address", "nope"], dir).status).toBe(2);
@@ -177,14 +183,14 @@ describe("projects: concurrent first builds and scaffolding through links", () =
     return Promise.all(runs);
   };
 
-  it("first builds of several programs at once each record their address in typesol.json", async () => {
+  it("first builds of several programs at once each record their address in typehelm.json", async () => {
     const dir = tmp();
     const names = Array.from({ length: 16 }, (_, i) => `p${i}`);
     writeFileSync(
-      path.join(dir, "typesol.json"),
+      path.join(dir, "typehelm.json"),
       JSON.stringify({ programs: Object.fromEntries(names.map((n) => [n, { path: `programs/${n}.ts` }])), out: "target" }, null, 2) + "\n",
     );
-    // What a first build does before compiling (buildWorkspace, under each program's own lock): its key, then its address in typesol.json.
+    // What a first build does before compiling (buildWorkspace, under each program's own lock): its key, then its address in typehelm.json.
     const runs = await together(
       names.length,
       `const ws = await import(${JSON.stringify(pathToFileURL(path.join(ROOT, "dist/workspace.js")).href)});
@@ -193,7 +199,7 @@ describe("projects: concurrent first builds and scaffolding through links", () =
        console.log(ws.withBuildLock(ws.programPaths(w, name).outDir, () => ws.programAddress(w, name).address));`,
     );
     for (const r of runs) expect(r.status, r.stderr).toBe(0);
-    const recorded = (JSON.parse(readFileSync(path.join(dir, "typesol.json"), "utf8")) as { programs: Record<string, { address?: string }> }).programs;
+    const recorded = (JSON.parse(readFileSync(path.join(dir, "typehelm.json"), "utf8")) as { programs: Record<string, { address?: string }> }).programs;
     names.forEach((n, i) => {
       const key = JSON.parse(readFileSync(path.join(dir, `target/deploy/${n}-keypair.json`), "utf8")) as number[];
       expect(recorded[n]!.address, n).toBe(runs[i]!.stdout.trim());
@@ -201,7 +207,7 @@ describe("projects: concurrent first builds and scaffolding through links", () =
     });
   }, 60_000);
 
-  it("typesol build of three programs from three processes at once: each address recorded, each build at it", async () => {
+  it("typehelm build of three programs from three processes at once: each address recorded, each build at it", async () => {
     const dir = tmp();
     expect(run(["init", ".", "--name", "a0"], dir).status).toBe(0);
     for (const n of ["a1", "a2"]) expect(run(["new", n], dir).status).toBe(0);
@@ -212,7 +218,7 @@ describe("projects: concurrent first builds and scaffolding through links", () =
        process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exit(r.status ?? 1);`,
     );
     for (const r of runs) expect(r.status, r.stderr).toBe(0);
-    const recorded = (JSON.parse(readFileSync(path.join(dir, "typesol.json"), "utf8")) as { programs: Record<string, { address?: string }> }).programs;
+    const recorded = (JSON.parse(readFileSync(path.join(dir, "typehelm.json"), "utf8")) as { programs: Record<string, { address?: string }> }).programs;
     for (const n of ["a0", "a1", "a2"]) {
       const key = JSON.parse(readFileSync(path.join(dir, `target/deploy/${n}-keypair.json`), "utf8")) as number[];
       expect(recorded[n]!.address, n).toBe(base58(Uint8Array.from(key.slice(32))));
@@ -241,14 +247,14 @@ describe("projects: concurrent first builds and scaffolding through links", () =
     const shared = tmp();
     const dir = tmp();
     expect(run(["init", ".", "--name", "app"], dir).status).toBe(0);
-    // programs/ replaced by a link to a directory outside the project: `typesol new` would create its file there.
+    // programs/ replaced by a link to a directory outside the project: `typehelm new` would create its file there.
     renameSync(path.join(dir, "programs"), path.join(dir, "programs.real"));
     symlinkSync(shared, path.join(dir, "programs"), "dir");
     const added = run(["new", "other"], dir);
     expect(added.status).toBe(1);
     expect(added.stderr).toMatch(/programs is a symbolic link/);
     expect(readdirSync(shared)).toEqual([]);
-    expect(JSON.parse(readFileSync(path.join(dir, "typesol.json"), "utf8")).programs.other).toBeUndefined();
+    expect(JSON.parse(readFileSync(path.join(dir, "typehelm.json"), "utf8")).programs.other).toBeUndefined();
     // A link at the file itself (dangling, so an existence check misses it).
     rmSync(path.join(dir, "programs"));
     renameSync(path.join(dir, "programs.real"), path.join(dir, "programs"));
@@ -265,6 +271,6 @@ describe("projects: concurrent first builds and scaffolding through links", () =
     expect(init.status).toBe(1);
     expect(init.stderr).toMatch(/\.cursor is a symbolic link/);
     expect(readdirSync(shared)).toEqual([]);
-    expect(existsSync(path.join(fresh, "typesol.json"))).toBe(false);
+    expect(existsSync(path.join(fresh, "typehelm.json"))).toBe(false);
   });
 });

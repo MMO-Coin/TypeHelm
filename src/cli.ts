@@ -78,8 +78,8 @@ const ASSETS = fileURLToPath(new URL("../assets/", import.meta.url));
 /** A usage problem: printed with the command's help, exit code 2. */
 class UsageError extends Error {}
 
-/** Where "SOL" starts in the banner art: "Type" is drawn in TypeScript blue, "SOL" in the Solana gradient. */
-const BANNER_SOL_COLUMN = 36;
+/** First column of Helm in both versions of the terminal wordmark. */
+const BANNER_HELM_COLUMN = 29;
 
 function banner(): string {
   const unicode = /utf-?8/i.test(process.env.LC_ALL || process.env.LC_CTYPE || process.env.LANG || "UTF-8");
@@ -87,27 +87,27 @@ function banner(): string {
   if (!process.env.NO_COLOR && process.env.TERM !== "dumb") {
     const width = Math.max(...art.split("\n").map((l) => l.length));
     const rgb = (r: number, g: number, b: number) => `\x1b[38;2;${r};${g};${b}m`;
-    const sol = (x: number) => {
-      const t = Math.min(1, Math.max(0, (x - BANNER_SOL_COLUMN) / Math.max(1, width - BANNER_SOL_COLUMN)));
-      return rgb(Math.round(0x99 + (0x14 - 0x99) * t), Math.round(0x45 + (0xf1 - 0x45) * t), Math.round(0xff + (0x95 - 0xff) * t));
+    const helm = (x: number) => {
+      const t = Math.min(1, Math.max(0, (x - BANNER_HELM_COLUMN) / Math.max(1, width - BANNER_HELM_COLUMN)));
+      return rgb(Math.round(0x38 + (0x2d - 0x38) * t), Math.round(0xbd + (0xd4 - 0xbd) * t), Math.round(0xf8 + (0xbf - 0xf8) * t));
     };
     art = art
       .split("\n")
       .map(
         (line) =>
-          [...line].map((ch, x) => (ch === " " ? ch : (x < BANNER_SOL_COLUMN ? rgb(0x31, 0x78, 0xc6) : sol(x)) + ch)).join("") + (line ? "\x1b[0m" : ""),
+          [...line].map((ch, x) => (ch === " " ? ch : (x < BANNER_HELM_COLUMN ? rgb(0x60, 0xa5, 0xfa) : helm(x)) + ch)).join("") + (line ? "\x1b[0m" : ""),
       )
       .join("\n");
   }
-  return `\n${art}\n  TypeScript in, SBF out.  v${COMPILER_VERSION}\n`;
+  return `\n${art}\n  TypeHelm by MMO  |  v${COMPILER_VERSION}\n`;
 }
 
 const SBPF = `--sbpf v0|v1|v2      SBPF version (default v0, or "sbpf" in ${CONFIG}); v1/v2 need clusters that enabled them`;
 const TOOLCHAIN_STRICT =
   "--toolchain-strict   refuse to build with platform-tools other than the tested ones (default: one warning); also TYPESOL_TOOLCHAIN=strict";
 const DOCKER_HELP = [
-  "--docker             build in the pinned container (docker/Dockerfile: linux/amd64, Agave 3.1.10 platform-tools v1.52,",
-  "                     the TypeSOL tarball checked against releases/<version>.json); the image is built locally the first time",
+  '--docker             reproduce legacy sources that import "typesol" in a pinned TypeSOL container',
+  "                     (linux/amd64, Agave 3.1.10, platform-tools v1.52, checked against releases/<version>.json)",
   "--typesol-version <v>  the TypeSOL version inside the container (default: this one; for verify, the deployed build's manifest's)",
   "--release-record <file>  the releases/<v>.json to check that version's tarball against (default: this package's, else the repository's)",
 ].join("\n  ");
@@ -142,10 +142,10 @@ interface Command {
 
 const COMMANDS: Record<string, Command> = {
   new: {
-    usage: "typesol new <program> [--template counter|vault|escrow]",
+    usage: "typehelm new <program> [--template counter|vault|escrow]",
     help: [
-      "Add a program to this project: programs/<program>.ts, tests/<program>.test.ts and its entry in typesol.json.",
-      "Refuses to overwrite files. <program> must be snake_case. Templates as for `typesol init`.",
+      "Add a program to this project: programs/<program>.ts, tests/<program>.test.ts and its entry in typehelm.json.",
+      "Refuses to overwrite files. <program> must be snake_case. Templates as for `typehelm init`.",
     ].join("\n  "),
     options: { template: { type: "string" } },
     run(v, args) {
@@ -156,15 +156,15 @@ const COMMANDS: Record<string, Command> = {
         throw new UsageError(`--template "${template}" is not one of ${TEMPLATE_NAMES.join(", ")}`);
       const ws = needWorkspace("new");
       const { files, missing } = addProgram(ws, name, template as TemplateName);
-      for (const f of files) log(`  ${f === CONFIG ? "updated" : "created"} ${path.relative(process.cwd(), path.join(ws.root, f)) || f}`);
+      for (const f of files) log(`  ${f === path.basename(ws.file) ? "updated" : "created"} ${path.relative(process.cwd(), path.join(ws.root, f)) || f}`);
       if (missing.length) log(`\n  The ${template} test also needs: npm install -D ${missing.join(" ")}`);
       return 0;
     },
   },
   init: {
-    usage: "typesol init [<dir>] [--name <program>] [--template counter|vault|escrow] [--no-agent-files]",
+    usage: "typehelm init [<dir>] [--name <program>] [--template counter|vault|escrow] [--no-agent-files]",
     help: [
-      "Create a project: typesol.json, programs/<name>.ts, tests/<name>.test.ts (LiteSVM), package.json, tsconfig.json, .gitignore, .vscode/settings.json (editor errors), AGENTS.md / CLAUDE.md / .cursor/rules (the rules for AI coding agents) and .mcp.json / .cursor/mcp.json (the TypeSOL MCP server).",
+      "Create a project: typehelm.json, programs/<name>.ts, tests/<name>.test.ts (LiteSVM), package.json, tsconfig.json, .gitignore, .vscode/settings.json (editor errors), AGENTS.md / CLAUDE.md / .cursor/rules (the rules for AI coding agents) and .mcp.json / .cursor/mcp.json (the TypeHelm MCP server).",
       "Refuses to overwrite files. <name> must be snake_case (default: derived from <dir>).",
       "--template counter   a PDA counter per user (default)",
       "--template vault     a SOL vault at a PDA: deposit, withdraw above rent, close",
@@ -189,7 +189,7 @@ const COMMANDS: Record<string, Command> = {
       const rel = path.relative(process.cwd(), root) || ".";
       const agentFiles = !v["no-agent-files"];
       for (const f of scaffold(root, name, template as TemplateName, { agentFiles })) log(`  created ${path.join(rel, f)}`);
-      if (agentFiles) log(`  (${AGENT_FILES.join(", ")}: rules and the TypeSOL MCP server for AI coding agents; --no-agent-files leaves them out)`);
+      if (agentFiles) log(`  (${AGENT_FILES.join(", ")}: rules and the TypeHelm MCP server for AI coding agents; --no-agent-files leaves them out)`);
       const tools = toolchainCheck();
       if (!tools.ok) {
         // With install commands: what is missing, then the commands. Without (TYPESOL_SBF_SDK names a directory that is
@@ -206,21 +206,21 @@ const COMMANDS: Record<string, Command> = {
           (rel === "." ? "" : `    cd ${shellQuote(rel)}\n`) +
           `    npm install\n` +
           `    npm test\n` +
-          `    npx --no-install typesol doctor\n\n` +
+          `    npx --no-install typehelm doctor\n\n` +
           `  npm test builds ${name} and runs its test in LiteSVM, a Solana runtime in-process; doctor checks the toolchain, keypair and RPC before a deploy.` +
-          (template === "counter" ? `\n\n  other starters: typesol init <dir> --template vault (SOL at a PDA) or --template escrow (SPL token escrow)` : ""),
+          (template === "counter" ? `\n\n  other starters: typehelm init <dir> --template vault (SOL at a PDA) or --template escrow (SPL token escrow)` : ""),
       );
       return 0;
     },
   },
   build: {
     usage:
-      "typesol build [<program>…] [--sbpf v0|v1|v2] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]]\n  typesol build <program.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker …]",
+      "typehelm build [<program>…] [--sbpf v0|v1|v2] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]]\n  typehelm build <program.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker …]",
     help: [
       `In a project (${CONFIG}): build every program, or the ones named, into <out>/<name>/ (.so, IDL .json, .client.ts, .c, .build.json).`,
       "Outside a project, or with a .ts file: build that file (its keypair is created next to the output if needed).",
       SBPF,
-      "--profile            log a marker and the remaining compute units before every statement (for `typesol profile`; not for release)",
+      "--profile            log a marker and the remaining compute units before every statement (for `typehelm profile`; not for release)",
       STACK_AUTO_HELP,
       TOOLCHAIN_STRICT,
       DOCKER_HELP,
@@ -248,7 +248,9 @@ const COMMANDS: Record<string, Command> = {
       dockerOptions(v);
       if (ws && (!file || inProject)) {
         if (v.out || v["program-id"])
-          throw new UsageError(`--out and --program-id do not apply to programs of ${CONFIG} (use "out" there; keypairs live in <out>/deploy/)`);
+          throw new UsageError(
+            `--out and --program-id do not apply to programs of ${path.basename(ws.file)} (use "out" there; keypairs live in <out>/deploy/)`,
+          );
         if (!v.quiet && process.stdout.isTTY) log(banner());
         if (v.docker) {
           const image = await buildImage(v, ws.root);
@@ -326,9 +328,9 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   check: {
-    usage: "typesol check [<program.ts> | <program>…] [--json] [--stdin | --files]",
+    usage: "typehelm check [<program.ts> | <program>…] [--json] [--stdin | --files]",
     help: [
-      "Typecheck and validate the TypeSOL subset without building. In a project, no argument checks every program.",
+      "Typecheck and validate the TypeScript subset supported by TypeHelm without building. In a project, no argument checks every program.",
       "--json    print { ok, diagnostics: [{ file, line, column, message }] } (exit 1 when there are diagnostics)",
       "--stdin   read <program.ts>'s text from stdin instead of the file (an editor's unsaved buffer); its imports are read from disk",
       '--files   read { "files": { "<absolute path>": "<text>", … } } from stdin: those files\' texts instead of the disk (unsaved buffers)',
@@ -348,7 +350,7 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   "emit-c": {
-    usage: "typesol emit-c <program.ts> [--out <file.c>] [--profile]",
+    usage: "typehelm emit-c <program.ts> [--out <file.c>] [--profile]",
     help: "Print or write the generated C.",
     options: { out: { type: "string" }, profile: { type: "boolean" } },
     run(v, args) {
@@ -359,11 +361,11 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   mcp: {
-    usage: "typesol mcp",
+    usage: "typehelm mcp",
     help: [
       "Serve the Model Context Protocol on stdio for AI coding agents: tools to check a program (errors with hints), read",
-      "its IDL, search the docs, and read the rules a TypeSOL program follows. `typesol init` writes .mcp.json (Claude",
-      "Code) and .cursor/mcp.json (Cursor) that start it as `npx --no-install typesol mcp`.",
+      "its IDL, search the docs, and read the rules a TypeHelm program follows. `typehelm init` writes .mcp.json (Claude",
+      "Code) and .cursor/mcp.json (Cursor) that start it as `npx --no-install typehelm mcp`.",
     ].join("\n  "),
     options: {},
     async run() {
@@ -373,7 +375,7 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   doctor: {
-    usage: "typesol doctor [--url <rpc>] [--config <solana cli config>]",
+    usage: "typehelm doctor [--url <rpc>] [--config <solana cli config>]",
     help: [
       "Check what building, testing and deploying need: Node.js, the platform-tools, the Solana CLI, its keypair, the RPC",
       "(and the keypair's balance there) and the project. Each problem comes with the command that fixes it. Exit code 1",
@@ -389,7 +391,7 @@ const COMMANDS: Record<string, Command> = {
   },
   deploy: {
     usage:
-      "typesol deploy [<program>…] [--url <rpc>] [--keypair <payer.json>] [--config <solana cli config>] [--sbpf v0|v1|v2] [--dry-run] [--toolchain-strict]",
+      "typehelm deploy [<program>…] [--url <rpc>] [--keypair <payer.json>] [--config <solana cli config>] [--sbpf v0|v1|v2] [--dry-run] [--toolchain-strict]",
     help: [
       `In a project: build, then \`solana program deploy\` each program at its <out>/deploy/<name>-keypair.json address.`,
       "Deploying again upgrades it (the payer must be the upgrade authority). --dry-run builds and prints the commands.",
@@ -452,7 +454,7 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   idl: {
-    usage: "typesol idl publish [<program>…] [--url <rpc>] [--keypair <authority.json>] [--config <solana cli config>] [--non-canonical]",
+    usage: "typehelm idl publish [<program>…] [--url <rpc>] [--keypair <authority.json>] [--config <solana cli config>] [--non-canonical]",
     help: [
       `In a project: compile (no binary is rebuilt), then write each program's IDL to the Program Metadata program (seed "idl"), where Anchor`,
       "and explorers read it. The canonical IDL must be signed by the program's upgrade authority; --non-canonical",
@@ -485,10 +487,10 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   clone: {
-    usage: "typesol clone [<address>…] [--url <rpc>] [--config <solana cli config>] [--out <dir>]",
+    usage: "typehelm clone [<address>…] [--url <rpc>] [--config <solana cli config>] [--out <dir>]",
     help: [
       "Copy accounts and programs from a cluster for the tests (Anchor's [test.validator.clone]): each account to",
-      '<address>.json, each program to <address>.so (its ELF), in the project\'s tests/accounts ("accounts" in typesol.json)',
+      '<address>.json, each program to <address>.so (its ELF), in the project\'s tests/accounts ("accounts" in typehelm.json)',
       'or --out. Without addresses, the project\'s "clone" list. testProgram loads that directory into its LiteSVM.',
       "The RPC is --url, a cluster moniker, or the Solana CLI config.",
     ].join("\n  "),
@@ -496,7 +498,7 @@ const COMMANDS: Record<string, Command> = {
     async run(v, args) {
       const ws = findWorkspace(process.cwd());
       const addresses = args.length ? args : (ws?.clone ?? []);
-      if (!addresses.length) throw new UsageError(`name the accounts to clone, or list them in ${CONFIG} as "clone": ["…"]`);
+      if (!addresses.length) throw new UsageError(`name the accounts to clone, or list them in ${ws ? path.basename(ws.file) : CONFIG} as "clone": ["…"]`);
       for (const a of addresses) if (!decodeAddress(a)) throw new UsageError(`"${a}" is not a base58 Solana address`);
       const dir = path.resolve((v.out as string | undefined) ?? ws?.accounts ?? "accounts");
       const rpcUrl = (v.url as string | undefined) ?? solanaConfig(v.config as string | undefined).url;
@@ -509,8 +511,8 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   cpi: {
-    usage: "typesol cpi <idl.json> [--out <file.ts>] [--prefix <name>] [--address <base58>]",
-    help: "Generate TypeSOL helpers that call another program's instructions, from its Anchor IDL (0.30+/1.x or TypeSOL).",
+    usage: "typehelm cpi <idl.json> [--out <file.ts>] [--prefix <name>] [--address <base58>]",
+    help: "Generate TypeHelm helpers that call another program's instructions, from its Anchor IDL (0.30+/1.x or TypeHelm).",
     options: { out: { type: "string" }, prefix: { type: "string" }, address: { type: "string" } },
     run(v, args) {
       const file = one(args, "<idl.json>");
@@ -526,9 +528,9 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   port: {
-    usage: "typesol port <idl.json> [--out <file.ts>]",
+    usage: "typehelm port <idl.json> [--out <file.ts>]",
     help: [
-      "A TypeSOL program skeleton from an Anchor IDL (0.30+/1.x): account structs, enums, errors, events and one function per",
+      "A TypeHelm program skeleton from an Anchor IDL (0.30+/1.x): account structs, enums, errors, events and one function per",
       "instruction with its accounts and arguments (bodies to fill in). Discriminators, account names and error order are kept,",
       "so existing clients keep working where the layouts match; the notes (stderr) list where they do not.",
     ].join("\n  "),
@@ -547,12 +549,12 @@ const COMMANDS: Record<string, Command> = {
   },
   client: {
     usage:
-      "typesol client <idl.json> [--out <file.ts>] [--address <base58>]\n  typesol client --address <program id> [--url <rpc>] [--config <solana cli config>] [--out <file.ts>]",
+      "typehelm client <idl.json> [--out <file.ts>] [--address <base58>]\n  typehelm client --address <program id> [--url <rpc>] [--config <solana cli config>] [--out <file.ts>]",
     help: [
-      "Generate a typed TypeScript client (on @solana/kit) from an Anchor IDL (0.30+/1.x or TypeSOL). The IDL is validated first;",
-      "what the client leaves out is printed as notes. `typesol build` already writes <name>.client.ts for TypeSOL programs.",
+      "Generate a typed TypeScript client (on @solana/kit) from an Anchor IDL (0.30+/1.x or TypeHelm). The IDL is validated first;",
+      "what the client leaves out is printed as notes. `typehelm build` already writes <name>.client.ts for TypeHelm programs.",
       "Without an IDL file, the IDL is read from the chain for the program at --address: the canonical Program Metadata IDL",
-      "(`typesol idl publish`, Codama), else Anchor's IDL account (`anchor idl init`).",
+      "(`typehelm idl publish`, Codama), else Anchor's IDL account (`anchor idl init`).",
     ].join("\n  "),
     options: { out: { type: "string" }, address: { type: "string" }, url: { type: "string" }, config: { type: "string" } },
     async run(v, args) {
@@ -583,13 +585,13 @@ const COMMANDS: Record<string, Command> = {
   },
   verify: {
     usage:
-      "typesol verify <program.ts | program> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <solana cli config>] [--sbpf v0|v1|v2] [--manifest <name.build.json>] [--docker [--typesol-version <v>] [--release-record <file>]]",
+      "typehelm verify <program.ts | program> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <solana cli config>] [--sbpf v0|v1|v2] [--manifest <name.build.json>] [--docker [--typesol-version <v>] [--release-record <file>]]",
     help: [
       "Rebuild and compare with what is deployed. Exit 0 on a match, 3 on a mismatch.",
       "With a .so (e.g. from `solana program dump`): compare with that file.",
       "Without one: read the program from the cluster (--url, else the Solana CLI config) at --address, or at the address",
-      "typesol.json records for a project program. Also prints the upgrade authority and compares the IDL published",
-      "on chain (`typesol idl publish`) with the one the source builds; a published IDL that differs is a mismatch.",
+      "typehelm.json records for a project program. Also prints the upgrade authority and compares the IDL published",
+      "on chain (`typehelm idl publish`) with the one the source builds; a published IDL that differs is a mismatch.",
       "The SBPF version is read from the deployed binary unless --sbpf is given. Reproducible builds need the same",
       "TypeSOL version and platform-tools as the original (see its <name>.build.json).",
       "On a mismatch, the toolchain of each side that is known: the rebuild's, and the deployed binary's from a build",
@@ -651,7 +653,7 @@ const COMMANDS: Record<string, Command> = {
       ].filter((f): f is string => !!f);
       const known = buildManifests(deployed, candidates);
       const address = onChain?.address ?? "11111111111111111111111111111111";
-      const dir = mkdtempSync(path.join(os.tmpdir(), "typesol-verify-"));
+      const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-verify-"));
       let rebuilt: BuildManifest, idl: object, same: boolean;
       let image: BuildImage | undefined;
       let root: string | undefined;
@@ -690,7 +692,7 @@ const COMMANDS: Record<string, Command> = {
       const at = await metadataAddress(onChain.address as never, null);
       const exists = (await onChain.rpc.getAccountInfo(at, { encoding: "base64" }).send()).value !== null;
       if (!exists) {
-        log("  idl       none published on chain (typesol idl publish)");
+        log("  idl       none published on chain (typehelm idl publish)");
         return same ? 0 : 3;
       }
       let published: object;
@@ -710,7 +712,7 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   profile: {
-    usage: "typesol profile <logs.txt | -> [--program <id>]",
+    usage: "typehelm profile <logs.txt | -> [--program <id>]",
     help: "Compute units per TypeScript line, from the logs of a transaction run against a --profile build (one log line per line).",
     options: { program: { type: "string" } },
     run(v, args) {
@@ -722,7 +724,7 @@ const COMMANDS: Record<string, Command> = {
         .filter(Boolean);
       const rows = profileLogs(logs, v.program as string | undefined);
       if (!rows.length) {
-        console.error("no profile markers found: run a transaction against a `typesol build --profile` binary and pass its logs");
+        console.error("no profile markers found: run a transaction against a `typehelm build --profile` binary and pass its logs");
         return 1;
       }
       log(formatProfile(rows));
@@ -731,9 +733,9 @@ const COMMANDS: Record<string, Command> = {
   },
 };
 
-const USAGE = `Usage:\n${Object.values(COMMANDS)
+const USAGE = `TypeHelm by MMO | Solana programs in TypeScript\n\nUsage:\n${Object.values(COMMANDS)
   .map((c) => `  ${c.usage}`)
-  .join("\n")}\n  typesol --version\n\nRun \`typesol <command> --help\` for details.`;
+  .join("\n")}\n  typehelm --version\n\nRun \`typehelm <command> --help\` for details.`;
 
 function log(s: string) {
   console.log(s);
@@ -771,7 +773,7 @@ function showDiagnostics(diagnostics: Diagnostic[], sources?: Map<string, string
     .join("\n\n");
 }
 
-/** `typesol check`: diagnostics as text, or (--json) as JSON; CompileErrors from a single file are thrown. */
+/** `typehelm check`: diagnostics as text, or (--json) as JSON; CompileErrors from a single file are thrown. */
 function check(v: Record<string, string | boolean | undefined>, args: string[]): number {
   // In a project: the named programs, or all of them.
   const ws = !v.stdin && !v.files && !args.some((a) => a.endsWith(".ts")) ? findWorkspace(process.cwd()) : undefined;
@@ -987,7 +989,7 @@ function names(ws: Workspace, args: string[]): string[] {
 
 function needWorkspace(cmd: string): Workspace {
   const ws = findWorkspace(process.cwd());
-  if (!ws) throw new Error(`${cmd} works in a project (${CONFIG}); create one with \`typesol init\``);
+  if (!ws) throw new Error(`${cmd} works in a project (${CONFIG}); create one with \`typehelm init\``);
   return ws;
 }
 

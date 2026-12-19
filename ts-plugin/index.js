@@ -1,13 +1,13 @@
-// TypeScript language-service plugin: TypeSOL's own errors in the editor, next to TypeScript's.
+// TypeScript language-service plugin: TypeHelm's own errors in the editor, next to TypeScript's.
 //
-//   programs/tsconfig.json: { "compilerOptions": { …, "plugins": [{ "name": "typesol/ts-plugin" }] } }
+//   programs/tsconfig.json: { "compilerOptions": { …, "plugins": [{ "name": "typehelm/ts-plugin" }] } }
 //
-// Once TypeScript itself reports no errors in a file, the program entries of the project (typesol.json) are checked
-// with the TypeSOL compiler on the editor's text (unsaved changes in every open file included), and what the compiler
+// Once TypeScript itself reports no errors in a file, the program entries of the project (typehelm.json) are checked
+// with the TypeHelm compiler on the editor's text (unsaved changes in every open file included), and what the compiler
 // refuses (an unsupported construct, a constraint that cannot hold…) is shown where it is: in the entry or in any file
 // it imports. The compiler runs in the editor's process once it has loaded (an ESM import, started when the plugin
-// is created) and as `typesol check --json --files` until then. Editors load tsconfig plugins from the workspace's
-// TypeScript (VS Code: "TypeScript: Select TypeScript Version" → "Use Workspace Version"; `typesol init` sets that up).
+// is created) and as `typehelm check --json --files` until then. Editors load tsconfig plugins from the workspace's
+// TypeScript (VS Code: "TypeScript: Select TypeScript Version" → "Use Workspace Version"; `typehelm init` sets that up).
 // CommonJS on purpose: tsserver loads plugins with require().
 "use strict";
 const { execFileSync } = require("node:child_process");
@@ -20,10 +20,11 @@ const DIST = path.join(__dirname, "..", "dist");
 const CLI = path.join(DIST, "cli.js");
 const CODE = 9900;
 
-/** The program entry files of the typesol.json at or above `dir` (absolute), or an empty set. */
+/** The program entry files of the typehelm.json at or above `dir` (absolute), or an empty set. */
 function entriesNear(dir) {
   for (let d = dir; ; d = path.dirname(d)) {
-    const config = path.join(d, "typesol.json");
+    const preferred = path.join(d, "typehelm.json");
+    const config = fs.existsSync(preferred) ? preferred : path.join(d, "typesol.json");
     if (fs.existsSync(config)) {
       try {
         const programs = JSON.parse(fs.readFileSync(config, "utf8")).programs || {};
@@ -39,7 +40,7 @@ function entriesNear(dir) {
 function init({ typescript: ts }) {
   function create(info) {
     const ls = info.languageService;
-    const log = (m) => info.project.projectService.logger.info(`[typesol] ${m}`);
+    const log = (m) => info.project.projectService.logger.info(`[typehelm] ${m}`);
     /** The compiler, loaded in the background; until then each check runs as a child process. */
     let compiler;
     const ready = import(pathToFileURL(path.join(DIST, "compiler", "index.js")).href).then(
@@ -100,7 +101,7 @@ function init({ typescript: ts }) {
     }
 
     /**
-     * TypeScript's errors in a TypeSOL project's files, each with the hint the CLI prints under it (TypeScript's own
+     * TypeScript's errors in a TypeHelm project's files, each with the hint the CLI prints under it (TypeScript's own
      * advice, such as installing @types/node, points the wrong way in a program). Needs the in-process compiler.
      */
     function withHints(fileName, diagnostics) {
@@ -167,13 +168,13 @@ function init({ typescript: ts }) {
             messageText: d.message,
             category: ts.DiagnosticCategory.Error,
             code: CODE,
-            source: "typesol",
+            source: "typehelm",
           });
         }
       return [...prior, ...own];
     };
     // Tests (and curious hosts) can wait for the in-process compiler.
-    proxy.typesolReady = () => ready;
+    proxy.typehelmReady = proxy.typesolReady = () => ready;
     return proxy;
   }
   return { create };

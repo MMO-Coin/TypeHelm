@@ -1,21 +1,22 @@
 # Migrate from Anchor
 
-TypeSOL programs speak Anchor's wire format: the same instruction and account discriminators, Borsh arguments, an
+TypeHelm programs speak Anchor's wire format: the same instruction and account discriminators, Borsh arguments, an
 Anchor-format IDL, the same error numbering and event logs. A ported program can keep its clients. This page maps
-Anchor's constructs to TypeSOL's and shows the porting workflow. For one complete program ported this way, with the
+Anchor's constructs to TypeHelm's and shows the porting workflow. For one complete program ported this way, with the
 original side by side, the checks run against it and its cost, see [Case study: porting Anchor's escrow](case-study-escrow.md).
 
 ## Start from the IDL
 
 ```sh
-anchor build                                   # in the Anchor project: target/idl/my_program.json
-npx @typesol/cli init my-program && cd my-program
-npm install                                    # the project's own TypeSOL, run below as npx --no-install typesol
+# Run from the built TypeHelm checkout with the Anchor project in ../anchor
+(cd ../anchor && anchor build)
+node dist/bin.js init ../my-program && cd ../my-program
+npm install
 rm programs/my_program.ts tests/my_program.test.ts   # the counter template's program and test
-npx --no-install typesol port ../anchor/target/idl/my_program.json --out programs/my_program.ts
+npx --no-install typehelm port ../anchor/target/idl/my_program.json --out programs/my_program.ts
 ```
 
-`typesol port` writes the account structs, enums, errors and one function per instruction with its accounts and
+`typehelm port` writes the account structs, enums, errors and one function per instruction with its accounts and
 arguments, each body failing with `NotPorted` until you write it. It keeps instruction discriminators, account names
 and error codes. Its notes (on stderr) list what an existing Anchor client would see differently; see
 [Account data](#account-data) below. Then, for each instruction:
@@ -24,7 +25,7 @@ and error codes. Its notes (on stderr) list what an existing Anchor client would
    token types for token accounts (the table below).
 2. Move the constraints from `#[account(...)]` into the parameter types or the body.
 3. Port the body. Integers are `bigint`s with `n` literals, and every `+ - * / %` is checked.
-4. Test with `typesol/testing` ([test your program](test-your-program.md)), then compare the IDLs, section by section
+4. Test with `typehelm/testing` ([test your program](test-your-program.md)), then compare the IDLs, section by section
    (with `jq`): `diff <(jq -S .instructions ../anchor/target/idl/my_program.json) <(jq -S .instructions
    target/my_program/my_program.json)`, then the same for `.accounts`, `.types`, `.events` and `.errors`.
 
@@ -91,7 +92,7 @@ fields after them).
 
 To keep an Anchor program's existing accounts, mark the struct `/** @layout borsh */`: it is then stored exactly as
 Anchor stores it (`FixedString<N>` / `FixedVec<T, N>` / `Option<T>` become Borsh String / Vec / Option, N being the
-`#[max_len]`), its IDL type is Anchor's, and the upgraded program reads and writes the accounts in place. `typesol port`
+`#[max_len]`), its IDL type is Anchor's, and the upgraded program reads and writes the accounts in place. `typehelm port`
 adds it for you. It costs some compute: the account is unpacked and packed in every instruction that uses it. Without it, accounts that use these types need a migration (or a new program) rather
 than an in-place upgrade. Everything else, including instruction arguments (`String`, `Option`, `Vec` are Borsh there),
 matches byte for byte. A `@layout borsh` struct passed as a whole argument, returned or emitted is Borsh too, so an
@@ -105,7 +106,7 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 | `-> Result<u64>` / a struct | `: u64` / a struct: sent as return data, listed in the IDL |
 | `#[error_code] enum MyError { #[msg("…")] X }` | `export enum MyError { X = "…" }` (codes from 6000, in order; `X = ""` for a variant without `#[msg]`; `/** @code 6200 */` before a member for Anchor's `Y = 200`) |
 | `f64` fields (events) | `f64`, made from the bits the program computed (`f64FromBits`) |
-| `Option<[T; N]>`, structs of Options inside Options (`BankConfigOpt`) | `Option<FixedArray<T, N>>`; a struct argument holding Options is Borsh as Anchor sends it; an event holding one is `/** @layout borsh */` (`typesol port` writes it so) |
+| `Option<[T; N]>`, structs of Options inside Options (`BankConfigOpt`) | `Option<FixedArray<T, N>>`; a struct argument holding Options is Borsh as Anchor sends it; an event holding one is `/** @layout borsh */` (`typehelm port` writes it so) |
 | `#[account(zero_copy)]`, `#[repr(C)]` types with `_pad` fields and `WrappedI80F48` | a fixed-layout struct with `/** @serialization bytemuck */` and `/** @repr c */`, `/** @idlName _pad0 */` on the padding, `/** @bytes */ value: i128` for the wrapped number ([zero-copy types](language-accounts.md#zero-copy-types-as-anchors-idl-describes-them)) |
 | `require!(c, MyError::X)`, `err!(MyError::X)` | `require(c, MyError.X)`, `require(false, MyError.X)` |
 | `require_keys_eq!(a, b)`, `err!(ErrorCode::AccountDidNotDeserialize)` (Anchor's own codes) | `require(a === b, AnchorError.RequireKeysEqViolated)` (or your own error), `require(false, AnchorError.AccountDidNotDeserialize)` |
@@ -121,7 +122,7 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 | `system_program::transfer(CpiContext::new_with_signer(…, &[vault_seeds]), lamports)` | `systemProgram.transfer(vault, to, lamports, ["vault", owner.key, bump])` |
 | `invoke_signed(&ix, infos, &[seeds_a, seeds_b])` | `invoke(program, accounts, data, [seedsA, seedsB])` |
 | `let (_, data) = get_return_data().unwrap(); Quote::try_from_slice(&data)?` | `const quote = returnData<Quote>(program)` (a `@layout borsh` struct when it holds Options, strings or Vecs) |
-| `[test.validator.clone]` in Anchor.toml | `"clone": [...]` in typesol.json and `typesol clone` (loaded by `testProgram`) |
+| `[test.validator.clone]` in Anchor.toml | `"clone": [...]` in typehelm.json and `typehelm clone` (loaded by `testProgram`) |
 | `anchor_spl::metadata::update_metadata_accounts_v2` | `metadataProgram.updateMetadataAccountsV2(…)` |
 | `anchor_spl::metadata::burn_nft` / mpl `BurnV1` | `metadataProgram.burnV1(…)` |
 | `Sysvar<StakeHistory>` / `StakeHistory::get(epoch)` | `StakeHistorySysvar`: `effective(epoch)`, `activating(epoch)`, `deactivating(epoch)`, `has(epoch)` |
@@ -136,7 +137,7 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 | `invoke_signed(&ix, &accounts, &[seeds])` | `invoke(program, [writable(a), readonly(b)], [data…], seeds)` |
 | `invoke_signed(&Instruction { program_id, accounts, data }, ctx.remaining_accounts, …)` built at run time | `invokeInstruction(programId, metas, data, remainingAccounts(), seeds)` |
 | `multisig.owners = owners` (a `Vec` argument into account data) | the same |
-| `declare_program!(other)` / CPI to another Anchor program | `typesol cpi other.json` generates typed helpers |
+| `declare_program!(other)` / CPI to another Anchor program | `typehelm cpi other.json` generates typed helpers |
 | `for x in v.iter()` | `for (const x of v)` |
 | `v.iter().any(\|x\| …)`, `.all`, `.position`, `.find`, `.fold(init, …)`, `.contains(&x)` | `v.some((x) => …)`, `every`, `findIndex`, `find`, `reduce((acc, x) => …, init)`, `includes(x)` |
 | a closure `\|x\| x + offset`, `let fee = \|x: u64\| x / 100;` | `const f = (x: u64): u64 => x + offset` (it may read and write the function's variables), `const fee = (x: u64): u64 => x / 100n;` |
@@ -148,10 +149,10 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 
 | Anchor | TypeSOL |
 | --- | --- |
-| `anchor init` | `typesol init` (`--template vault` / `escrow`) |
-| `anchor build` | `typesol build` (writes the IDL and a TypeScript client next to the binary) |
-| `anchor test` (mocha, bankrun) | `npm test` with `typesol/testing` in LiteSVM |
-| `anchor deploy` | `typesol deploy` ([deploy to mainnet](mainnet.md)) |
-| `anchor idl init` / `upgrade` | `typesol idl publish` |
-| `anchor verify` | `typesol verify` (reads the deployed program and IDL from the cluster) |
+| `anchor init` | `typehelm init` (`--template vault` / `escrow`) |
+| `anchor build` | `typehelm build` (writes the IDL and a TypeScript client next to the binary) |
+| `anchor test` (mocha, bankrun) | `npm test` with `typehelm/testing` in LiteSVM |
+| `anchor deploy` | `typehelm deploy` ([deploy to mainnet](mainnet.md)) |
+| `anchor idl init` / `upgrade` | `typehelm idl publish` |
+| `anchor verify` | `typehelm verify` (reads the deployed program and IDL from the cluster) |
 | `@coral-xyz/anchor` `Program` client | the generated `<name>.client.ts` on `@solana/kit`, or Anchor's client with the IDL |

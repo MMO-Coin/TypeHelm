@@ -1,15 +1,15 @@
-# TypeSOL: the rules and the reference
+# TypeHelm: the rules and the reference
 
-## Writing TypeSOL
+## Writing TypeHelm
 
-TypeSOL compiles a subset of TypeScript to a Solana program (native SBF) with an Anchor-compatible IDL. Programs live
-in `programs/`, tests in `tests/`; `typesol.json` lists the programs.
+TypeHelm compiles a subset of TypeScript to a Solana program (native SBF) with an Anchor-compatible IDL. Programs live
+in `programs/`, tests in `tests/`; `typehelm.json` lists the programs.
 
 - Exported functions are instructions; their parameters are the accounts (`Signer`, `Account<T>`, `Mut<T>`,
   `Init<T>`, token accounts, programs) and then the arguments. Account data types are exported interfaces.
 - Integers are bigint: `u8` … `u128`, `i8` … `i128` (write `1n`, never `1`; take `u64`, never `number`).
   Arithmetic is checked: an overflow fails the instruction. There is no floating point.
-- Import everything from `"typesol"`: types, and functions such as `require`, `log`, `min`, `max`,
+- Import everything from `"typehelm"`: types, and functions such as `require`, `log`, `min`, `max`,
   `fixedArray`, `emit`, `invoke`.
 - Fail with `require(condition, MyError.Name)` (an exported string enum of messages) or `require(condition, "message")`.
   There is no `throw`, `try`, `async`, `class`, `console` or `Math`.
@@ -20,22 +20,18 @@ in `programs/`, tests in `tests/`; `typesol.json` lists the programs.
 
 ## Checking your work
 
-- `npx --no-install typesol check` (or `--json`) type-checks every program and lists what TypeSOL refuses, each error with a
+- `npx --no-install typehelm check` (or `--json`) type-checks every program and lists what TypeHelm refuses, each error with a
   `hint` that says what to write instead. Fix those first; they are faster than a build.
-- `npm test` builds the programs and runs `tests/` in LiteSVM (an in-process Solana runtime). `npx --no-install typesol build`
+- `npm test` builds the programs and runs `tests/` in LiteSVM (an in-process Solana runtime). `npx --no-install typehelm build`
   writes `target/<name>/`: the `.so`, the IDL and a typed client.
-- The MCP server (`npx --no-install typesol mcp`, configured in `.mcp.json` and `.cursor/mcp.json`) gives the same check,
+- The MCP server (`npx --no-install typehelm mcp`, configured in `.mcp.json` and `.cursor/mcp.json`) gives the same check,
   the IDL and the docs as tools.
-- The language reference: `node_modules/typesol/docs/language.md` (after `npm install`), or https://typesol.com/llms-full.txt.
+- The language reference: `node_modules/typehelm/docs/language.md` (after `npm install`), or https://github.com/MMO-Coin/TypeHelm/blob/main/llms-full.txt.
 
 ## Quick start
 
-No install: try TypeSOL in the browser at [typesol.com/play](https://typesol.com/play/).
-
-You need Node.js 22.12 or later and the Agave CLI with its platform-tools, which hold the clang TypeSOL compiles with.
-Rust is not needed. TypeSOL is tested with **Agave 3.1.10 and platform-tools v1.52** (clang 20.1.7); to install exactly
-those on macOS or Linux x86_64 (Linux arm64: see
-[Requirements](https://github.com/typesol-lang/typesol#requirements)):
+For native builds and LiteSVM tests, install Agave 3.1.10 and platform-tools v1.52.
+These commands cover macOS and Linux x86_64. On Windows use WSL2. For Linux arm64 see [Requirements](#requirements).
 
 ```sh
 sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.10/install)"
@@ -45,82 +41,30 @@ export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
 cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 ```
 
+From the built TypeHelm checkout, create a project next to it.
+
 ```sh
-npx @typesol/cli init my-app --name counter
-cd my-app && npm install
+node dist/bin.js init ../my-app --name counter
+cd ../my-app
+npm install
+npx --no-install typehelm check
 npm test
-npx --no-install typesol build
 ```
 
-`init` writes `typesol.json`, `programs/counter.ts`, `tests/counter.test.ts` and a tsconfig. `npm test` builds the program
-and runs it in LiteSVM, an in-process Solana runtime. `build` writes `target/counter/`: `counter.so`, `counter.json` (the
-IDL), `counter.client.ts` and `counter.build.json`.
+The starter links its `typehelm` dependency to your local checkout. Keep both directories together.
+To try a different example, pass `--template escrow` or `--template vault` to `init`.
+Add `--no-agent-files` to skip the editor agent rules and MCP configuration.
 
-`init` also writes rules and an MCP server config for AI coding agents (AGENTS.md, CLAUDE.md, `.cursor/`, `.mcp.json`)
-and lists them; `--no-agent-files` leaves them out. `typesol/testing` encodes instructions and decodes accounts from
-the IDL itself, so a new project installs neither Anchor's TypeScript package nor Solana web3.js 1.x.
-
-Other versions work, but their binaries are not covered by the project's tests: `typesol build` warns once when the
-clang is another one (`--toolchain-strict` or `TYPESOL_TOOLCHAIN=strict` makes that an error), and every build records
-its clang, platform-tools and host in `<name>.build.json`.
-
-`npx --no-install typesol doctor` checks all of this (Node.js, platform-tools and whether they are the tested ones, Solana CLI, keypair, RPC) and prints the command
-that fixes anything missing. Inside a project, `npx --no-install typesol …` (or `npm run build`, `npm run deploy`) runs the
-project's own copy; outside one, use `npx @typesol/cli …`. Plain `npx typesol` is not TypeSOL: `typesol` is not the npm
-package's name, so where the project's copy is not installed npx would fetch whatever package has that name. Outside a
-project (or before `npm install`), `npx --no-install typesol …` therefore fails with npm's `E404 … typesol - Not
-found`, which does not mention `@typesol/cli`: run `npx @typesol/cli …` there, or `npm install` in the project first.
-
-To deploy, on devnet:
-
-```sh
-# Once, if you have no keypair at ~/.config/solana/id.json:
-solana-keygen new
-# Test SOL for the rent. The airdrop is rate-limited, and https://faucet.solana.com also works:
-solana airdrop 2 --url devnet
-npx --no-install typesol deploy --url devnet
-```
-
-or on a local validator: `solana-test-validator` in another terminal, `solana airdrop 5 --url localhost`, then
-`npx --no-install typesol deploy --url localhost`. `deploy` checks the payer's keypair, the RPC and the payer's balance
-before sending anything, and stops with the command to run when one is missing.
-
-`--template vault` or `--template escrow` starts from a SOL vault or an SPL token escrow instead of the counter, each
-with a passing LiteSVM test.
-
-The npm package is [`@typesol/cli`](https://www.npmjs.com/package/@typesol/cli). Projects install it under the name
-`typesol`, which is what programs import (`import { … } from "typesol"`); `typesol init` sets that up. To add it to an
-existing project: `npm install -D typesol@npm:@typesol/cli`.
-
-Deploying again upgrades the program in place. Keep `target/deploy/<name>-keypair.json`: that keypair is your
-program's address.
-
-**Your first change.** Open `programs/counter.ts`, add an instruction (say `decrement`, with
-`require(counter.count >= 1n, …)` before `counter.count -= 1n`), call it from `tests/counter.test.ts` and run `npm test`.
-If the build refuses something, the error points at the line and, for the usual first mistakes (`1` instead of `1n`,
-`console.log`, `Date.now()`, a missing import, `async`), adds a `hint:` with what to write instead; your editor shows
-the same.
-
-**Where next**
-- The language, every type and built-in: [docs/language.md](docs/language.md).
-- Tests with `typesol/testing` (accounts by name, plain values): [docs/test-your-program.md](docs/test-your-program.md).
-- Coming from Anchor: [docs/migrate-from-anchor.md](docs/migrate-from-anchor.md) maps every construct, and
-  `typesol port` starts from your program's IDL; [docs/case-study-escrow.md](docs/case-study-escrow.md) follows one
-  program through the port.
-- Real programs checked against their mainnet binaries: [Showcase](https://github.com/typesol-lang/typesol#showcase-ports-checked-against-mainnet), with a
-  case study each (Marginfi v2 in full: all 124 instructions, 2,321 transactions with the same outcomes, events and
-  account bytes; Phoenix v1, a native order book, the same on 3,575 transactions down to its event bytes and log lines;
-  Raydium AMM v4, a native program, down to its log lines).
-- To mainnet (wallet, cost, deploy, IDL, verification): [docs/mainnet.md](docs/mainnet.md).
-- With an AI coding agent: [docs/ai.md](docs/ai.md) (agent rules, [llms.txt](https://typesol.com/llms.txt), the MCP server).
+`npm test` builds the program and runs the tests locally. Look in `target/counter/` for the compiled
+`.so`, IDL, TypeScript client, generated C and build manifest. Back up the program keypair in `target/deploy/` privately.
 
 <!-- docs/language.md -->
 
-# The TypeSOL language
+# Writing programs with TypeHelm
 
-TypeSOL is a subset of TypeScript that compiles to Solana programs. A program is a `.ts` file: its exported functions
+TypeHelm compiles a subset of TypeScript to native Solana programs. A program is a `.ts` file: its exported functions
 are instructions, its exported interfaces are account data, and its parameter types say which accounts are checked and
-how. The TypeScript compiler type-checks it against `lib/typesol.d.ts`; TypeSOL then refuses what is outside the
+how. The TypeScript compiler type-checks it against `lib/typesol.d.ts`; TypeHelm then refuses what is outside the
 language, lowers the rest to C and builds an SBF program with clang, and writes an Anchor-compatible IDL and a typed
 client. Nothing runs on chain but the compiled code.
 
@@ -128,7 +72,7 @@ What differs from TypeScript, in short:
 
 - Integers are bigints of a declared width (`u8` … `u128`, `i8` … `i128`, `1n` literals), and every arithmetic
   operation is checked. There is no `number` and no floating point.
-- Everything comes from `"typesol"`: no Node.js, no npm packages, no `console`, no `Math`.
+- Everything comes from `"typehelm"`: no Node.js, no npm packages, no `console`, no `Math`.
 - No `class`, `async`, `throw` or `try`: a failed `require` (or check, or overflow) ends the instruction and fails the
   whole transaction, whose changes the runtime discards.
 - Every type's layout is known when the program compiles. Locals and struct fields have a fixed size: strings in
@@ -153,15 +97,15 @@ does not check its caller, as a real program must: see [constraints](language-ac
 | --- | --- |
 | [Language basics](language-basics.md) | Solana in a dozen lines, then what a program is: the file, imports, instructions, account data, helpers, constants, multiple files, what the compiler derives, stack and heap, limits and costs (rent, compute, transaction and account sizes) |
 | [Types](language-types.md) | integers and checked arithmetic, casts, `u256`, booleans, `Pubkey`, strings, enums, data enums, structs, `Option`, lists, `f64`, heap values, with their bytes and limits |
-| [Statements and functions](language-statements.md) | which TypeScript is TypeSOL: declarations, copies and references, control flow, destructuring, helpers, `Inout<T>`, closures, generics, and what is refused |
+| [Statements and functions](language-statements.md) | which TypeScript is TypeHelm: declarations, copies and references, control flow, destructuring, helpers, `Inout<T>`, closures, generics, and what is refused |
 | [Accounts](language-accounts.md) | account parameters and the checks they emit, creating, closing and resizing accounts, constraints, optional accounts, account groups, remaining accounts, account layouts |
 | [PDAs](language-pdas.md) | seeds, bumps, `Seeds<…>`, `requirePda`, deriving addresses, signing as a PDA, PDAs in the IDL |
 | [Errors, logs, events and return values](language-errors-events.md) | `require`, error enums and codes, `log`, `emit`, `emitCpi`, return values |
 | [Calling other programs](language-cpi.md) | the System, Token, Token-2022, Associated Token, Memo, Metaplex and Stake programs, typed calls from an IDL, `invoke`, `invokeInstruction`, transfer hooks |
 | [Sysvars, hashes, signatures and oracles](language-chain.md) | the clock and other sysvars, hashing, signature checks, instruction introspection, Pyth, Switchboard, randomness |
 | [Porting a native program](language-native.md) | advanced: the `@fallback` entry, raw account views, Borsh accounts, `BigVec`, the red-black tree, byte builders, Rust's panics and log lines |
-| [Built-ins](language-builtins.md) | every name `"typesol"` exports, one line each, generated from `lib/typesol.d.ts` |
-| [Glossary](glossary.md) | the Solana and TypeSOL terms the guide uses: account, owner, rent, PDA, CPI, IDL, compute units, … |
+| [Built-ins](language-builtins.md) | every name `"typehelm"` exports, one line each, generated from `lib/typesol.d.ts` |
+| [Glossary](glossary.md) | the Solana and TypeHelm terms the guide uses: account, owner, rent, PDA, CPI, IDL, compute units, … |
 
 Then: [test your program](test-your-program.md) in LiteSVM, call it from [the generated client](client.md),
 [deploy it](mainnet.md), and when something fails, [troubleshooting](troubleshooting.md).
@@ -291,7 +235,7 @@ See [Calling other programs: transfer hooks](language-cpi.md#implementing-anothe
 | signer seeds, `signer([…])` | [PDAs: Signing as a PDA](language-pdas.md#signing-as-a-pda) |
 | `returnData` | [CPI: Return data](language-cpi.md#return-data) |
 | `invokeInstruction` | [CPI: invokeInstruction](language-cpi.md#invokeinstruction) |
-| `typesol cpi`: typed calls from an IDL | [CPI: Typed calls from an IDL](language-cpi.md#typed-calls-from-an-idl) |
+| `typehelm cpi`: typed calls from an IDL | [CPI: Typed calls from an IDL](language-cpi.md#typed-calls-from-an-idl) |
 | Associated Token, Memo, Token Metadata, Stake | [CPI: Associated Token, Memo, Metadata and Stake](language-cpi.md#associated-token-memo-metadata-and-stake) |
 
 ### PDAs in the IDL
@@ -320,15 +264,14 @@ See [Porting a native program](language-native.md): the [fallback entry](languag
 
 # Language basics
 
-This page explains what a TypeSOL program is: the file, its imports, its instructions and account data, and what the
-compiler derives from them. It is the first page of the [language guide](language.md). It assumes you know
+This page covers program files, imports, instructions and account data. It is the first page of the [language guide](language.md). It assumes you know
 TypeScript; it does not assume you know [Anchor](glossary.md#anchor) or Rust, and [Solana in a dozen
 lines](#solana-in-a-dozen-lines) introduces the chain's terms.
 
 ## A program is a TypeScript file
 
-A TypeSOL program is a `.ts` file, the entry file, and the TypeSOL files it imports. The TypeScript compiler
-type-checks it against `lib/typesol.d.ts` (the package's declarations), then TypeSOL checks that it stays inside the
+A TypeHelm program is a `.ts` file, the entry file, and the TypeHelm files it imports. The TypeScript compiler
+type-checks it against `lib/typesol.d.ts` (the package's declarations), then TypeHelm checks that it stays inside the
 language, lowers it to C and builds a Solana SBF program with clang. Nothing runs on chain but the compiled code: there
 is no interpreter and no JavaScript runtime.
 
@@ -344,7 +287,7 @@ The file is made of:
 | `const NAME = …` | a compile-time [constant](#constants) |
 | `type Name = …` | a [type alias](#type-aliases) |
 | `interface Name { … }` (not exported) | a [file-local struct](language-types.md#file-local-structs), left out of the IDL |
-| `import { … } from "typesol"` or `"./file"` | the language's built-ins, or another TypeSOL file |
+| `import { … } from "typehelm"` or `"./file"` | the language's built-ins, or another TypeHelm file |
 
 Every other top-level statement is refused: `class`, `namespace`, `let` and `var`, and expressions with effects (see
 [what is refused](language-statements.md#what-is-refused)).
@@ -378,7 +321,7 @@ A poll: anyone opens one at an address derived from their key and a number, anyo
 gets the number of votes back as the instruction's result.
 
 ```ts
-import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u64, type u8, emit, require } from "typesol";
+import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u64, type u8, emit, require } from "typehelm";
 
 /** One poll: the votes for and against. */
 export interface Poll {
@@ -428,7 +371,7 @@ function total(poll: Account<Poll>): u64 {
 
 Line by line:
 
-- **The import.** Everything the program uses comes from `"typesol"`. Types (`u64`, `Mut`, `Signer`) are imported
+- **The import.** Everything the program uses comes from `"typehelm"`. Types (`u64`, `Mut`, `Signer`) are imported
   with `type`; functions (`require`, `emit`) without it. There is no other module to import from: no Node.js, no npm
   packages, no `console`.
 - **`export interface Poll`.** An exported interface is a struct. Used as an account's type (`Init<Poll>`,
@@ -464,7 +407,7 @@ errors.
 ## Imports
 
 ```ts
-import { type Mut, type u64, require, u8 } from "typesol";
+import { type Mut, type u64, require, u8 } from "typehelm";
 
 export interface Gauge {
   level: u8;
@@ -476,13 +419,13 @@ export function set(gauge: Mut<Gauge>, value: u64): void {
 }
 ```
 
-- `"typesol"` is the language's library. Import types with `type`, and functions and constants without it.
+- `"typehelm"` provides the built-in types and functions. Legacy programs may still import `"typesol"`. Import types with `type`, and functions and constants without it.
 - A cast is a function as well as a type: `u8(x)` converts, `x: u8` declares. Import `u8` without `type` when the
   code calls it; one import serves as both.
-- `import { … } from "./math"` imports another TypeSOL file of the program ([multiple files](#multiple-files)).
-- Nothing else can be imported: `only imports from "typesol" and relative TypeSOL files ("./math") are allowed`.
-  Imports must be named imports (`use named imports: import { ... } from "typesol"`), not a default or namespace
-  import. Names from `"typesol"` may be renamed (`import { log as say }`); names from TypeSOL files may not.
+- `import { … } from "./math"` imports another TypeHelm file of the program ([multiple files](#multiple-files)).
+- Nothing else can be imported: `only imports from "typehelm", "typesol" and relative program files ("./math") are allowed`.
+  Imports must be named imports (`use named imports: import { ... } from "typehelm"`), not a default or namespace
+  import. Names from `"typehelm"` may be renamed (`import { log as say }`); names from TypeHelm files may not.
 
 ## Instructions
 
@@ -524,7 +467,7 @@ An exported interface whose fields have a fixed size is a struct. As the type of
 account's data:
 
 ```ts
-import { type Mut, type Pubkey, type u64, type FixedArray } from "typesol";
+import { type Mut, type Pubkey, type u64, type FixedArray } from "typehelm";
 
 export interface Point {
   x: u64;
@@ -566,7 +509,7 @@ and cannot call themselves. See [functions and helpers](language-statements.md#h
 ## Constants
 
 ```ts
-import { type Mut, type u16, type u64, log } from "typesol";
+import { type Mut, type u16, type u64, log } from "typehelm";
 
 const SEED = "vault";
 const FEE_BPS: u16 = 30n;
@@ -607,7 +550,7 @@ export function setup(config: Mut<Config>): void {
 ## Type aliases
 
 ```ts
-import { type FixedVec, type Mut, type Pubkey, type u64, type u8 } from "typesol";
+import { type FixedVec, type Mut, type Pubkey, type u64, type u8 } from "typehelm";
 
 type Price = u64;
 type Key = Pubkey;
@@ -634,7 +577,7 @@ types (`type Event = Fill | Place`) is neither an alias nor a data enum: write t
 ## Multiple files
 
 ```ts file=math.ts
-import { type u64 } from "typesol";
+import { type u64 } from "typehelm";
 
 export const BPS = 10000n;
 
@@ -644,7 +587,7 @@ export function fee(amount: u64, bps: u64): u64 {
 ```
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 import { fee } from "./math";
 
 export interface Vault {
@@ -658,7 +601,7 @@ export function charge(vault: Mut<Vault>, amount: u64): void {
 
 - Structs, enums, constants and helpers can live in other files. Only the entry file's exported functions are
   instructions; every function of an imported file is a helper.
-- Names are program-wide, so imports from TypeSOL files cannot be renamed (`import { a as b }` is refused).
+- Names are program-wide, so imports from TypeHelm files cannot be renamed (`import { a as b }` is refused).
 - Error codes number the imported files' error enums first.
 
 ## What the compiler derives
@@ -700,9 +643,9 @@ step, until the program fits:
 Each step is printed as a note (`note: instruction f did not fit the stack (4864 bytes; SBPF v0 allows 4096); now 64
 bytes`, `note: helper settle() kept out of line, for instruction trade …`) and recorded in `<name>.build.json` as
 `stack.actions` ([cli.md](cli.md)). The steps depend only on the sources and clang's measurements, so a
-rebuild (`typesol verify`, `--docker`) takes the same ones and gives the same bytes. When none of them is enough, the
+rebuild (`typehelm verify`, `--docker`) takes the same ones and gives the same bytes. When none of them is enough, the
 build fails with the error it would have given, and a line saying what it tried. `const STACK_AUTO = false` in the
-program (or `typesol build --stack-auto off` for one build) turns this off: the program then fails to build instead.
+program (or `typehelm build --stack-auto off` for one build) turns this off: the program then fails to build instead.
 
 `const HEAP_SIZE_KIB = 64n` (32 to 256) lets the program use a bigger heap; the client must then add a ComputeBudget
 `requestHeapFrame` instruction with that size to the transaction.
@@ -716,7 +659,7 @@ The cluster sets these; the numbers are those at the time of writing.
   it in the program, and `close(account, destination)` moves every lamport, the rent included, to `destination`.
 - **Compute.** A transaction gets 200,000 compute units per instruction by default and at most 1,400,000, which the
   client asks for with a ComputeBudget `SetComputeUnitLimit` instruction; past its budget the transaction fails. To
-  see where a program spends them, build with `typesol build --profile` and pass the transaction's logs to `typesol
+  see where a program spends them, build with `typehelm build --profile` and pass the transaction's logs to `typesol
   profile` ([cli.md](cli.md)), which gives compute units per TypeScript line.
 - **Transaction size.** At most 1,232 bytes, everything included: the signatures (64 bytes each), the message
   header, every account's 32-byte address (one byte for an account read from an address lookup table), a recent
@@ -725,15 +668,15 @@ The cluster sets these; the numbers are those at the time of writing.
 - **Account size.** At most 10 MiB. `create` allocates at most 10 KiB, and an account grows by at most 10 KiB per
   instruction (3016): grow a larger one over several instructions.
 
-TypeSOL sets one more: at most 32 accounts per instruction (5113), unless the program raises it with
+TypeHelm sets one more: at most 32 accounts per instruction (5113), unless the program raises it with
 [`MAX_ACCOUNTS`](language-accounts.md#how-many-accounts).
 
 ## Next
 
 - [Types](language-types.md): integers, strings, enums, structs, options and lists.
-- [Statements and functions](language-statements.md): which TypeScript is TypeSOL.
+- [Statements and functions](language-statements.md): which TypeScript is TypeHelm.
 - [Accounts](language-accounts.md): account parameters and the checks they emit.
-- A complete program that moves tokens: [`examples/escrow.ts`](https://github.com/typesol-lang/typesol/blob/main/examples/escrow.ts), which `typesol init my-app
+- A complete program that moves tokens: [`examples/escrow.ts`](https://github.com/typesol-lang/typesol/blob/main/examples/escrow.ts), which `typehelm init my-app
   --template escrow` scaffolds with its tests ([tokens](language-cpi.md#tokens)).
 
 <!-- docs/language-types.md -->
@@ -2103,7 +2046,7 @@ may gain a hint line.
 | overload signatures | `function h(x: u64): u64;` (before `function h(x: u64): u64 { … }`) | overload signatures are not supported: write one function, with an Option<T> parameter for an argument that may be left out |
 | helpers without a return type | `function h(x: u64) { return x; }` | helper functions need an explicit return type (void, an integer, boolean, Pubkey or a struct) |
 | namespaces | `namespace N { export const x = 1n; }` | namespaces are not supported: use separate files and import from them |
-| npm and Node.js imports | `import { x } from "lodash";` | only imports from "typesol" and relative TypeSOL files ("./math") are allowed, got "lodash" |
+| npm and Node.js imports | `import { x } from "lodash";` | only imports from "typehelm", "typesol" and relative program files ("./math") are allowed, got "lodash" |
 | default and namespace imports | `import * as ts from "typesol";` | use named imports: import { ... } from "typesol" |
 | `console` | `console.log("x");` | 'console' does not exist in a Solana program … hint: a program writes logs with log("…") from "typesol" |
 | `Math` | `const m = Math.max(1, 2);` | unsupported call: Math.max; use max(a, b) |
@@ -4369,7 +4312,7 @@ void instruction (Phoenix's Borsh `Vec<FIFOOrderId>` of the orders that rested, 
 
 <!-- Generated by scripts/language-builtins.ts from lib/typesol.d.ts; do not edit by hand. -->
 
-Every name `"typesol"` exports (222 names, 235 declarations), grouped, with its declaration and the first sentence of its doc
+Every name `"typehelm"` exports (222 names, 235 declarations), grouped, with its declaration and the first sentence of its doc
 comment in `lib/typesol.d.ts`. Each group links to the part of the [language guide](language.md) that explains it;
 your editor shows the full doc comment on hover. Methods of account and program types (`systemProgram.transfer`,
 `acct.create`, …) are described with their types in the guide.
@@ -4781,7 +4724,7 @@ Explained in [Porting a native program (advanced)](language-native.md).
 | `logComputeUnits` | `function logComputeUnits(): void` | Log the compute units left (Rust's `sol_log_compute_units()`): the runtime writes "Program consumption: <N> units remaining", as the original's line, at the same place. |
 | `log64` | `function log64(a: u64, b: u64, c: u64, d: u64, e: u64): void` | Log five u64 values as Rust's `sol_log_64(a, b, c, d, e)` does: the runtime writes "Program log: 0x<a>, 0x<b>, 0x<c>, 0x<d>, 0x<e>" (lowercase hex, no padding). |
 
-**Next:** [Glossary](glossary.md): the Solana and TypeSOL terms the guide uses.
+**Next:** [Glossary](glossary.md): the Solana and TypeHelm terms the guide uses.
 
 <!-- docs/glossary.md -->
 
@@ -5107,16 +5050,16 @@ Where TypeSOL's order differs, only a transaction that breaks two of these check
 
 # Test your program
 
-`typesol/testing` runs your program in LiteSVM, an in-process Solana runtime: no validator, no SOL, a few
-milliseconds per transaction. Projects from `typesol init` already use it in `tests/<name>.test.ts`.
+`typehelm/testing` runs your program in LiteSVM, an in-process Solana runtime: no validator, no SOL, a few
+milliseconds per transaction. Projects from `typehelm init` already use it in `tests/<name>.test.ts`.
 
 ```ts
-import { testProgram, type TestProgram } from "typesol/testing";
+import { testProgram, type TestProgram } from "typehelm/testing";
 import { beforeAll, expect, it } from "vitest";
 
 let t: TestProgram;
 beforeAll(async () => {
-  t = await testProgram("counter", import.meta.url); // builds the program of typesol.json and loads it
+  t = await testProgram("counter", import.meta.url); // builds the program of typehelm.json and loads it
 });
 
 it("counts", async () => {
@@ -5183,7 +5126,7 @@ looks like one.
 | `t.returned(instruction, res)` | the instruction's return data: an integer, boolean, Pubkey or struct |
 | `t.events(res)` | the events the transaction emitted, decoded, in order: `[{ name, data }]` ([events](#events)) |
 | `t.balance(address)` | lamports |
-| `t.errorName(code)` | the name of an error code: your program's, TypeSOL's or Anchor's |
+| `t.errorName(code)` | the name of an error code: your program's, TypeHelm's or Anchor's |
 | `t.connection` | `{ rpc, rpcSubscriptions }` answered by this LiteSVM, for the generated client: `counter.sendInstructions(t.connection, alice, [ix])`, `counter.accounts.Counter.fetch(t.connection.rpc, address)`, views, `resolve`, `watch` and `watchEvents` (as on a cluster: `watch` yields when a later transaction changes the account, not at once; `watchEvents` gets transactions sent after it subscribed, failed ones included in the stream and skipped by the client) |
 
 ### Expecting an error
@@ -5245,8 +5188,8 @@ what a program can emit.
 
 ## Accounts from a cluster
 
-To test against accounts that exist on mainnet (a mint, an oracle, another program), list them in `typesol.json` as
-`"clone": ["<address>", …]` and run `typesol clone --url mainnet-beta` once (or `typesol clone <address>…`). They are
+To test against accounts that exist on mainnet (a mint, an oracle, another program), list them in `typehelm.json` as
+`"clone": ["<address>", …]` and run `typehelm clone --url mainnet-beta` once (or `typehelm clone <address>…`). They are
 written to `tests/accounts/`, which `testProgram` loads into its LiteSVM before your first test; commit the directory so
 the tests run offline. `loadClonedAccounts(svm, dir)` does the same for a LiteSVM of your own.
 
@@ -5256,7 +5199,7 @@ program you loaded yourself, and `svmConnection(svm)` the RPC pair alone (for an
 program loaded). Transactions sent through it run at once; `getProgramAccounts` (`fetchAll`) sees the accounts those
 transactions named, plus any you `track(...)`.
 
-The module needs `litesvm`, which `typesol init` adds to `devDependencies`. It encodes arguments and decodes accounts,
+The module needs `litesvm`, which `typehelm init` adds to `devDependencies`. It encodes arguments and decodes accounts,
 return data and events from the IDL with its own Borsh coder, so Anchor's TypeScript package is not needed.
 
 ## Epochs and staking
@@ -5308,49 +5251,52 @@ expect(cluster.activation(stake).effective).toBe(90n * SOL);
 
 <!-- docs/cli.md -->
 
-# CLI reference
+# TypeHelm CLI reference
 
-`typesol <command> --help` prints the same text for one command. Options are checked: an unknown option is an
+Run `node dist/bin.js --help` from a [built checkout](../README.md#try-the-compiler), or use
+`npx --no-install typehelm --help` in a project after `npm install`.
+
+`typehelm <command> --help` prints the same text for one command. Options are checked: an unknown option is an
 error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, …), **2** usage error,
 **3** `verify` mismatch.
 
 | Command | What it does |
 | --- | --- |
-| `typesol init [<dir>] [--name <program>] [--template counter\|vault\|escrow] [--no-agent-files]` | Create a project ([below](#typesol-init)). |
-| `typesol new <program> [--template counter\|vault\|escrow]` | In a project: add a program, `programs/<program>.ts` and `tests/<program>.test.ts` from the template, and its entry in `typesol.json`. Refuses to overwrite files or reuse a name, and to write through a symbolic link inside the project (a linked `programs/` or `tests/`, or a link where a new file goes). |
-| `typesol doctor [--url <rpc>] [--config <cli config>]` | Check what building, testing and deploying need: Node.js, the platform-tools (and a `toolchain` row: the tested ones, or untested with both versions), the Solana CLI, Docker (optional: only `--docker` builds need it; it says when they run emulated), its keypair, the RPC (`--url`, a cluster moniker, or the CLI config) and the keypair's balance there, and the project. Each problem is printed with the command that fixes it. The last line says what is ready (building and testing, or also deploying) and what the warnings concern. Exit code 1 when building is impossible (Node.js or the platform-tools missing); deploy pieces are warnings. |
-| `typesol build [<program>…] [--sbpf v0\|v1\|v2] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the TypeSOL, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPESOL_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typesol.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typesol.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
-| `typesol build <file.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker …] [--quiet]` | Outside a project (or a file that is not one of its programs): build that file. Its keypair is `--program-id`, which must exist, or `<out>/<name>-keypair.json`, created on the first build. A project program's `.ts` builds as that program. |
-| `typesol check [<program>… \| <file.ts>] [--json] [--stdin \| --files]` | Type-check and validate without building. In a project, no argument checks every program (or those named) and exits 1 if any has errors. `--json` prints `{ ok, diagnostics: [{ file, line, column, message }] }`, always (a missing file or unreadable `--files` input is a diagnostic too, exit 1 or 2); `--stdin` checks the text given on stdin as that file (its imports come from disk); `--files` reads `{ "files": { "<absolute path>": "<text>", … } }` from stdin and checks with those texts instead of the disk (an editor's unsaved buffers). |
-| `typesol clone [<address>…] [--url <rpc>] [--config <cli config>] [--out <dir>]` | Copy cluster accounts and programs for the tests (Anchor's `[test.validator.clone]`): each account to `<address>.json` (lamports, owner, data), each program to `<address>.so` (its ELF, from the ProgramData account for upgradeable programs), in `tests/accounts` (`"accounts"` in `typesol.json`) or `--out`. Without addresses it clones the project's `"clone"` list. `testProgram` loads that directory into its LiteSVM; commit it so the tests run offline. |
-| `typesol emit-c <file.ts> [--out <file.c>] [--profile]` | Print or write the generated C. |
-| `typesol mcp` | Serve the Model Context Protocol on stdio for AI coding agents: tools to check a program (errors with hints), read its IDL, search the docs and read the rules a TypeSOL program follows. The `.mcp.json` / `.cursor/mcp.json` that `init` writes start it as `npx --no-install typesol mcp` (the project's own copy); see [ai.md](ai.md). |
-| `typesol deploy [<program>…] [--url <rpc>] [--keypair <payer.json>] [--config <cli config>] [--dry-run] [--sbpf …] [--toolchain-strict]` | Build (`--toolchain-strict` as for `build`), then `solana program deploy --use-rpc` at the program keypair's address. Deploying again upgrades (the payer must be the upgrade authority). `--dry-run` builds and prints the commands. It needs a cluster, `--url` or `json_rpc_url` in the Solana CLI config: it never falls back to the CLI's default. Before sending anything it checks that the payer keypair exists (if not, it stops with `solana-keygen new`), prints the cluster's host and the payer, checks that the RPC answers and that the payer holds enough for the rent (about twice the binary's on a first deploy, while the buffer exists), and says what to do if not (start `solana-test-validator`, `solana airdrop` on devnet or a local validator). Needs `solana` on PATH. |
-| `typesol idl publish [<program>…] [--url <rpc>] [--keypair <authority.json>] [--config <cli config>] [--non-canonical]` | Compile (the binary is not rebuilt), then write each IDL to the Program Metadata program (seed `idl`). Canonical IDLs must be signed by the upgrade authority. Defaults come from the Solana CLI config (`~/.config/solana/cli/config.yml`); it prints the cluster's host and the payer before sending. |
-| `typesol cpi <idl.json> [--out <file.ts>] [--prefix <name>] [--address <base58>]` | Generate TypeSOL helpers that call another program from its IDL. Unsupported instructions are listed on stderr. |
-| `typesol port <idl.json> [--out <file.ts>]` | A TypeSOL program skeleton from an Anchor IDL (0.30+/1.x), to port an Anchor program: account structs, enums, errors, events and one function per instruction with its accounts and arguments, each body `require(false, …NotPorted)` until written. Instruction discriminators (an explicit `@discriminator` when the name derives another), account names and error codes are kept, so existing clients keep working where the layouts match; notes on stderr list where they do not (Borsh `String`/`Option` in account data, a `Vec` that is not the last field). Error codes that skip ahead are kept with `@code`, and zero-copy types keep their IDL `repr`, `serialization` and field names (`@repr`, `@serialization`, `@idlName`). |
-| `typesol client <idl.json> [--out <file.ts>] [--address <base58>]`, `typesol client --address <program id> [--url <rpc>] [--config <cli config>] [--out <file.ts>]` | Generate a typed TypeScript client on `@solana/kit` from an Anchor IDL (0.30+/1.x or TypeSOL); the IDL is validated first, and what the client leaves out is printed as notes. Without a file, the IDL is read from the chain: the canonical Program Metadata IDL, else Anchor's IDL account. See [client.md](client.md). |
-| `typesol verify <program\|file.ts> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <cli config>] [--sbpf …] [--manifest <name.build.json>] [--docker …]` | Rebuild and compare with what is deployed ([below](#typesol-verify)). |
-| `typesol profile <logs.txt\|-> [--program <id>]` | Compute units per TypeScript line from the logs of a `--profile` build's transaction (exit 1 when the logs have no markers). |
-| `typesol help <command>` | Same as `typesol <command> --help`. |
-| `typesol --version` | Print the version. |
+| `typehelm init [<dir>] [--name <program>] [--template counter\|vault\|escrow] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
+| `typehelm new <program> [--template counter\|vault\|escrow]` | In a project: add a program, `programs/<program>.ts` and `tests/<program>.test.ts` from the template, and its entry in `typehelm.json`. Refuses to overwrite files or reuse a name, and to write through a symbolic link inside the project (a linked `programs/` or `tests/`, or a link where a new file goes). |
+| `typehelm doctor [--url <rpc>] [--config <cli config>]` | Check what building, testing and deploying need: Node.js, the platform-tools (and a `toolchain` row: the tested ones, or untested with both versions), the Solana CLI, Docker (optional: only `--docker` builds need it; it says when they run emulated), its keypair, the RPC (`--url`, a cluster moniker, or the CLI config) and the keypair's balance there, and the project. Each problem is printed with the command that fixes it. The last line says what is ready (building and testing, or also deploying) and what the warnings concern. Exit code 1 when building is impossible (Node.js or the platform-tools missing); deploy pieces are warnings. |
+| `typehelm build [<program>…] [--sbpf v0\|v1\|v2] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the TypeSOL, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPESOL_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
+| `typehelm build <file.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker …] [--quiet]` | Outside a project (or a file that is not one of its programs): build that file. Its keypair is `--program-id`, which must exist, or `<out>/<name>-keypair.json`, created on the first build. A project program's `.ts` builds as that program. |
+| `typehelm check [<program>… \| <file.ts>] [--json] [--stdin \| --files]` | Type-check and validate without building. In a project, no argument checks every program (or those named) and exits 1 if any has errors. `--json` prints `{ ok, diagnostics: [{ file, line, column, message }] }`, always (a missing file or unreadable `--files` input is a diagnostic too, exit 1 or 2); `--stdin` checks the text given on stdin as that file (its imports come from disk); `--files` reads `{ "files": { "<absolute path>": "<text>", … } }` from stdin and checks with those texts instead of the disk (an editor's unsaved buffers). |
+| `typehelm clone [<address>…] [--url <rpc>] [--config <cli config>] [--out <dir>]` | Copy cluster accounts and programs for the tests (Anchor's `[test.validator.clone]`): each account to `<address>.json` (lamports, owner, data), each program to `<address>.so` (its ELF, from the ProgramData account for upgradeable programs), in `tests/accounts` (`"accounts"` in `typehelm.json`) or `--out`. Without addresses it clones the project's `"clone"` list. `testProgram` loads that directory into its LiteSVM; commit it so the tests run offline. |
+| `typehelm emit-c <file.ts> [--out <file.c>] [--profile]` | Print or write the generated C. |
+| `typehelm mcp` | Serve the Model Context Protocol on stdio for AI coding agents: tools to check a program (errors with hints), read its IDL, search the docs and read the rules a TypeHelm program follows. The `.mcp.json` / `.cursor/mcp.json` that `init` writes start it as `npx --no-install typehelm mcp` (the project's own copy); see [ai.md](ai.md). |
+| `typehelm deploy [<program>…] [--url <rpc>] [--keypair <payer.json>] [--config <cli config>] [--dry-run] [--sbpf …] [--toolchain-strict]` | Build (`--toolchain-strict` as for `build`), then `solana program deploy --use-rpc` at the program keypair's address. Deploying again upgrades (the payer must be the upgrade authority). `--dry-run` builds and prints the commands. It needs a cluster, `--url` or `json_rpc_url` in the Solana CLI config: it never falls back to the CLI's default. Before sending anything it checks that the payer keypair exists (if not, it stops with `solana-keygen new`), prints the cluster's host and the payer, checks that the RPC answers and that the payer holds enough for the rent (about twice the binary's on a first deploy, while the buffer exists), and says what to do if not (start `solana-test-validator`, `solana airdrop` on devnet or a local validator). Needs `solana` on PATH. |
+| `typehelm idl publish [<program>…] [--url <rpc>] [--keypair <authority.json>] [--config <cli config>] [--non-canonical]` | Compile (the binary is not rebuilt), then write each IDL to the Program Metadata program (seed `idl`). Canonical IDLs must be signed by the upgrade authority. Defaults come from the Solana CLI config (`~/.config/solana/cli/config.yml`); it prints the cluster's host and the payer before sending. |
+| `typehelm cpi <idl.json> [--out <file.ts>] [--prefix <name>] [--address <base58>]` | Generate TypeHelm helpers that call another program from its IDL. Unsupported instructions are listed on stderr. |
+| `typehelm port <idl.json> [--out <file.ts>]` | A TypeHelm program skeleton from an Anchor IDL (0.30+/1.x), to port an Anchor program: account structs, enums, errors, events and one function per instruction with its accounts and arguments, each body `require(false, …NotPorted)` until written. Instruction discriminators (an explicit `@discriminator` when the name derives another), account names and error codes are kept, so existing clients keep working where the layouts match; notes on stderr list where they do not (Borsh `String`/`Option` in account data, a `Vec` that is not the last field). Error codes that skip ahead are kept with `@code`, and zero-copy types keep their IDL `repr`, `serialization` and field names (`@repr`, `@serialization`, `@idlName`). |
+| `typehelm client <idl.json> [--out <file.ts>] [--address <base58>]`, `typehelm client --address <program id> [--url <rpc>] [--config <cli config>] [--out <file.ts>]` | Generate a typed TypeScript client on `@solana/kit` from an Anchor IDL (0.30+/1.x or TypeHelm); the IDL is validated first, and what the client leaves out is printed as notes. Without a file, the IDL is read from the chain: the canonical Program Metadata IDL, else Anchor's IDL account. See [client.md](client.md). |
+| `typehelm verify <program\|file.ts> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <cli config>] [--sbpf …] [--manifest <name.build.json>] [--docker …]` | Rebuild and compare with what is deployed ([below](#typehelm-verify)). |
+| `typehelm profile <logs.txt\|-> [--program <id>]` | Compute units per TypeScript line from the logs of a `--profile` build's transaction (exit 1 when the logs have no markers). |
+| `typehelm help <command>` | Same as `typehelm <command> --help`. |
+| `typehelm --version` | Print the version. |
 
 `clone`, `client --address`, `verify` and `idl publish` give up on an RPC request after 30 seconds
 (`TYPESOL_RPC_TIMEOUT=<seconds>` changes it) and, like `doctor` and `deploy`, name only the RPC's host and the cause
 when one fails (an RPC URL can carry an API key). A `--config` file that does not exist is a usage error everywhere.
 
-Builds (`build`, `deploy`, `verify`, `typesol/testing`) compare the active clang with the one the release is tested
-with (`TESTED_TOOLCHAIN` in `typesol/compiler`: Agave 3.1.10, platform-tools v1.52): another one gets one warning per
+Builds (`build`, `deploy`, `verify`, `typehelm/testing`) compare the active clang with the one the release is tested
+with (`TESTED_TOOLCHAIN` in `typehelm/compiler`: Agave 3.1.10, platform-tools v1.52): another one gets one warning per
 process on stderr. `TYPESOL_TOOLCHAIN=strict` makes it an error everywhere, `warn` is the default.
 
-## typesol init
+## typehelm init
 
-`typesol init [<dir>] [--name <program>] [--template counter|vault|escrow] [--no-agent-files]` creates a project:
+`typehelm init [<dir>] [--name <program>] [--template counter|vault|escrow] [--no-agent-files]` creates a project:
 
-- `typesol.json`, `programs/<name>.ts`, `tests/<name>.test.ts` (LiteSVM), `package.json`, `tsconfig.json`,
+- `typehelm.json`, `programs/<name>.ts`, `tests/<name>.test.ts` (LiteSVM), `package.json`, `tsconfig.json`,
   `programs/tsconfig.json` (with the editor plugin), `.vscode/settings.json` (the workspace TypeScript, so the plugin
   loads) and `.gitignore`;
-- the rules for AI coding agents (`AGENTS.md`, `CLAUDE.md` importing it, `.cursor/rules/typesol.mdc`) and the MCP
+- the rules for AI coding agents (`AGENTS.md`, `CLAUDE.md` importing it, `.cursor/rules/typehelm.mdc`) and the MCP
   server configuration (`.mcp.json`, `.cursor/mcp.json`; see [ai.md](ai.md)). `--no-agent-files` leaves them out
   (`AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.mcp.json`); otherwise `init` lists them after the files it created.
 
@@ -5362,15 +5308,15 @@ land wherever it points; `<dir>` itself may be a link). It warns, with the insta
 says whether the Agave CLI is missing or only its platform-tools (on Linux arm64, where there is no Agave CLI, the
 commands that set up the platform-tools' `linux-aarch64` package).
 
-## typesol verify
+## typehelm verify
 
-`typesol verify <program|file.ts> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <cli config>]
+`typehelm verify <program|file.ts> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <cli config>]
 [--sbpf …] [--manifest <name.build.json>] [--docker …]` rebuilds the program and compares it with what is deployed.
 
 - **Without a `.so`** it reads the program from the cluster (`--url`, cluster monikers such as `mainnet-beta` included,
-  else the Solana CLI config) at `--address` or the address `typesol.json` records, under any loader (v2, upgradeable
+  else the Solana CLI config) at `--address` or the address `typehelm.json` records, under any loader (v2, upgradeable
   v3, v4). It prints the upgrade authority (or that the program is immutable) and the last deploy slot, and compares
-  the IDL published with `typesol idl publish` (a published IDL that differs is a mismatch).
+  the IDL published with `typehelm idl publish` (a published IDL that differs is a mismatch).
 - **With a `.so`** (e.g. from `solana program dump`) it compares with that file.
 - Trailing zero padding is ignored; the SBPF version is read from the deployed ELF unless `--sbpf` is given.
 - **On a mismatch** it prints the rebuild's toolchain (clang, platform-tools, host, TypeSOL) and the deployed build's
@@ -5383,6 +5329,9 @@ commands that set up the platform-tools' `linux-aarch64` package).
   ([below](#build---docker-and-verify---docker)).
 
 ## build --docker and verify --docker
+
+These commands use the upstream compiler for historical TypeSOL builds. Use `"typesol"` imports
+with those versions. For programs importing `"typehelm"`, build locally without `--docker`.
 
 `--docker` builds in a container made on your machine from `docker/Dockerfile` (shipped in the package): linux/amd64
 on every machine (emulated on arm64), Node 24, the platform-tools v1.52 of Agave 3.1.10, and a TypeSOL version from
@@ -5402,14 +5351,17 @@ values is an error that names it (remove it to build from this record).
 
 | Option | |
 | --- | --- |
-| `--typesol-version <v>` | The TypeSOL in the container. Default: this `typesol`'s version (in a project that installs another `typesol` than the one running, an error naming both); for `verify`, the version of the deployed build's manifest when one is known (`--manifest`, `<deployed>.build.json`, or the local build's whose binary hash is the deployed one's). |
+| `--typesol-version <v>` | The TypeSOL in the container. The default is the compiler version in this checkout. If a legacy project has a different version in `node_modules/typesol`, specify the desired version explicitly. For `verify`, the default comes from the deployed build manifest when available (`--manifest`, `<deployed>.build.json`, or the local build's whose binary hash is the deployed one's). |
 | `--release-record <file>` | The record to check that version's tarball against. Default: the package's (a package ships the records of the releases before it: a record is written after its release is published), else `releases/<version>.json` fetched from the repository's main branch over HTTPS (said on stderr; where it came from and the sha256 of its bytes go into `container.typesol.record`), so that the npm tarball is checked against a second, independent source (as with a file given here; a record the package ships came from npm too). Offline, or for a version the repository has no record of, an error names this option. Versions before 0.43.0 have no record and are refused. |
 
 Without Docker, with its daemon stopped or when the image build fails, `--docker` is an error and nothing is built;
 it never falls back to the local toolchain. `TYPESOL_DOCKER_CPUS` and `TYPESOL_DOCKER_MEMORY` (e.g. `2`, `4g`) limit
 the build container on a shared machine. Why one platform: [stability.md](stability.md#what-builds-the-same-bytes-where).
 
-## typesol.json
+## typehelm.json
+
+The CLI also reads legacy `typesol.json` projects. Keep a single configuration per directory.
+`typehelm new` updates the existing file and preserves legacy imports.
 
 ```json
 {
@@ -5419,24 +5371,24 @@ the build container on a shared machine. Why one platform: [stability.md](stabil
 }
 ```
 
-`"clone": ["<address>", …]` lists the cluster accounts `typesol clone` copies for the tests, and `"accounts"` where
+`"clone": ["<address>", …]` lists the cluster accounts `typehelm clone` copies for the tests, and `"accounts"` where
 they are kept (default `tests/accounts`). `"programs": { "vault": "programs/vault.ts" }` (a plain path) is accepted too. Keep `target/deploy/*-keypair.json`
 safe and out of git: it is the program's address, and it is needed to deploy it again. A clone without
 it still builds and tests (`npm test` builds first) at the recorded address; deploying needs it.
 
 ## Editor
 
-`typesol init` projects load `typesol/ts-plugin` from `programs/tsconfig.json`: besides TypeScript's errors, the editor
-underlines what the TypeSOL compiler refuses (an unsupported construct, a constraint that cannot hold…), for the text
+`typehelm init` projects load `typehelm/ts-plugin` from `programs/tsconfig.json`: besides TypeScript's errors, the editor
+underlines what the TypeHelm compiler refuses (an unsupported construct, a constraint that cannot hold…), for the text
 being edited (unsaved changes in every open file), once TypeScript itself has nothing to report. It checks the program
-entries listed in `typesol.json` and shows each problem in the file it is in, the entry or any file it imports. The
+entries listed in `typehelm.json` and shows each problem in the file it is in, the entry or any file it imports. The
 compiler runs inside the editor's TypeScript server once it has loaded (a check takes milliseconds; the first ones run
-`typesol check --json --files` as a child process). Editors load tsconfig plugins from the project's own TypeScript:
-`typesol init` writes `.vscode/settings.json` so VS Code offers to switch to it ("Use Workspace Version"). To add the
+`typehelm check --json --files` as a child process). Editors load tsconfig plugins from the project's own TypeScript:
+`typehelm init` writes `.vscode/settings.json` so VS Code offers to switch to it ("Use Workspace Version"). To add the
 plugin to an existing project:
 
 ```json
-{ "compilerOptions": { "plugins": [{ "name": "typesol/ts-plugin" }] } }
+{ "compilerOptions": { "plugins": [{ "name": "typehelm/ts-plugin" }] } }
 ```
 
 <!-- docs/client.md -->
@@ -5559,22 +5511,23 @@ Anchor IDLs are refused with a hint to convert them (`anchor idl convert`).
 
 # Migrate from Anchor
 
-TypeSOL programs speak Anchor's wire format: the same instruction and account discriminators, Borsh arguments, an
+TypeHelm programs speak Anchor's wire format: the same instruction and account discriminators, Borsh arguments, an
 Anchor-format IDL, the same error numbering and event logs. A ported program can keep its clients. This page maps
-Anchor's constructs to TypeSOL's and shows the porting workflow. For one complete program ported this way, with the
+Anchor's constructs to TypeHelm's and shows the porting workflow. For one complete program ported this way, with the
 original side by side, the checks run against it and its cost, see [Case study: porting Anchor's escrow](case-study-escrow.md).
 
 ## Start from the IDL
 
 ```sh
-anchor build                                   # in the Anchor project: target/idl/my_program.json
-npx @typesol/cli init my-program && cd my-program
-npm install                                    # the project's own TypeSOL, run below as npx --no-install typesol
+# Run from the built TypeHelm checkout with the Anchor project in ../anchor
+(cd ../anchor && anchor build)
+node dist/bin.js init ../my-program && cd ../my-program
+npm install
 rm programs/my_program.ts tests/my_program.test.ts   # the counter template's program and test
-npx --no-install typesol port ../anchor/target/idl/my_program.json --out programs/my_program.ts
+npx --no-install typehelm port ../anchor/target/idl/my_program.json --out programs/my_program.ts
 ```
 
-`typesol port` writes the account structs, enums, errors and one function per instruction with its accounts and
+`typehelm port` writes the account structs, enums, errors and one function per instruction with its accounts and
 arguments, each body failing with `NotPorted` until you write it. It keeps instruction discriminators, account names
 and error codes. Its notes (on stderr) list what an existing Anchor client would see differently; see
 [Account data](#account-data) below. Then, for each instruction:
@@ -5583,7 +5536,7 @@ and error codes. Its notes (on stderr) list what an existing Anchor client would
    token types for token accounts (the table below).
 2. Move the constraints from `#[account(...)]` into the parameter types or the body.
 3. Port the body. Integers are `bigint`s with `n` literals, and every `+ - * / %` is checked.
-4. Test with `typesol/testing` ([test your program](test-your-program.md)), then compare the IDLs, section by section
+4. Test with `typehelm/testing` ([test your program](test-your-program.md)), then compare the IDLs, section by section
    (with `jq`): `diff <(jq -S .instructions ../anchor/target/idl/my_program.json) <(jq -S .instructions
    target/my_program/my_program.json)`, then the same for `.accounts`, `.types`, `.events` and `.errors`.
 
@@ -5650,7 +5603,7 @@ fields after them).
 
 To keep an Anchor program's existing accounts, mark the struct `/** @layout borsh */`: it is then stored exactly as
 Anchor stores it (`FixedString<N>` / `FixedVec<T, N>` / `Option<T>` become Borsh String / Vec / Option, N being the
-`#[max_len]`), its IDL type is Anchor's, and the upgraded program reads and writes the accounts in place. `typesol port`
+`#[max_len]`), its IDL type is Anchor's, and the upgraded program reads and writes the accounts in place. `typehelm port`
 adds it for you. It costs some compute: the account is unpacked and packed in every instruction that uses it. Without it, accounts that use these types need a migration (or a new program) rather
 than an in-place upgrade. Everything else, including instruction arguments (`String`, `Option`, `Vec` are Borsh there),
 matches byte for byte. A `@layout borsh` struct passed as a whole argument, returned or emitted is Borsh too, so an
@@ -5664,7 +5617,7 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 | `-> Result<u64>` / a struct | `: u64` / a struct: sent as return data, listed in the IDL |
 | `#[error_code] enum MyError { #[msg("…")] X }` | `export enum MyError { X = "…" }` (codes from 6000, in order; `X = ""` for a variant without `#[msg]`; `/** @code 6200 */` before a member for Anchor's `Y = 200`) |
 | `f64` fields (events) | `f64`, made from the bits the program computed (`f64FromBits`) |
-| `Option<[T; N]>`, structs of Options inside Options (`BankConfigOpt`) | `Option<FixedArray<T, N>>`; a struct argument holding Options is Borsh as Anchor sends it; an event holding one is `/** @layout borsh */` (`typesol port` writes it so) |
+| `Option<[T; N]>`, structs of Options inside Options (`BankConfigOpt`) | `Option<FixedArray<T, N>>`; a struct argument holding Options is Borsh as Anchor sends it; an event holding one is `/** @layout borsh */` (`typehelm port` writes it so) |
 | `#[account(zero_copy)]`, `#[repr(C)]` types with `_pad` fields and `WrappedI80F48` | a fixed-layout struct with `/** @serialization bytemuck */` and `/** @repr c */`, `/** @idlName _pad0 */` on the padding, `/** @bytes */ value: i128` for the wrapped number ([zero-copy types](language-accounts.md#zero-copy-types-as-anchors-idl-describes-them)) |
 | `require!(c, MyError::X)`, `err!(MyError::X)` | `require(c, MyError.X)`, `require(false, MyError.X)` |
 | `require_keys_eq!(a, b)`, `err!(ErrorCode::AccountDidNotDeserialize)` (Anchor's own codes) | `require(a === b, AnchorError.RequireKeysEqViolated)` (or your own error), `require(false, AnchorError.AccountDidNotDeserialize)` |
@@ -5680,7 +5633,7 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 | `system_program::transfer(CpiContext::new_with_signer(…, &[vault_seeds]), lamports)` | `systemProgram.transfer(vault, to, lamports, ["vault", owner.key, bump])` |
 | `invoke_signed(&ix, infos, &[seeds_a, seeds_b])` | `invoke(program, accounts, data, [seedsA, seedsB])` |
 | `let (_, data) = get_return_data().unwrap(); Quote::try_from_slice(&data)?` | `const quote = returnData<Quote>(program)` (a `@layout borsh` struct when it holds Options, strings or Vecs) |
-| `[test.validator.clone]` in Anchor.toml | `"clone": [...]` in typesol.json and `typesol clone` (loaded by `testProgram`) |
+| `[test.validator.clone]` in Anchor.toml | `"clone": [...]` in typehelm.json and `typehelm clone` (loaded by `testProgram`) |
 | `anchor_spl::metadata::update_metadata_accounts_v2` | `metadataProgram.updateMetadataAccountsV2(…)` |
 | `anchor_spl::metadata::burn_nft` / mpl `BurnV1` | `metadataProgram.burnV1(…)` |
 | `Sysvar<StakeHistory>` / `StakeHistory::get(epoch)` | `StakeHistorySysvar`: `effective(epoch)`, `activating(epoch)`, `deactivating(epoch)`, `has(epoch)` |
@@ -5695,7 +5648,7 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 | `invoke_signed(&ix, &accounts, &[seeds])` | `invoke(program, [writable(a), readonly(b)], [data…], seeds)` |
 | `invoke_signed(&Instruction { program_id, accounts, data }, ctx.remaining_accounts, …)` built at run time | `invokeInstruction(programId, metas, data, remainingAccounts(), seeds)` |
 | `multisig.owners = owners` (a `Vec` argument into account data) | the same |
-| `declare_program!(other)` / CPI to another Anchor program | `typesol cpi other.json` generates typed helpers |
+| `declare_program!(other)` / CPI to another Anchor program | `typehelm cpi other.json` generates typed helpers |
 | `for x in v.iter()` | `for (const x of v)` |
 | `v.iter().any(\|x\| …)`, `.all`, `.position`, `.find`, `.fold(init, …)`, `.contains(&x)` | `v.some((x) => …)`, `every`, `findIndex`, `find`, `reduce((acc, x) => …, init)`, `includes(x)` |
 | a closure `\|x\| x + offset`, `let fee = \|x: u64\| x / 100;` | `const f = (x: u64): u64 => x + offset` (it may read and write the function's variables), `const fee = (x: u64): u64 => x / 100n;` |
@@ -5707,12 +5660,12 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 
 | Anchor | TypeSOL |
 | --- | --- |
-| `anchor init` | `typesol init` (`--template vault` / `escrow`) |
-| `anchor build` | `typesol build` (writes the IDL and a TypeScript client next to the binary) |
-| `anchor test` (mocha, bankrun) | `npm test` with `typesol/testing` in LiteSVM |
-| `anchor deploy` | `typesol deploy` ([deploy to mainnet](mainnet.md)) |
-| `anchor idl init` / `upgrade` | `typesol idl publish` |
-| `anchor verify` | `typesol verify` (reads the deployed program and IDL from the cluster) |
+| `anchor init` | `typehelm init` (`--template vault` / `escrow`) |
+| `anchor build` | `typehelm build` (writes the IDL and a TypeScript client next to the binary) |
+| `anchor test` (mocha, bankrun) | `npm test` with `typehelm/testing` in LiteSVM |
+| `anchor deploy` | `typehelm deploy` ([deploy to mainnet](mainnet.md)) |
+| `anchor idl init` / `upgrade` | `typehelm idl publish` |
+| `anchor verify` | `typehelm verify` (reads the deployed program and IDL from the cluster) |
 | `@coral-xyz/anchor` `Program` client | the generated `<name>.client.ts` on `@solana/kit`, or Anchor's client with the IDL |
 
 <!-- docs/troubleshooting.md -->
@@ -5723,15 +5676,16 @@ Grouped by when they happen; within each group, the problems a first run meets c
 
 ## Install
 
-### `TypeSOL needs Node.js 22.12 or later`
+### `TypeHelm needs Node.js 22.12 or later`
 
 The CLI checks the Node.js version before anything else. On an older one, `npm install` can fail inside npm and the
 tests with `Map.groupBy is not a function`; install a current Node.js (https://nodejs.org, or `nvm install 22`).
 
-### `npm error 404 … typesol - Not found`
+### The TypeHelm command is missing
 
-`npx --no-install typesol` ran outside a project, or before `npm install` in it: `typesol` is the name projects install
-the package under, not a package on npm. Run `npx @typesol/cli …` there, or `npm install` in the project first.
+In a generated project, run `npm install` and then `npx --no-install typehelm --help`.
+Check that the `file:` dependency in `package.json` points at your built TypeHelm checkout.
+From the checkout itself, run `node dist/bin.js --help`.
 
 ### "the Agave CLI is not installed" (formerly "Solana SBF SDK not found")
 
@@ -5763,7 +5717,7 @@ downloads nothing) nor `cargo-build-sbf --force-tools-install` alone (it needs C
 
 Anza publishes no Agave CLI for Linux arm64 (`agave-install-init-aarch64-unknown-linux-gnu` is not there), but
 platform-tools has a `linux-aarch64` package. With it and the SDK's C files from the x86_64 release (headers and
-linker script, as the `--docker` image takes them), `typesol build` and LiteSVM tests work; `typesol doctor` prints
+linker script, as the `--docker` image takes them), `typehelm build` and LiteSVM tests work; `typehelm doctor` prints
 these commands there (they need `curl` and `bzip2`):
 
 ```sh
@@ -5794,7 +5748,7 @@ The active platform-tools are not the ones the release is tested with (platform-
 build goes on, but the C TypeSOL generates is only checked against that clang: another one can compile it to other
 bytes, and what the C relies on includes backend details (how the SBF backend passes struct arguments was behind a
 defect fixed after 0.43.0). Install the tested ones with `cargo-build-sbf --install-only --force-tools-install
---tools-version v1.52`; `typesol doctor` shows which are active. In CI, `--toolchain-strict` (or
+--tools-version v1.52`; `typehelm doctor` shows which are active. In CI, `--toolchain-strict` (or
 `TYPESOL_TOOLCHAIN=strict`) turns the warning into an error.
 
 ## Writing and running a program
@@ -5822,7 +5776,7 @@ up to 1,400,000 per transaction, with a ComputeBudget `SetComputeUnitLimit` inst
 (`getSetComputeUnitLimitInstruction({ units })` from `@solana-program/compute-budget`, or the bytes `[2, units as a
 u32 little-endian]` to `ComputeBudget111111111111111111111111111111`). The generated client's `sendInstructions` and
 the testing library's `t.send(payer, ...ixs)` send the instructions they are given, so pass it first:
-`t.send(alice, setLimit, t.ix(…))`. To spend less, find the costly lines with `typesol build --profile` and `typesol
+`t.send(alice, setLimit, t.ix(…))`. To spend less, find the costly lines with `typehelm build --profile` and `typesol
 profile` ([limits and costs](language-basics.md#limits-and-costs)).
 
 ### `Transaction size … exceeds limit of 1232 bytes` / "transaction too large"
@@ -5893,10 +5847,10 @@ function and the helpers it calls with arguments on the stack. Give the helper f
 passed as one pointer) or make room in the caller as above. The backend's other message, "Stack offset of N exceeded
 max offset of M", is refused the same way.
 
-### "… is missing, but typesol.json records …"
+### "… is missing, but typehelm.json records …"
 
 The program keypair under `target/deploy/` was deleted or replaced. Restore it from your backup. Without it you cannot
-upgrade the deployed program; removing `"address"` from `typesol.json` gives the program a new address.
+upgrade the deployed program; removing `"address"` from `typehelm.json` gives the program a new address.
 
 ## Deploy
 
@@ -5907,19 +5861,19 @@ Nothing is sent before it exists.
 
 ### "`solana` was not found on PATH" (deploy)
 
-Install the Agave CLI, or use `typesol deploy --dry-run` and run the printed commands yourself.
+Install the Agave CLI, or use `typehelm deploy --dry-run` and run the printed commands yourself.
 
-### `typesol idl publish` fails on a local validator with "invalid instruction data"
+### `typehelm idl publish` fails on a local validator with "invalid instruction data"
 
 The System Program of `solana-test-validator` (Agave 3.1 included) rejects a System instruction that the current Program
 Metadata program uses. The error shows the failing transaction's last log lines. No option fixes it locally: the System
 Program is part of the validator. Publish where the Program Metadata program is deployed, mainnet-beta or devnet
-(`npx --no-install typesol idl publish --url devnet`; [publish the IDL](mainnet.md#5-publish-the-idl)); against a local
+(`npx --no-install typehelm idl publish --url devnet`; [publish the IDL](mainnet.md#5-publish-the-idl)); against a local
 validator, clients read the IDL file the build writes (`target/<name>/<name>.json`, [client.md](client.md)).
 
 ## Verify and `--docker`
 
-### `typesol verify` says MISMATCH
+### `typehelm verify` says MISMATCH
 
 First make sure the same sources (imports included), TypeSOL version and SBPF version are used. Then the toolchain:
 verify prints the rebuild's clang and platform-tools, and the deployed build's when a `<name>.build.json` describes the
@@ -5929,16 +5883,16 @@ such record, so keep the build manifest of every deployment.
 ### `--docker needs Docker: docker is not installed` / `the Docker daemon is not running`
 
 `build --docker` and `verify --docker` run in a container: install Docker, or start Docker Desktop (or `sudo systemctl
-start docker`). `typesol doctor` has a `docker` row. Nothing is built without it; drop `--docker` to build with your own
+start docker`). `typehelm doctor` has a `docker` row. Nothing is built without it; drop `--docker` to build with your own
 platform-tools.
 
 ### `docker build of typesol-build:… failed`
 
 The first `--docker` build makes the image, which needs the network: the base images from Docker Hub, the Agave and
 platform-tools release files from GitHub, the TypeSOL tarball from npm. A `checksum` error means a downloaded file is
-not the one the Dockerfile pins (retry; if it persists, report it). `typesol tarball check: integrity …` means the
+not the one the Dockerfile pins (retry; if it persists, report it). `typehelm tarball check: integrity …` means the
 tarball npm served is not the one `releases/<version>.json` records: do not use that version until it is explained.
-`typesol dependency lock: …` means the lock does not describe the package's dependencies or names a package without a
+`typehelm dependency lock: …` means the lock does not describe the package's dependencies or names a package without a
 registry integrity; an `EINTEGRITY` error from `npm ci` means a downloaded dependency is not the one the lock records:
 the same.
 
@@ -5991,8 +5945,11 @@ other bytes on each host package; the container is linux/amd64 and gives the Lin
 
 # Deploy to mainnet
 
+This guide documents the original TypeSOL deployment workflow. The TypeHelm fork has no independent
+audit. Test locally first. Use the local build for `typehelm` imports. Docker runs upstream TypeSOL.
+
 From an empty directory to a program on Solana mainnet-beta: create, test, deploy, publish the IDL, then check that
-the deployed binary is the one your source builds. The program here is the counter that `typesol init` creates
+the deployed binary is the one your source builds. The program here is the counter that `typehelm init` creates
 (11,400 bytes, 11.1 KiB, built with TypeSOL 0.45.0 and platform-tools clang 20.1.7 for SBPF v0; other versions differ
 slightly); any TypeSOL project works the same way.
 
@@ -6005,7 +5962,7 @@ You need Node.js 22.12 or later and the Agave CLI with platform-tools (see the R
 
 **The toolchain you deploy with.** The binary is what the platform-tools' clang makes of the generated C, so the
 toolchain is part of what you trust. Deploy with the one TypeSOL is tested with (Agave 3.1.10, platform-tools v1.52;
-`typesol doctor` says whether yours is, and `typesol deploy --toolchain-strict` refuses another). The host does not
+`typehelm doctor` says whether yours is, and `typehelm deploy --toolchain-strict` refuses another). The host does not
 matter from 0.45.0 on: with the same TypeSOL and toolchain a program builds to the same bytes on macOS arm64, Linux
 arm64 and Linux x86_64 (measured with 0.45.0 over the 76 programs then in the sources for SBPF v0 and 14 for v1 and v2; up to 0.44.1 a program with
 128-bit or signed division did not, [stability.md](stability.md#what-builds-the-same-bytes-where)). For a program others should be able to verify, build
@@ -6020,8 +5977,9 @@ with that file shows what differs.
 ## 1. Create and test
 
 ```sh
-npx @typesol/cli init my-app
-cd my-app
+# From the built TypeHelm checkout
+node dist/bin.js init ../my-app
+cd ../my-app
 npm install
 npm test
 ```
@@ -6032,12 +5990,12 @@ Write your program in `programs/my_app.ts` and keep the tests passing before you
 ## 2. Build
 
 ```sh
-npx --no-install typesol build
+npx --no-install typehelm build
 ```
 
 This writes `target/my_app/`: the program (`my_app.so`), its Anchor IDL (`my_app.json`), a TypeScript client
 (`my_app.client.ts`) and the generated C. The first build also creates `target/deploy/my_app-keypair.json`, the
-program's address, and records the address in `typesol.json`.
+program's address, and records the address in `typehelm.json`.
 
 **Back up `target/deploy/my_app-keypair.json` now.** It is not committed (`.gitignore`), and without it you cannot
 redeploy to that address.
@@ -6045,7 +6003,7 @@ redeploy to that address.
 ### A build others can verify
 
 ```sh
-npx --no-install typesol build --docker
+npx --no-install typehelm build --docker
 ```
 
 The same files, built inside a container instead of with your platform-tools. The container is made on your machine
@@ -6058,7 +6016,7 @@ checking every package's integrity, with no install scripts. The lock of a versi
 version (and in later ones); the locks of 0.43.0, 0.44.0 and 0.44.1, released before locks existed, were resolved
 from the npm registry on 2026-11-12, so their integrity values are what the registry served then, not what an image
 built at their release installed. The first `--docker` build of a TypeSOL version
-builds the image (about 750 MB of downloads, a few minutes; Docker must be running, `typesol doctor` shows it); later
+builds the image (about 750 MB of downloads, a few minutes; Docker must be running, `typehelm doctor` shows it); later
 ones take seconds. The build runs with no network, the project mounted read-only, the output directory writable,
 with no capabilities, as your uid and gid (root for a root caller). `my_app.build.json` then records the container:
 the platform, the Dockerfile's sha256, the pinned base images and downloads, the TypeSOL tarball's hashes, the commit
@@ -6066,12 +6024,12 @@ its release record names, where the record came from (with the record's sha256),
 and the local image id.
 
 Deploy that `my_app.so` with the Solana CLI, `solana program deploy target/my_app/my_app.so --program-id
-target/deploy/my_app-keypair.json --use-rpc` (with your `--url`). What replaces the container build: `typesol deploy`
-(`--dry-run` included) and `typesol build` without `--docker`, which build again with your local platform-tools and
+target/deploy/my_app-keypair.json --use-rpc` (with your `--url`). What replaces the container build: `typehelm deploy`
+(`--dry-run` included) and `typehelm build` without `--docker`, which build again with your local platform-tools and
 overwrite it; and `npm test` once the program's sources, SBPF version or address changed, which rebuilds it locally
 and says so (`note: … held a --docker build that is out of date`). What does not: `npm test` while the sources are
 the ones `my_app.build.json` records and the `.so` is the one it records, on any host: the tests then run the
-container's binary. After a local build, `typesol build --docker` again before deploying. Commit the source, keep
+container's binary. After a local build, `typehelm build --docker` again before deploying. Commit the source, keep
 `my_app.build.json`, and publish the commit and that file with the program id.
 
 The TypeSOL inside the container is the version this `typesol` is, the one your project installs (`npx --no-install
@@ -6116,8 +6074,8 @@ provider's endpoint.
 ## 4. Deploy
 
 ```sh
-npx --no-install typesol deploy --dry-run   # builds and prints the solana command it will run
-npx --no-install typesol deploy
+npx --no-install typehelm deploy --dry-run   # builds and prints the solana command it will run
+npx --no-install typehelm deploy
 ```
 
 It runs `solana program deploy` at the address in `target/deploy/my_app-keypair.json`, with your wallet as payer and
@@ -6129,7 +6087,7 @@ with `solana program close <buffer address>`, or list yours with `solana program
 ## 5. Publish the IDL
 
 ```sh
-npx --no-install typesol idl publish
+npx --no-install typehelm idl publish
 ```
 
 It writes the IDL to the Program Metadata program, signed by the upgrade authority, where Anchor clients and
@@ -6138,10 +6096,10 @@ explorers look for it. It costs a few thousandths of a SOL of rent.
 ## 6. Verify
 
 ```sh
-npx --no-install typesol verify my_app
+npx --no-install typehelm verify my_app
 ```
 
-`verify` rebuilds the program from `programs/my_app.ts`, reads the deployed one at the address in `typesol.json` from
+`verify` rebuilds the program from `programs/my_app.ts`, reads the deployed one at the address in `typehelm.json` from
 the cluster in your Solana CLI config, and compares the bytes. `match` means anyone with your source and the same
 TypeSOL version and toolchain gets exactly the program on chain (from 0.45.0 on, on any of the hosts measured: macOS arm64, Linux arm64 with the platform-tools `linux-aarch64` package as in [troubleshooting.md](troubleshooting.md#linux-arm64-the-agave-installer-fails-with-a-404), Linux x86_64; with 0.44.1 or earlier, a
 program with 128-bit or signed division also needs the same kind of host). It also prints the upgrade authority and checks the IDL you published in step 5.
@@ -6156,7 +6114,7 @@ With the source at the deployed commit, the program id and, ideally, the deploye
 
 ```sh
 git clone <repository> && cd <repository> && git checkout <commit>
-npx --no-install typesol verify my_app --address <program id> --url mainnet-beta --docker --manifest my_app.build.json
+npx --no-install typehelm verify my_app --address <program id> --url mainnet-beta --docker --manifest my_app.build.json
 ```
 
 `--docker` rebuilds in the same container recipe, built on your machine from the Dockerfile and checked inputs. The
@@ -6182,7 +6140,7 @@ registry: the evidence is the command and its output, which anyone can rerun.
 
 ## Later
 
-- **Upgrade it.** `typesol deploy` again replaces the code at the same address; the accounts keep their bytes. If an
+- **Upgrade it.** `typehelm deploy` again replaces the code at the same address; the accounts keep their bytes. If an
   account struct changed, existing accounts do not match it. Only the size is checked (at least the struct's): a field
   added fails with 3003 on an account exactly the old size. On one created with spare space or grown since, it passes
   with no error: an appended field reads the spare bytes (zero unless written), and an inserted one makes the fields
@@ -6392,54 +6350,50 @@ stack layout the build chooses for a program that does not fit (0.51.0). There h
 
 <!-- docs/ai.md -->
 
-# Writing TypeSOL with an AI agent
+# Writing TypeHelm with an AI agent
 
-TypeSOL is TypeScript, which AI coding agents write well, but a subset of it: a model's ordinary habits (`1` for an
-integer, `console.log`, `throw`, `xs[i]`) are refused. Four things close that gap.
+TypeHelm accepts a subset of TypeScript. The project rules explain when to use bigint literals,
+how to access lists and how to check a program before building it.
 
 ## The rules in the project
 
-`typesol init` writes the rules an agent needs into the project:
+`typehelm init` writes the rules an agent needs into the project:
 
 | File | Read by |
 | --- | --- |
 | `AGENTS.md` | Codex, Cursor, Zed, Aider and other agents that read AGENTS.md |
 | `CLAUDE.md` (`@AGENTS.md`) | Claude Code |
-| `.cursor/rules/typesol.mdc` | Cursor (always applied to `programs/` and `tests/`) |
+| `.cursor/rules/typehelm.mdc` | Cursor (always applied to `programs/` and `tests/`) |
 
-They say what ordinary TypeScript habits break (bigint integers, imports from `"typesol"`, no `throw` / `async` /
+They say what ordinary TypeScript habits break (bigint integers, imports from `"typehelm"`, no `throw` / `async` /
 `class`, `Mut<T>` for an account that changes, `.get(i)` / `.set(i, v)` on lists) and how to check and test. Keep your
-own project notes below them in AGENTS.md. `typesol init --no-agent-files` leaves these files and the MCP
+own project notes below them in AGENTS.md. `typehelm init --no-agent-files` leaves these files and the MCP
 configuration below out.
 
 ## llms.txt
 
-[typesol.com/llms.txt](https://typesol.com/llms.txt) is the index of the docs for models
-([llmstxt.org](https://llmstxt.org)); [llms-full.txt](https://typesol.com/llms-full.txt) is the rules, the quick start
-and the reference (language, errors, tests, CLI, client, porting from Anchor, troubleshooting, mainnet, security model)
-in one file, to paste into a chat or give to a model as context. Both also ship in the npm package
-(`node_modules/typesol/llms-full.txt` in a project `typesol init` created, which installs `@typesol/cli` under the
-name `typesol`; `node_modules/@typesol/cli/llms-full.txt` where it is installed under its own name).
+[llms.txt](../llms.txt) indexes the documentation. [llms-full.txt](../llms-full.txt) includes the project rules,
+setup instructions and language reference. Both files ship with the local package.
 
 ## Errors an agent can fix by itself
 
-`typesol check --json` prints `{ "ok": false, "diagnostics": [...] }`; each diagnostic has `file`, `line`, `column`,
+`typehelm check --json` prints `{ "ok": false, "diagnostics": [...] }`; each diagnostic has `file`, `line`, `column`,
 `length`, `message` and, for the usual mistakes, `hint`: what to write instead ("integers (u64, u32, i64 …) are bigint
-in TypeSOL: write 1n, not 1, and take u64, not number"). An agent can loop on check → edit → check without building.
+in TypeHelm: write 1n, not 1, and take u64, not number"). An agent can loop on check → edit → check without building.
 
 ## The MCP server
 
-`typesol mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io) on stdio. `typesol init` writes
-`.mcp.json` (Claude Code) and `.cursor/mcp.json` (Cursor) that start it with `npx --no-install typesol mcp`: the
-project's own copy, after `npm install`. `--no-install` matters: `typesol` is not the npm package's name, and without
-it npx would fetch whatever package is published as `typesol` when the project's copy is missing. Other clients take
+`typehelm mcp` serves the [Model Context Protocol](https://modelcontextprotocol.io) on stdio. `typehelm init` writes
+`.mcp.json` (Claude Code) and `.cursor/mcp.json` (Cursor) that start it with `npx --no-install typehelm mcp`: the
+project's own copy, after `npm install`. `--no-install` matters: `typehelm` is not the npm package's name, and without
+it npx would fetch whatever package is published as `typehelm` when the project's copy is missing. Other clients take
 the same command, run in the project directory:
 
 ```json
-{ "mcpServers": { "typesol": { "command": "npx", "args": ["--no-install", "typesol", "mcp"] } } }
+{ "mcpServers": { "typehelm": { "command": "npx", "args": ["--no-install", "typehelm", "mcp"] } } }
 ```
 
-Outside a project, start it from the published package by its full name: `npx -y @typesol/cli mcp`.
+From the built TypeHelm checkout, run `node dist/bin.js mcp`.
 
 | Tool | What it does |
 | --- | --- |
@@ -6448,7 +6402,7 @@ Outside a project, start it from the published package by its full name: `npx -y
 | `docs` | searches the docs and returns the best-matching sections |
 | `rules` | the rules above |
 
-Building and testing stay in the shell (`npm test`, `npx --no-install typesol build`): they need the platform-tools and write
+Building and testing stay in the shell (`npm test`, `npx --no-install typehelm build`): they need the platform-tools and write
 files, which an agent should do in the open.
 
 <!-- docs/stability.md -->

@@ -1,4 +1,4 @@
-// `typesol doctor` and the checks `init` and `deploy` run before they need something: Node, the platform-tools the
+// `typehelm doctor` and the checks `init` and `deploy` run before they need something: Node, the platform-tools the
 // compiler builds with, the Solana CLI, its keypair and RPC, the project, and (with an RPC) whether it answers and the
 // payer can afford a deploy. Each problem comes with the command that fixes it.
 import { execFileSync } from "node:child_process";
@@ -297,7 +297,7 @@ export async function deployPreflight(opts: { url: string; payer?: string; progr
   );
 }
 
-/** Everything `typesol doctor` checks, in order. */
+/** Everything `typehelm doctor` checks, in order. */
 export async function doctorChecks(opts: { cwd: string; url?: string; config?: string }): Promise<Check[]> {
   const checks: Check[] = [];
   const [major, minor] = process.versions.node.split(".").map(Number) as [number, number];
@@ -385,7 +385,7 @@ export async function doctorChecks(opts: { cwd: string; url?: string; config?: s
   checks.push(
     ws
       ? { ok: true, what: "project", detail: `${path.relative(opts.cwd, ws.file) || ws.file}: ${Object.keys(ws.programs).join(", ")}` }
-      : { ok: true, optional: true, what: "project", detail: "none here (typesol init <dir> creates one)" },
+      : { ok: true, optional: true, what: "project", detail: "none here (typehelm init <dir> creates one)" },
   );
   return checks;
 }

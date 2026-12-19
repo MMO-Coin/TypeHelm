@@ -1,10 +1,14 @@
-# Changelog
-
-TypeSOL follows the organization's [versioning policy](https://github.com/typesol-lang/.github/blob/main/VERSIONING.md)
-(compiler specifics in CONTRIBUTING.md): until 1.0, a minor version may change the language, the IDL layout or error
-codes, and says so here.
+# TypeHelm changelog
 
 ## Unreleased
+
+- Added the `typehelm` command and `typehelm.json` projects. The compiler accepts both `typehelm` and `typesol` imports.
+- New projects use the local TypeHelm checkout, including the editor plugin and MCP server.
+
+## TypeSOL release history
+
+The entries below belong to upstream TypeSOL. Its [versioning policy](https://github.com/typesol-lang/.github/blob/main/VERSIONING.md)
+applies to those releases.
 
 ## 0.51.0 — 2026-11-30
 

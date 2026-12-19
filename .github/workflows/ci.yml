@@ -50,7 +50,7 @@ jobs:
         run: |
           [ -x ~/.local/share/solana/install/active_release/bin/solana ] || sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.10/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-      - name: Install platform-tools (the clang TypeSOL compiles with)
+      - name: Install platform-tools (the clang TypeHelm compiles with)
         run: |
           sdk=~/.local/share/solana/install/active_release/bin/platform-tools-sdk/sbf
           # Pinned (the version Agave 3.1.10 uses), with retries: the download can fail transiently.
@@ -115,12 +115,12 @@ jobs:
         run: |
           npm pack --pack-destination /tmp
           mkdir /tmp/consumer && cd /tmp/consumer && npm init -y >/dev/null
-          npm install /tmp/typesol-cli-*.tgz
-          npx --no-install typesol --version
-          npx --no-install typesol init app --name app && cd app
-          npm pkg set devDependencies.typesol=file:$(ls /tmp/typesol-cli-*.tgz)
+          npm install /tmp/typehelm-cli-*.tgz
+          npx --no-install typehelm --version
+          npx --no-install typehelm init app --name app && cd app
+          npm pkg set devDependencies.typehelm=file:$(ls /tmp/typehelm-cli-*.tgz)
           npm install
-          npx --no-install typesol build
+          npx --no-install typehelm build
           npx tsc -p tsconfig.json
           npm test
 
@@ -148,7 +148,7 @@ jobs:
         run: |
           [ -x ~/.local/share/solana/install/active_release/bin/solana ] || sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.10/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-      - name: Install platform-tools (the clang TypeSOL compiles with)
+      - name: Install platform-tools (the clang TypeHelm compiles with)
         run: |
           sdk=~/.local/share/solana/install/active_release/bin/platform-tools-sdk/sbf
           for i in 1 2 3 4; do
@@ -220,7 +220,7 @@ jobs:
         run: |
           [ -x ~/.local/share/solana/install/active_release/bin/solana ] || sh -c "$(curl -sSfL https://release.anza.xyz/v3.1.10/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-      - name: Install platform-tools (the clang TypeSOL compiles with)
+      - name: Install platform-tools (the clang TypeHelm compiles with)
         run: |
           sdk=~/.local/share/solana/install/active_release/bin/platform-tools-sdk/sbf
           for i in 1 2 3 4; do

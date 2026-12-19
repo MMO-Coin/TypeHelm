@@ -1,4 +1,4 @@
-// The Node.js version check of the `typesol` command: on an older Node the CLI says what it needs, in one line, before
+// The Node.js version check of the `typehelm` command: on an older Node the CLI says what it needs, in one line, before
 // anything that could fail without saying why is loaded.
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -12,21 +12,21 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 describe("the Node.js version, checked before anything else loads", () => {
   it("names the version needed and the one running, in one line", () => {
     expect(nodeVersionProblem("20.19.5")).toBe(
-      "error: TypeSOL needs Node.js 22.12 or later, and this is Node.js 20.19.5. Install a newer one from https://nodejs.org (or `nvm install 22` with nvm), then run the command again.",
+      "error: TypeHelm needs Node.js 22.12 or later, and this is Node.js 20.19.5. Install a newer one from https://nodejs.org (or `nvm install 22` with nvm), then run the command again.",
     );
     expect(nodeVersionProblem("22.11.0")).toMatch(/needs Node\.js 22\.12 or later, and this is Node\.js 22\.11\.0\./);
     for (const ok of ["22.12.0", "22.18.1", "23.0.0", "24.22.3", "25.9.0", "22.12.0-nightly20251101abcdef", "23.0.0-pre"])
       expect(nodeVersionProblem(ok), ok).toBeUndefined();
     for (const old of ["22.11.9-rc.1", "22.11.0", "20.20.2", "18.20.8", "18.x", "22.x", "0.0.0"])
       expect(nodeVersionProblem(old), old).toMatch(
-        new RegExp(`^error: TypeSOL needs Node\\.js 22\\.12 or later, and this is Node\\.js ${old.replace(/\./g, "\\.")}\\.`),
+        new RegExp(`^error: TypeHelm needs Node\\.js 22\\.12 or later, and this is Node\\.js ${old.replace(/\./g, "\\.")}\\.`),
       );
     expect(MIN_NODE.join(".")).toBe(JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).engines.node.replace(/^>=/, ""));
   });
 
-  it("the typesol command is the checking entry point, which then runs the CLI", async () => {
+  it("the typehelm command is the checking entry point, which then runs the CLI", async () => {
     const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
-    expect(pkg.bin).toEqual({ typesol: "dist/bin.js" });
+    expect(pkg.bin).toEqual({ typehelm: "dist/bin.js", typesol: "dist/bin.js" });
     // The entry imports nothing but the check before it passes: an older Node gets the line above, not a crash.
     expect(readFileSync(path.join(ROOT, "src/bin.ts"), "utf8").match(/^import .*$/gm)).toEqual(['import { nodeVersionProblem } from "./node-version.js";']);
     expect(readFileSync(path.join(ROOT, "src/node-version.ts"), "utf8")).not.toMatch(/^import /m);

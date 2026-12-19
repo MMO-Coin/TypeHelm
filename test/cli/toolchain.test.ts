@@ -244,7 +244,7 @@ describe("the tested toolchain", () => {
       // The same version's runtime files must be this package's.
       writeFileSync(file, JSON.stringify({ ...boxed, compiler: local.compiler }));
       expect(buildForTest(ws, "boxed").rebuilt).toBe(true);
-      expect(said.join("\n")).toMatch(/held a --docker build that is out of date .* run `typesol build --docker` again before deploying/);
+      expect(said.join("\n")).toMatch(/held a --docker build that is out of date .* run `typehelm build --docker` again before deploying/);
       // Another binary than the one recorded, or a changed source: out of date, and a local build replaces it.
       writeFileSync(file, JSON.stringify(boxed));
       expect(buildForTest(ws, "boxed").rebuilt).toBe(false);

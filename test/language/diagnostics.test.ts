@@ -196,7 +196,7 @@ describe("subset enforcement", () => {
     ],
     ["mixed integer widths", `export function f(b: Mut<Box>, x: u8): void { b.value = b.value + x; }`, /different types: u64 and u8/],
     ["literals out of range", `export function f(x: u8): void { const y: u8 = 256n; }`, /256 does not fit in u8/],
-    ["non-typesol imports", `import fs from "node:fs";\nexport function f(): void {}`, /only imports from "typesol"/],
+    ["non-typesol imports", `import fs from "node:fs";\nexport function f(): void {}`, /only imports from "typehelm", "typesol"/],
     [
       "instructions returning arrays",
       `export function f(): FixedArray<u64, 2> { return fixedArray<u64, 2>(0n); }`,
@@ -517,7 +517,7 @@ describe("subset enforcement", () => {
       expect.unreachable();
     } catch (e) {
       const d = (e as CompileError).diagnostics[0];
-      expect([d.file, d.line, d.column]).toEqual([file, 4, 3]);
+      expect([path.normalize(d.file), d.line, d.column]).toEqual([path.normalize(file), 4, 3]);
     }
   });
 });

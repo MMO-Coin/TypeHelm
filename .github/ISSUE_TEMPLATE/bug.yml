@@ -25,6 +25,6 @@ body:
     id: versions
     attributes:
       label: Versions
-      description: Output of `typesol --version`, `node --version` and `cargo-build-sbf --version`, and your OS.
+      description: Output of `typehelm --version`, `node --version` and `cargo-build-sbf --version`, and your OS.
     validations:
       required: true

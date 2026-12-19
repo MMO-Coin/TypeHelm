@@ -1,10 +1,12 @@
 {
-  "name": "@typesol/cli",
+  "name": "@typehelm/cli",
+  "private": true,
   "version": "0.51.0",
-  "description": "Compile a TypeScript subset to Solana SBF programs (through C and the platform-tools clang), with an Anchor-compatible IDL.",
+  "description": "TypeHelm compiles a subset of TypeScript to native Solana programs with Anchor-compatible IDLs. Maintained by MMO.",
   "type": "module",
   "license": "MIT",
   "bin": {
+    "typehelm": "dist/bin.js",
     "typesol": "dist/bin.js"
   },
   "types": "./lib/typesol.d.ts",
@@ -67,7 +69,8 @@
     "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "typecheck": "pnpm build && tsc -p tsconfig.test.json",
     "test": "vitest run",
-    "typesol": "node dist/cli.js",
+    "typehelm": "node dist/bin.js",
+    "typesol": "node dist/bin.js",
     "smoke": "node scripts/smoke.ts",
     "fuzz": "FUZZ_RUNS=2000 FUZZ_STEPS=600 FUZZ_VERBOSE=1 vitest run test/verification/fuzz-arith.test.ts test/verification/fuzz-state.test.ts test/verification/fuzz-layout.test.ts test/verification/differential.test.ts showcase/test/fuzz-jito.test.ts showcase/test/fuzz-marginfi.test.ts showcase/test/phoenix-fuzz.test.ts showcase/test/percolator-fuzz.test.ts --silent=false",
     "build:twins": "cd test/anchor-twins && cargo-build-sbf",
@@ -119,12 +122,9 @@
   "packageManager": "pnpm@11.9.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/typesol-lang/typesol.git"
+    "url": "git+https://github.com/MMO-Coin/TypeHelm.git"
   },
-  "bugs": {
-    "url": "https://github.com/typesol-lang/typesol/issues"
-  },
-  "homepage": "https://typesol.com",
+  "homepage": "https://github.com/MMO-Coin/TypeHelm#readme",
   "publishConfig": {
     "access": "public"
   }

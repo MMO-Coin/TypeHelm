@@ -1,5 +1,5 @@
 /**
- * `typesol port <idl.json>`: a TypeSOL program skeleton from an Anchor IDL (0.30+/1.x), to port an Anchor program.
+ * `typehelm port <idl.json>`: a TypeHelm program skeleton from an Anchor IDL (0.30+/1.x), to port an Anchor program.
  *
  * It writes the account structs, enums, errors, events and one function per instruction with its accounts and
  * arguments, bodies left to fill in. Instructions keep their discriminators (an explicit `@discriminator` when the
@@ -8,7 +8,7 @@
  * Anchor's bytes (existing accounts stay readable); where a layout still differs (a String or Vec nested in a struct, a
  * data enum, a COption) it says so in a note and a comment.
  *
- * The IDL is checked as `typesol client` checks it (checkIdl): names, addresses and byte lists reach the skeleton only
+ * The IDL is checked as `typehelm client` checks it (checkIdl): names, addresses and byte lists reach the skeleton only
  * when well-formed, and text from the IDL (docs, relations, the program's name) only inside comments, escaped.
  */
 import { createHash } from "node:crypto";
@@ -75,7 +75,7 @@ const RESERVED = new Set(
 const camel = (s: string) => s.replace(/[_-]+([a-zA-Z0-9])/g, (_, c: string) => c.toUpperCase()).replace(/^[A-Z]/, (c) => c.toLowerCase());
 const pascal = (s: string) => camel(s).replace(/^[a-z]/, (c) => c.toUpperCase());
 const snake = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-/** Names TypeSOL source cannot use as written: TypeScript keywords, the generated C's reserved names, the builtins
+/** Names TypeHelm source cannot use as written: TypeScript keywords, the generated C's reserved names, the builtins
  *  a skeleton imports, names starting with "_". */
 const BUILTINS = new Set(["require"]); // what a skeleton imports as a value
 /** A function, parameter or local name; `member`: a struct field or variant, which also becomes a C member name. */
@@ -114,7 +114,7 @@ function port(idl: PortIdl): PortResult {
   const eventNames = new Set((idl.events ?? []).map((e) => e.name));
   const definedName = (d: string | { name: string }) => (typeof d === "string" ? d : d.name);
   const defs = new Map((idl.types ?? []).map((t) => [t.name, t]));
-  // The fixed layouts a TypeSOL-built IDL spells out as helper types map back to TypeSOL's own types.
+  // The fixed layouts a TypeHelm-built IDL spells out as helper types map back to TypeHelm's own types.
   const helperDefs = new Map((idl.types ?? []).filter((t) => /^(FixedString\d+|FixedOption_|FixedEnum_)/.test(t.name)).map((t) => [t.name, t]));
   const isTuple = (fields: unknown[] | undefined) =>
     !!fields?.length && (typeof fields[0] !== "object" || fields[0] === null || !("name" in (fields[0] as object)));
@@ -185,14 +185,14 @@ function port(idl: PortIdl): PortResult {
       if (t === "string") {
         if (!fixed(where)) return "string";
         notes.push(
-          `${at}: Anchor encodes this String with its length (Borsh); TypeSOL holds FixedString<N> (u32 length + N bytes) in ${describe(where)}, so this layout differs. Set N.`,
+          `${at}: Anchor encodes this String with its length (Borsh); TypeHelm holds FixedString<N> (u32 length + N bytes) in ${describe(where)}, so this layout differs. Set N.`,
         );
         return `${use("FixedString")}<32> /* TODO: capacity; Anchor has a variable String */`;
       }
       if (t === "bytes") return tsType({ vec: "u8" }, where, at, last);
       // An f64 is held as its bits (no float arithmetic): f64FromBits / f64Bits.
       if (t === "f64") return use("f64");
-      notes.push(`${at}: IDL type "${t}" has no TypeSOL equivalent; left as u64`);
+      notes.push(`${at}: IDL type "${t}" has no TypeHelm equivalent; left as u64`);
       return `${use("u64")} /* TODO: ${t} */`;
     }
     if (t.array) {
@@ -203,19 +203,19 @@ function port(idl: PortIdl): PortResult {
       }
       return `${use("FixedArray")}<${tsType(t.array[0], where, at)}, ${n}>`;
     }
-    if (t.coption) notes.push(`${at}: a COption (4-byte tag in Anchor); TypeSOL's Option has a 1-byte tag, so this layout differs.`);
+    if (t.coption) notes.push(`${at}: a COption (4-byte tag in Anchor); TypeHelm's Option has a 1-byte tag, so this layout differs.`);
     if (t.option || t.coption) {
       const inner = tsType((t.option ?? t.coption)!, where === "variant" ? "variant" : where, at);
       // A struct argument holding Options is Borsh on the wire (as Anchor sends it); account data and variants are fixed.
       if (fixed(where) && where !== "struct")
-        notes.push(`${at}: an Option in ${describe(where)} is fixed-size in TypeSOL (1 + size of T), Borsh (1, or 1 + size) in Anchor: the layout differs.`);
+        notes.push(`${at}: an Option in ${describe(where)} is fixed-size in TypeHelm (1 + size of T), Borsh (1, or 1 + size) in Anchor: the layout differs.`);
       return `${use("Option")}<${inner}>`;
     }
     if (t.vec) {
       const inner = tsType(t.vec, where, at);
       if (where === "variant" || where === "struct" || (where === "account" && !last)) {
         notes.push(
-          `${at}: a Vec here (TypeSOL keeps Anchor's bytes for a growable Vec only as an account's last field or as an argument); replaced by FixedArray, so the layout differs.`,
+          `${at}: a Vec here (TypeHelm keeps Anchor's bytes for a growable Vec only as an account's last field or as an argument); replaced by FixedArray, so the layout differs.`,
         );
         return `${use("FixedArray")}<${inner}, 8> /* TODO: Anchor has a Vec here */`;
       }
@@ -236,7 +236,7 @@ function port(idl: PortIdl): PortResult {
         return `${use("u8")} /* TODO: ${name} */`;
       }
       if ((where === "account" || where === "struct") && dataEnum(name))
-        notes.push(`${at}: ${name} is a data enum: Anchor stores the variant's own size (Borsh), TypeSOL the largest variant's, so this layout differs.`);
+        notes.push(`${at}: ${name} is a data enum: Anchor stores the variant's own size (Borsh), TypeHelm the largest variant's, so this layout differs.`);
       return typeName(name);
     }
     notes.push(`${at}: unsupported IDL type ${JSON.stringify(t)}; left as u64`);
@@ -374,7 +374,7 @@ function port(idl: PortIdl): PortResult {
         while (seen.has(n)) n = `${n}2`;
         seen.add(n);
         const ty = borsh ? borshField(f.type, `${def.name}.${f.name}`)! : tsType(f.type, where, `${def.name}.${f.name}`, i === fields.length - 1);
-        // The IDL's own name where TypeSOL's would differ (_pad0, integration_acc_1).
+        // The IDL's own name where TypeHelm's would differ (_pad0, integration_acc_1).
         const tags = fieldIdlName(n) === f.name ? [] : [`@idlName ${f.name}`];
         out.push(`${docs(f.docs, "  ", tags)}  ${n}: ${ty};`);
       });
@@ -404,7 +404,7 @@ function port(idl: PortIdl): PortResult {
     }
   }
 
-  // Errors: TypeSOL numbers them from 6000 in order; `/** @code N */` keeps an IDL code that skips ahead. NotPorted,
+  // Errors: TypeHelm numbers them from 6000 in order; `/** @code N */` keeps an IDL code that skips ahead. NotPorted,
   // last, marks the instructions still to write, so the codes of the program's own errors do not move.
   const errors = [...(idl.errors ?? [])].sort((a, b) => a.code - b.code);
   const rawName = idl.metadata?.name;
@@ -414,7 +414,7 @@ function port(idl: PortIdl): PortResult {
     notes.push(`errors: codes below 6000 or repeated in the IDL (${errors.map((e) => e.code).join(", ")}) cannot be kept, so clients see other codes`);
   const memberNames = new Set<string>();
   const member = (name: string) => {
-    // RequireFailedN is TypeSOL's own name for require("message") errors; it is reserved in source.
+    // RequireFailedN is TypeHelm's own name for require("message") errors; it is reserved in source.
     let n = /^RequireFailed\d+$/.test(name) ? name.replace("RequireFailed", "Check") : pascal(name);
     while (memberNames.has(n)) n += "_";
     memberNames.add(n);
@@ -424,7 +424,7 @@ function port(idl: PortIdl): PortResult {
   const errorLines = errors.flatMap((e) => {
     const skip = e.code > nextCode ? [`  /** @code ${e.code} */`] : [];
     nextCode = Math.max(nextCode, e.code) + 1;
-    // An error without a message has none in TypeSOL's IDL either.
+    // An error without a message has none in TypeHelm's IDL either.
     return [...skip, `  ${member(e.name)} = ${JSON.stringify(e.msg ?? "")},`];
   });
   const notPorted = member("NotPorted");
@@ -488,11 +488,11 @@ function port(idl: PortIdl): PortResult {
 
   for (const a of idl.accounts ?? []) {
     if (!sameBytes(sighash(`account:${a.name}`), a.discriminator))
-      notes.push(`account ${a.name}: its discriminator is not sha256("account:${a.name}"); TypeSOL derives that one, so existing accounts would not load`);
+      notes.push(`account ${a.name}: its discriminator is not sha256("account:${a.name}"); TypeHelm derives that one, so existing accounts would not load`);
   }
 
   const header = [
-    `// Ported from the ${typeof rawName === "string" && rawName ? commentText(rawName) : "program"} IDL by \`typesol port\`. Fill in the instruction bodies;`,
+    `// Ported from the ${typeof rawName === "string" && rawName ? commentText(rawName) : "program"} IDL by \`typehelm port\`. Fill in the instruction bodies;`,
     "// pick Account<T> / Mut<T> / Init<T> for the AccountInfo parameters that hold one of the structs below.",
     `import { ${[
       ...[...imports]
@@ -500,7 +500,7 @@ function port(idl: PortIdl): PortResult {
         .sort()
         .map((n) => `type ${n}`),
       ...(imports.has("require") ? ["require"] : []),
-    ].join(", ")} } from "typesol";`,
+    ].join(", ")} } from "typehelm";`,
     "",
   ];
   return { source: [...header, ...out].join("\n").replace(/\n{3,}/g, "\n\n"), notes };

@@ -1,4 +1,4 @@
-// Programs and tests that `typesol init --template <name>` writes. Each test runs its program in LiteSVM and covers its
+// Programs and tests that `typehelm init --template <name>` writes. Each test runs its program in LiteSVM and covers its
 // main flow and at least one refused call, so a new project starts from something that passes and shows how to test.
 // The programs are copies of examples/ (test/cli/workspace.test.ts checks they still match).
 
@@ -12,9 +12,9 @@ export interface Template {
   devDependencies?: Record<string, string>;
 }
 
-/** Every test starts the same way: build the project's program into a LiteSVM with `typesol/testing`. */
+/** Every test starts the same way: build the project's program into a LiteSVM with `typehelm/testing`. */
 const testFile = (name: string, o: { imports?: string; body: string }) => `// Runs the program in LiteSVM (an in-process Solana runtime): \`npm test\`.
-${o.imports ?? ""}import { testProgram, type TestProgram } from "typesol/testing";
+${o.imports ?? ""}import { testProgram, type TestProgram } from "typehelm/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 
 describe("${name}", () => {
@@ -27,7 +27,7 @@ ${o.body}});
 
 export const TEMPLATES: Record<TemplateName, Template> = {
   counter: {
-    program: `import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u8, type u64, require } from "typesol";
+    program: `import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u8, type u64, require } from "typehelm";
 
 export interface Counter {
   authority: Pubkey;
@@ -85,7 +85,7 @@ export function assertAtLeast(counter: Account<Counter>, min: u64): void {
   close,
   minimumBalance,
   require,
-} from "typesol";
+} from "typehelm";
 
 /** A personal SOL vault at PDA ["vault", owner]. Lamports above rent are the balance. */
 export interface Vault {
@@ -174,7 +174,7 @@ export function shut(owner: Mut<Signer>, vault: Mut<Vault>): void {
   type u64,
   close,
   require,
-} from "typesol";
+} from "typehelm";
 
 /**
  * A maker escrows \`amountA\` of mint A and asks for \`wantB\` of mint B.

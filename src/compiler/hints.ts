@@ -61,6 +61,16 @@ export function fieldTypeHint(node: ts.Node): string | undefined {
 
 /** A sentence to add to a TypeScript diagnostic, or undefined when TypeScript's own message says enough. */
 export function hintForTypeScript(d: ts.Diagnostic, message: string, libPath: string): string | undefined {
+  const hint = diagnosticHint(d, message, libPath);
+  if (!hint || !d.file) return hint;
+  // Suggest the same module that the program already uses, including in the editor.
+  const usesTypeHelm = d.file.statements.some(
+    (stmt) => ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text === "typehelm",
+  );
+  return usesTypeHelm ? hint.replaceAll('"typesol"', '"typehelm"').replaceAll("TypeSOL", "TypeHelm") : hint;
+}
+
+function diagnosticHint(d: ts.Diagnostic, message: string, libPath: string): string | undefined {
   // The whole source line, so a Math.max(…) is seen even when TypeScript marks only the assignment around it.
   let line = "";
   if (d.file && d.start !== undefined) {

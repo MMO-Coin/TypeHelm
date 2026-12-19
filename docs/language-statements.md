@@ -674,7 +674,7 @@ may gain a hint line.
 | overload signatures | `function h(x: u64): u64;` (before `function h(x: u64): u64 { … }`) | overload signatures are not supported: write one function, with an Option<T> parameter for an argument that may be left out |
 | helpers without a return type | `function h(x: u64) { return x; }` | helper functions need an explicit return type (void, an integer, boolean, Pubkey or a struct) |
 | namespaces | `namespace N { export const x = 1n; }` | namespaces are not supported: use separate files and import from them |
-| npm and Node.js imports | `import { x } from "lodash";` | only imports from "typesol" and relative TypeSOL files ("./math") are allowed, got "lodash" |
+| npm and Node.js imports | `import { x } from "lodash";` | only imports from "typehelm", "typesol" and relative program files ("./math") are allowed, got "lodash" |
 | default and namespace imports | `import * as ts from "typesol";` | use named imports: import { ... } from "typesol" |
 | `console` | `console.log("x");` | 'console' does not exist in a Solana program … hint: a program writes logs with log("…") from "typesol" |
 | `Math` | `const m = Math.max(1, 2);` | unsupported call: Math.max; use max(a, b) |

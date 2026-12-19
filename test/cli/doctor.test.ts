@@ -1,4 +1,4 @@
-// The first minutes: `typesol doctor`, what `init` says when the platform-tools are missing, and the checks `deploy`
+// The first minutes: `typehelm doctor`, what `init` says when the platform-tools are missing, and the checks `deploy`
 // runs before sending anything (an RPC that does not answer, a payer that cannot pay), against a fake RPC.
 import { execFile, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -41,7 +41,7 @@ const run = (args: string[], cwd: string, env: Record<string, string> = {}) =>
 /** A user with no Solana toolchain and no Solana CLI config: an empty HOME, and only Node on PATH. */
 const fresh = () => {
   const home = tmp();
-  return { HOME: home, PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter), TYPESOL_SBF_SDK: "" };
+  return { HOME: home, USERPROFILE: home, PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter), TYPESOL_SBF_SDK: "" };
 };
 
 /** A `solana` that records its arguments (one call per line) and succeeds; `path` is a PATH with it and Node only. */
@@ -91,7 +91,7 @@ describe("first minutes: doctor, init, deploy preflight", () => {
     const dir = tmp();
     const init = await run(["init", "app", "--name", "counter"], dir, env);
     expect(init.status).toBe(0);
-    expect(init.stdout).toContain("created app/programs/counter.ts");
+    expect(init.stdout).toContain(`created ${path.join("app", "programs", "counter.ts")}`);
     // The three commands of the README's toolchain block, in its order: the installer, the PATH line it only writes to
     // ~/.profile, and the one command that installs the platform-tools by themselves.
     const install = installCommands("agave");
@@ -111,13 +111,13 @@ describe("first minutes: doctor, init, deploy preflight", () => {
     }
     expect(init.stdout).not.toMatch(/\S {2,}#/);
     expect(init.stdout).not.toMatch(/cargo-build-sbf --version|cargo-build-sbf --force-tools-install(?! --)/);
-    expect(init.stdout).toMatch(/next:\n {4}cd app\n {4}npm install\n {4}npm test\n {4}npx --no-install typesol doctor\n\n/);
+    expect(init.stdout).toMatch(/next:\n {4}cd app\n {4}npm install\n {4}npm test\n {4}npx --no-install typehelm doctor\n\n/);
 
     const doctor = await run(["doctor"], path.join(dir, "app"), env);
     expect(doctor.status).toBe(1); // building is impossible without the platform-tools
     expect(doctor.stdout).toMatch(/ERR {2}platform-tools +the Agave CLI is not installed \(/);
     expect(doctor.stdout).toMatch(/! {3}keypair .*\n.*solana-keygen new/);
-    expect(doctor.stdout).toMatch(/ok {3}project +typesol\.json: counter/);
+    expect(doctor.stdout).toMatch(/ok {3}project +typehelm\.json: counter/);
     expect(doctor.stdout).toMatch(/\n\n {2}Not ready to build or test: fix the ERR rows \(platform-tools\) first\.\n$/);
   });
 

@@ -235,7 +235,11 @@ const REFUSED: [example: string, program: string, stable: string][] = [
     "helper functions need an explicit return type",
   ],
   ["namespace N { export const x = 1n; }", top("namespace N { export const x = 1n; }"), "namespaces are not supported"],
-  ['import { x } from "lodash";', `import { x } from "lodash";\nexport function f(): void {}`, 'only imports from "typesol" and relative TypeSOL files'],
+  [
+    'import { x } from "lodash";',
+    `import { x } from "lodash";\nexport function f(): void {}`,
+    'only imports from "typehelm", "typesol" and relative program files',
+  ],
   ['import * as ts from "typesol";', `import * as ts from "typesol";\nexport function f(): void {}`, "use named imports"],
   ['console.log("x");', body('console.log("x");'), "'console' does not exist in a Solana program"],
   ["const m = Math.max(1, 2);", body("const m = Math.max(1, 2);"), "unsupported call: Math.max"],

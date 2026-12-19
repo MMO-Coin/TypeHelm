@@ -1,6 +1,7 @@
-# Security
+# TypeHelm security
 
-TypeSOL generates programs that hold funds. Treat it accordingly.
+TypeHelm is an independent MMO fork of TypeSOL. Its compiler and runtime have no independent audit.
+The release history and review findings below refer to the upstream TypeSOL project.
 
 ## Status
 
@@ -33,7 +34,7 @@ TypeSOL generates programs that hold funds. Treat it accordingly.
 - What a compiled program can rely on is specified in [docs/security-model.md](docs/security-model.md); the package
   for an external audit is [docs/audit.md](docs/audit.md).
 
-## Fix releases
+## Fix releases in TypeSOL
 
 From 0.44.0 on, a release that only fixes soundness or security defects is published as a patch of the latest minor
 release (0.44.0 → 0.44.1), so a team can take the fix without taking new features:
@@ -51,14 +52,14 @@ changes (new compile errors, `deploy` refusing to run without a cluster).
 
 ## Reporting a vulnerability
 
-Please report privately, not in a public issue: use the **"Report a vulnerability"** button on
-https://github.com/typesol-lang/typesol/security (GitHub private vulnerability reporting). Include a minimal TypeSOL program and the steps that show the problem.
-We aim to acknowledge reports within 3 days and to ship a fix or mitigation for confirmed issues as fast as
-their severity requires, with credit unless you prefer otherwise.
+Report TypeHelm issues privately through [GitHub security reporting](https://github.com/MMO-Coin/TypeHelm/security/advisories/new)
+when available. If you cannot access the form, ask an MMO maintainer for a private channel before sharing details.
+Include a minimal reproduction, commit and toolchain version. Leave out wallet keys and RPC credentials.
+
 
 ## What counts
 
-Anything where a program compiled by TypeSOL behaves differently from its source and the documented semantics
+Anything where a program compiled by TypeHelm behaves differently from its source and the documented semantics
 in a way an attacker can use: missing or bypassable account checks, memory safety in the runtime, wrong
-arithmetic, IDL/encoding mismatches, unsafe defaults in the CLI. Bugs in programs written with TypeSOL are the
+arithmetic, IDL/encoding mismatches, unsafe defaults in the CLI. Bugs in programs written with TypeHelm are the
 responsibility of their authors, unless the language made the safe version impossible or misleading.

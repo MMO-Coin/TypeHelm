@@ -1,8 +1,8 @@
-# The TypeSOL language
+# Writing programs with TypeHelm
 
-TypeSOL is a subset of TypeScript that compiles to Solana programs. A program is a `.ts` file: its exported functions
+TypeHelm compiles a subset of TypeScript to native Solana programs. A program is a `.ts` file: its exported functions
 are instructions, its exported interfaces are account data, and its parameter types say which accounts are checked and
-how. The TypeScript compiler type-checks it against `lib/typesol.d.ts`; TypeSOL then refuses what is outside the
+how. The TypeScript compiler type-checks it against `lib/typesol.d.ts`; TypeHelm then refuses what is outside the
 language, lowers the rest to C and builds an SBF program with clang, and writes an Anchor-compatible IDL and a typed
 client. Nothing runs on chain but the compiled code.
 
@@ -10,7 +10,7 @@ What differs from TypeScript, in short:
 
 - Integers are bigints of a declared width (`u8` … `u128`, `i8` … `i128`, `1n` literals), and every arithmetic
   operation is checked. There is no `number` and no floating point.
-- Everything comes from `"typesol"`: no Node.js, no npm packages, no `console`, no `Math`.
+- Everything comes from `"typehelm"`: no Node.js, no npm packages, no `console`, no `Math`.
 - No `class`, `async`, `throw` or `try`: a failed `require` (or check, or overflow) ends the instruction and fails the
   whole transaction, whose changes the runtime discards.
 - Every type's layout is known when the program compiles. Locals and struct fields have a fixed size: strings in
@@ -35,15 +35,15 @@ does not check its caller, as a real program must: see [constraints](language-ac
 | --- | --- |
 | [Language basics](language-basics.md) | Solana in a dozen lines, then what a program is: the file, imports, instructions, account data, helpers, constants, multiple files, what the compiler derives, stack and heap, limits and costs (rent, compute, transaction and account sizes) |
 | [Types](language-types.md) | integers and checked arithmetic, casts, `u256`, booleans, `Pubkey`, strings, enums, data enums, structs, `Option`, lists, `f64`, heap values, with their bytes and limits |
-| [Statements and functions](language-statements.md) | which TypeScript is TypeSOL: declarations, copies and references, control flow, destructuring, helpers, `Inout<T>`, closures, generics, and what is refused |
+| [Statements and functions](language-statements.md) | which TypeScript is TypeHelm: declarations, copies and references, control flow, destructuring, helpers, `Inout<T>`, closures, generics, and what is refused |
 | [Accounts](language-accounts.md) | account parameters and the checks they emit, creating, closing and resizing accounts, constraints, optional accounts, account groups, remaining accounts, account layouts |
 | [PDAs](language-pdas.md) | seeds, bumps, `Seeds<…>`, `requirePda`, deriving addresses, signing as a PDA, PDAs in the IDL |
 | [Errors, logs, events and return values](language-errors-events.md) | `require`, error enums and codes, `log`, `emit`, `emitCpi`, return values |
 | [Calling other programs](language-cpi.md) | the System, Token, Token-2022, Associated Token, Memo, Metaplex and Stake programs, typed calls from an IDL, `invoke`, `invokeInstruction`, transfer hooks |
 | [Sysvars, hashes, signatures and oracles](language-chain.md) | the clock and other sysvars, hashing, signature checks, instruction introspection, Pyth, Switchboard, randomness |
 | [Porting a native program](language-native.md) | advanced: the `@fallback` entry, raw account views, Borsh accounts, `BigVec`, the red-black tree, byte builders, Rust's panics and log lines |
-| [Built-ins](language-builtins.md) | every name `"typesol"` exports, one line each, generated from `lib/typesol.d.ts` |
-| [Glossary](glossary.md) | the Solana and TypeSOL terms the guide uses: account, owner, rent, PDA, CPI, IDL, compute units, … |
+| [Built-ins](language-builtins.md) | every name `"typehelm"` exports, one line each, generated from `lib/typesol.d.ts` |
+| [Glossary](glossary.md) | the Solana and TypeHelm terms the guide uses: account, owner, rent, PDA, CPI, IDL, compute units, … |
 
 Then: [test your program](test-your-program.md) in LiteSVM, call it from [the generated client](client.md),
 [deploy it](mainnet.md), and when something fails, [troubleshooting](troubleshooting.md).
@@ -173,7 +173,7 @@ See [Calling other programs: transfer hooks](language-cpi.md#implementing-anothe
 | signer seeds, `signer([…])` | [PDAs: Signing as a PDA](language-pdas.md#signing-as-a-pda) |
 | `returnData` | [CPI: Return data](language-cpi.md#return-data) |
 | `invokeInstruction` | [CPI: invokeInstruction](language-cpi.md#invokeinstruction) |
-| `typesol cpi`: typed calls from an IDL | [CPI: Typed calls from an IDL](language-cpi.md#typed-calls-from-an-idl) |
+| `typehelm cpi`: typed calls from an IDL | [CPI: Typed calls from an IDL](language-cpi.md#typed-calls-from-an-idl) |
 | Associated Token, Memo, Token Metadata, Stake | [CPI: Associated Token, Memo, Metadata and Stake](language-cpi.md#associated-token-memo-metadata-and-stake) |
 
 ### PDAs in the IDL

@@ -1,7 +1,10 @@
 # Deploy to mainnet
 
+This guide documents the original TypeSOL deployment workflow. The TypeHelm fork has no independent
+audit. Test locally first. Use the local build for `typehelm` imports. Docker runs upstream TypeSOL.
+
 From an empty directory to a program on Solana mainnet-beta: create, test, deploy, publish the IDL, then check that
-the deployed binary is the one your source builds. The program here is the counter that `typesol init` creates
+the deployed binary is the one your source builds. The program here is the counter that `typehelm init` creates
 (11,400 bytes, 11.1 KiB, built with TypeSOL 0.45.0 and platform-tools clang 20.1.7 for SBPF v0; other versions differ
 slightly); any TypeSOL project works the same way.
 
@@ -14,7 +17,7 @@ You need Node.js 22.12 or later and the Agave CLI with platform-tools (see the R
 
 **The toolchain you deploy with.** The binary is what the platform-tools' clang makes of the generated C, so the
 toolchain is part of what you trust. Deploy with the one TypeSOL is tested with (Agave 3.1.10, platform-tools v1.52;
-`typesol doctor` says whether yours is, and `typesol deploy --toolchain-strict` refuses another). The host does not
+`typehelm doctor` says whether yours is, and `typehelm deploy --toolchain-strict` refuses another). The host does not
 matter from 0.45.0 on: with the same TypeSOL and toolchain a program builds to the same bytes on macOS arm64, Linux
 arm64 and Linux x86_64 (measured with 0.45.0 over the 76 programs then in the sources for SBPF v0 and 14 for v1 and v2; up to 0.44.1 a program with
 128-bit or signed division did not, [stability.md](stability.md#what-builds-the-same-bytes-where)). For a program others should be able to verify, build
@@ -29,8 +32,9 @@ with that file shows what differs.
 ## 1. Create and test
 
 ```sh
-npx @typesol/cli init my-app
-cd my-app
+# From the built TypeHelm checkout
+node dist/bin.js init ../my-app
+cd ../my-app
 npm install
 npm test
 ```
@@ -41,12 +45,12 @@ Write your program in `programs/my_app.ts` and keep the tests passing before you
 ## 2. Build
 
 ```sh
-npx --no-install typesol build
+npx --no-install typehelm build
 ```
 
 This writes `target/my_app/`: the program (`my_app.so`), its Anchor IDL (`my_app.json`), a TypeScript client
 (`my_app.client.ts`) and the generated C. The first build also creates `target/deploy/my_app-keypair.json`, the
-program's address, and records the address in `typesol.json`.
+program's address, and records the address in `typehelm.json`.
 
 **Back up `target/deploy/my_app-keypair.json` now.** It is not committed (`.gitignore`), and without it you cannot
 redeploy to that address.
@@ -54,7 +58,7 @@ redeploy to that address.
 ### A build others can verify
 
 ```sh
-npx --no-install typesol build --docker
+npx --no-install typehelm build --docker
 ```
 
 The same files, built inside a container instead of with your platform-tools. The container is made on your machine
@@ -67,7 +71,7 @@ checking every package's integrity, with no install scripts. The lock of a versi
 version (and in later ones); the locks of 0.43.0, 0.44.0 and 0.44.1, released before locks existed, were resolved
 from the npm registry on 2026-11-12, so their integrity values are what the registry served then, not what an image
 built at their release installed. The first `--docker` build of a TypeSOL version
-builds the image (about 750 MB of downloads, a few minutes; Docker must be running, `typesol doctor` shows it); later
+builds the image (about 750 MB of downloads, a few minutes; Docker must be running, `typehelm doctor` shows it); later
 ones take seconds. The build runs with no network, the project mounted read-only, the output directory writable,
 with no capabilities, as your uid and gid (root for a root caller). `my_app.build.json` then records the container:
 the platform, the Dockerfile's sha256, the pinned base images and downloads, the TypeSOL tarball's hashes, the commit
@@ -75,12 +79,12 @@ its release record names, where the record came from (with the record's sha256),
 and the local image id.
 
 Deploy that `my_app.so` with the Solana CLI, `solana program deploy target/my_app/my_app.so --program-id
-target/deploy/my_app-keypair.json --use-rpc` (with your `--url`). What replaces the container build: `typesol deploy`
-(`--dry-run` included) and `typesol build` without `--docker`, which build again with your local platform-tools and
+target/deploy/my_app-keypair.json --use-rpc` (with your `--url`). What replaces the container build: `typehelm deploy`
+(`--dry-run` included) and `typehelm build` without `--docker`, which build again with your local platform-tools and
 overwrite it; and `npm test` once the program's sources, SBPF version or address changed, which rebuilds it locally
 and says so (`note: … held a --docker build that is out of date`). What does not: `npm test` while the sources are
 the ones `my_app.build.json` records and the `.so` is the one it records, on any host: the tests then run the
-container's binary. After a local build, `typesol build --docker` again before deploying. Commit the source, keep
+container's binary. After a local build, `typehelm build --docker` again before deploying. Commit the source, keep
 `my_app.build.json`, and publish the commit and that file with the program id.
 
 The TypeSOL inside the container is the version this `typesol` is, the one your project installs (`npx --no-install
@@ -125,8 +129,8 @@ provider's endpoint.
 ## 4. Deploy
 
 ```sh
-npx --no-install typesol deploy --dry-run   # builds and prints the solana command it will run
-npx --no-install typesol deploy
+npx --no-install typehelm deploy --dry-run   # builds and prints the solana command it will run
+npx --no-install typehelm deploy
 ```
 
 It runs `solana program deploy` at the address in `target/deploy/my_app-keypair.json`, with your wallet as payer and
@@ -138,7 +142,7 @@ with `solana program close <buffer address>`, or list yours with `solana program
 ## 5. Publish the IDL
 
 ```sh
-npx --no-install typesol idl publish
+npx --no-install typehelm idl publish
 ```
 
 It writes the IDL to the Program Metadata program, signed by the upgrade authority, where Anchor clients and
@@ -147,10 +151,10 @@ explorers look for it. It costs a few thousandths of a SOL of rent.
 ## 6. Verify
 
 ```sh
-npx --no-install typesol verify my_app
+npx --no-install typehelm verify my_app
 ```
 
-`verify` rebuilds the program from `programs/my_app.ts`, reads the deployed one at the address in `typesol.json` from
+`verify` rebuilds the program from `programs/my_app.ts`, reads the deployed one at the address in `typehelm.json` from
 the cluster in your Solana CLI config, and compares the bytes. `match` means anyone with your source and the same
 TypeSOL version and toolchain gets exactly the program on chain (from 0.45.0 on, on any of the hosts measured: macOS arm64, Linux arm64 with the platform-tools `linux-aarch64` package as in [troubleshooting.md](troubleshooting.md#linux-arm64-the-agave-installer-fails-with-a-404), Linux x86_64; with 0.44.1 or earlier, a
 program with 128-bit or signed division also needs the same kind of host). It also prints the upgrade authority and checks the IDL you published in step 5.
@@ -165,7 +169,7 @@ With the source at the deployed commit, the program id and, ideally, the deploye
 
 ```sh
 git clone <repository> && cd <repository> && git checkout <commit>
-npx --no-install typesol verify my_app --address <program id> --url mainnet-beta --docker --manifest my_app.build.json
+npx --no-install typehelm verify my_app --address <program id> --url mainnet-beta --docker --manifest my_app.build.json
 ```
 
 `--docker` rebuilds in the same container recipe, built on your machine from the Dockerfile and checked inputs. The
@@ -191,7 +195,7 @@ registry: the evidence is the command and its output, which anyone can rerun.
 
 ## Later
 
-- **Upgrade it.** `typesol deploy` again replaces the code at the same address; the accounts keep their bytes. If an
+- **Upgrade it.** `typehelm deploy` again replaces the code at the same address; the accounts keep their bytes. If an
   account struct changed, existing accounts do not match it. Only the size is checked (at least the struct's): a field
   added fails with 3003 on an account exactly the old size. On one created with spare space or grown since, it passes
   with no error: an appended field reads the spare bytes (zero unless written), and an inserted one makes the fields

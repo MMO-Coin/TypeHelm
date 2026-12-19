@@ -4,15 +4,16 @@ Grouped by when they happen; within each group, the problems a first run meets c
 
 ## Install
 
-### `TypeSOL needs Node.js 22.12 or later`
+### `TypeHelm needs Node.js 22.12 or later`
 
 The CLI checks the Node.js version before anything else. On an older one, `npm install` can fail inside npm and the
 tests with `Map.groupBy is not a function`; install a current Node.js (https://nodejs.org, or `nvm install 22`).
 
-### `npm error 404 … typesol - Not found`
+### The TypeHelm command is missing
 
-`npx --no-install typesol` ran outside a project, or before `npm install` in it: `typesol` is the name projects install
-the package under, not a package on npm. Run `npx @typesol/cli …` there, or `npm install` in the project first.
+In a generated project, run `npm install` and then `npx --no-install typehelm --help`.
+Check that the `file:` dependency in `package.json` points at your built TypeHelm checkout.
+From the checkout itself, run `node dist/bin.js --help`.
 
 ### "the Agave CLI is not installed" (formerly "Solana SBF SDK not found")
 
@@ -44,7 +45,7 @@ downloads nothing) nor `cargo-build-sbf --force-tools-install` alone (it needs C
 
 Anza publishes no Agave CLI for Linux arm64 (`agave-install-init-aarch64-unknown-linux-gnu` is not there), but
 platform-tools has a `linux-aarch64` package. With it and the SDK's C files from the x86_64 release (headers and
-linker script, as the `--docker` image takes them), `typesol build` and LiteSVM tests work; `typesol doctor` prints
+linker script, as the `--docker` image takes them), `typehelm build` and LiteSVM tests work; `typehelm doctor` prints
 these commands there (they need `curl` and `bzip2`):
 
 ```sh
@@ -75,7 +76,7 @@ The active platform-tools are not the ones the release is tested with (platform-
 build goes on, but the C TypeSOL generates is only checked against that clang: another one can compile it to other
 bytes, and what the C relies on includes backend details (how the SBF backend passes struct arguments was behind a
 defect fixed after 0.43.0). Install the tested ones with `cargo-build-sbf --install-only --force-tools-install
---tools-version v1.52`; `typesol doctor` shows which are active. In CI, `--toolchain-strict` (or
+--tools-version v1.52`; `typehelm doctor` shows which are active. In CI, `--toolchain-strict` (or
 `TYPESOL_TOOLCHAIN=strict`) turns the warning into an error.
 
 ## Writing and running a program
@@ -103,7 +104,7 @@ up to 1,400,000 per transaction, with a ComputeBudget `SetComputeUnitLimit` inst
 (`getSetComputeUnitLimitInstruction({ units })` from `@solana-program/compute-budget`, or the bytes `[2, units as a
 u32 little-endian]` to `ComputeBudget111111111111111111111111111111`). The generated client's `sendInstructions` and
 the testing library's `t.send(payer, ...ixs)` send the instructions they are given, so pass it first:
-`t.send(alice, setLimit, t.ix(…))`. To spend less, find the costly lines with `typesol build --profile` and `typesol
+`t.send(alice, setLimit, t.ix(…))`. To spend less, find the costly lines with `typehelm build --profile` and `typesol
 profile` ([limits and costs](language-basics.md#limits-and-costs)).
 
 ### `Transaction size … exceeds limit of 1232 bytes` / "transaction too large"
@@ -174,10 +175,10 @@ function and the helpers it calls with arguments on the stack. Give the helper f
 passed as one pointer) or make room in the caller as above. The backend's other message, "Stack offset of N exceeded
 max offset of M", is refused the same way.
 
-### "… is missing, but typesol.json records …"
+### "… is missing, but typehelm.json records …"
 
 The program keypair under `target/deploy/` was deleted or replaced. Restore it from your backup. Without it you cannot
-upgrade the deployed program; removing `"address"` from `typesol.json` gives the program a new address.
+upgrade the deployed program; removing `"address"` from `typehelm.json` gives the program a new address.
 
 ## Deploy
 
@@ -188,19 +189,19 @@ Nothing is sent before it exists.
 
 ### "`solana` was not found on PATH" (deploy)
 
-Install the Agave CLI, or use `typesol deploy --dry-run` and run the printed commands yourself.
+Install the Agave CLI, or use `typehelm deploy --dry-run` and run the printed commands yourself.
 
-### `typesol idl publish` fails on a local validator with "invalid instruction data"
+### `typehelm idl publish` fails on a local validator with "invalid instruction data"
 
 The System Program of `solana-test-validator` (Agave 3.1 included) rejects a System instruction that the current Program
 Metadata program uses. The error shows the failing transaction's last log lines. No option fixes it locally: the System
 Program is part of the validator. Publish where the Program Metadata program is deployed, mainnet-beta or devnet
-(`npx --no-install typesol idl publish --url devnet`; [publish the IDL](mainnet.md#5-publish-the-idl)); against a local
+(`npx --no-install typehelm idl publish --url devnet`; [publish the IDL](mainnet.md#5-publish-the-idl)); against a local
 validator, clients read the IDL file the build writes (`target/<name>/<name>.json`, [client.md](client.md)).
 
 ## Verify and `--docker`
 
-### `typesol verify` says MISMATCH
+### `typehelm verify` says MISMATCH
 
 First make sure the same sources (imports included), TypeSOL version and SBPF version are used. Then the toolchain:
 verify prints the rebuild's clang and platform-tools, and the deployed build's when a `<name>.build.json` describes the
@@ -210,16 +211,16 @@ such record, so keep the build manifest of every deployment.
 ### `--docker needs Docker: docker is not installed` / `the Docker daemon is not running`
 
 `build --docker` and `verify --docker` run in a container: install Docker, or start Docker Desktop (or `sudo systemctl
-start docker`). `typesol doctor` has a `docker` row. Nothing is built without it; drop `--docker` to build with your own
+start docker`). `typehelm doctor` has a `docker` row. Nothing is built without it; drop `--docker` to build with your own
 platform-tools.
 
 ### `docker build of typesol-build:… failed`
 
 The first `--docker` build makes the image, which needs the network: the base images from Docker Hub, the Agave and
 platform-tools release files from GitHub, the TypeSOL tarball from npm. A `checksum` error means a downloaded file is
-not the one the Dockerfile pins (retry; if it persists, report it). `typesol tarball check: integrity …` means the
+not the one the Dockerfile pins (retry; if it persists, report it). `typehelm tarball check: integrity …` means the
 tarball npm served is not the one `releases/<version>.json` records: do not use that version until it is explained.
-`typesol dependency lock: …` means the lock does not describe the package's dependencies or names a package without a
+`typehelm dependency lock: …` means the lock does not describe the package's dependencies or names a package without a
 registry integrity; an `EINTEGRITY` error from `npm ci` means a downloaded dependency is not the one the lock records:
 the same.
 
