@@ -240,7 +240,7 @@ const REFUSED: [example: string, program: string, stable: string][] = [
     `import { x } from "lodash";\nexport function f(): void {}`,
     'only imports from "typehelm", "typesol" and relative program files',
   ],
-  ['import * as ts from "typesol";', `import * as ts from "typesol";\nexport function f(): void {}`, "use named imports"],
+  ['import * as ts from "typehelm";', `import * as ts from "typehelm";\nexport function f(): void {}`, "use named imports"],
   ['console.log("x");', body('console.log("x");'), "'console' does not exist in a Solana program"],
   ["const m = Math.max(1, 2);", body("const m = Math.max(1, 2);"), "unsupported call: Math.max"],
   ["b.value = BigInt(5);", body("b.value = BigInt(5);"), "unsupported call: BigInt"],

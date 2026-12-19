@@ -15,7 +15,7 @@ import {
   u32,
   writable,
   writableSigner,
-} from "typesol";
+} from "typehelm";
 
 /** Batch operations over a variable number of accounts passed as remaining accounts. */
 export interface Pot {

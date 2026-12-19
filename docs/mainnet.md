@@ -6,7 +6,7 @@ audit. Test locally first. Use the local build for `typehelm` imports. Docker ru
 From an empty directory to a program on Solana mainnet-beta: create, test, deploy, publish the IDL, then check that
 the deployed binary is the one your source builds. The program here is the counter that `typehelm init` creates
 (11,400 bytes, 11.1 KiB, built with TypeSOL 0.45.0 and platform-tools clang 20.1.7 for SBPF v0; other versions differ
-slightly); any TypeSOL project works the same way.
+slightly); the local build steps also apply to TypeHelm projects.
 
 **Before you deploy anything that holds value.** TypeSOL has had internal security reviews by its maintainers, not an
 independent audit ([status](security-model.md#status)). Do not put significant value behind a program built with it
@@ -23,9 +23,9 @@ arm64 and Linux x86_64 (measured with 0.45.0 over the 76 programs then in the so
 128-bit or signed division did not, [stability.md](stability.md#what-builds-the-same-bytes-where)). For a program others should be able to verify, build
 it with `--docker` (step 2) all the same: a pinned linux/amd64 container that anyone can rebuild, so the whole
 environment is one recipe. Keep
-`target/my_app/my_app.build.json` with each deployment, next to the commit you deployed: it records the TypeSOL,
+`target/my_app/my_app.build.json` with each deployment, next to the commit you deployed: it records the compiler,
 TypeScript, clang and platform-tools versions, the host, the container when there was one, and the deployed bytes'
-sha256. Step 6's `verify` matches only when it rebuilds with the same TypeSOL version and toolchain (and, for a program
+sha256. Step 6's `verify` matches only when it rebuilds with the same compiler version and toolchain (and, for a program
 with 128-bit or signed division built with 0.44.1 or earlier, the same kind of host), and on a mismatch `--manifest`
 with that file shows what differs.
 
@@ -55,7 +55,9 @@ program's address, and records the address in `typehelm.json`.
 **Back up `target/deploy/my_app-keypair.json` now.** It is not committed (`.gitignore`), and without it you cannot
 redeploy to that address.
 
-### A build others can verify
+### Reproducing a legacy TypeSOL build
+
+The pinned container only supports sources that import `"typesol"`. For TypeHelm sources, use the local build above and share the source commit and build manifest.
 
 ```sh
 npx --no-install typehelm build --docker
@@ -87,9 +89,7 @@ the ones `my_app.build.json` records and the `.so` is the one it records, on any
 container's binary. After a local build, `typehelm build --docker` again before deploying. Commit the source, keep
 `my_app.build.json`, and publish the commit and that file with the program id.
 
-The TypeSOL inside the container is the version this `typesol` is, the one your project installs (`npx --no-install
-typesol`); a global `typesol` of another version than the project's `node_modules/typesol` refuses rather than
-guess. `--typesol-version <v>` picks another. Only versions with a release record can be installed (0.43.0 and later).
+The container uses the upstream TypeSOL compiler. `--typesol-version <v>` picks another. Only versions with a release record can be installed (0.43.0 and later).
 A package carries the records of the releases before it, because a release's record is written after it is
 published; for a release the package does not record (the newest one, or a later one asked for), `--docker` fetches
 `releases/<version>.json` from the repository's main branch
@@ -163,7 +163,7 @@ A match says only that the deployed bytes are what this source and this compiler
 program, or the compiler, is correct, and it does not hold after the next upgrade: whoever holds the upgrade authority
 it prints can replace the program at any time.
 
-### Verifying someone else's program
+### Verifying someone else's legacy TypeSOL program
 
 With the source at the deployed commit, the program id and, ideally, the deployer's `<name>.build.json`:
 

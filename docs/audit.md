@@ -1,9 +1,10 @@
 # Audit package
 
-For a security firm reviewing TypeSOL. TypeSOL compiles a subset of TypeScript to C and then to Solana SBF; every
-program it builds includes one C runtime header and, from 0.45.0 on, links one C file of compiler builtins. The question for an audit is whether a program compiled by TypeSOL
-can be made to do something its source and [the security model](security-model.md) say it cannot. Programs written
-with TypeSOL are out of scope; their authors audit them.
+TypeHelm has no independent audit. The past reviews and measurements below cover upstream TypeSOL.
+
+TypeHelm compiles a subset of TypeScript to C and then to Solana SBF. Each program includes the C runtime
+header and links the compiler builtins. An audit should check that a compiled program follows its source
+and the [security model](security-model.md). Application authors remain responsible for reviewing their own programs.
 
 ## Scope
 
@@ -19,7 +20,7 @@ In order of priority. Line counts at 0.51.0 (December 2026).
 | 1 | Raw views and the red-black tree | `src/compiler/emit/views.ts`, `rbtree.ts` | 655 | Accounts read without a discriminator at run-time offsets (`loadRaw`, `loadRawAt`, `rawArrayAt`, `BigVec`), their bounds, and the red-black tree's node indexes (`rbTreeAt`) |
 | 1 | Metaplex CPIs | `src/compiler/emit/metaplex.ts` | 1,465 | Token Metadata, Core and Bubblegum instruction layouts and their account lists |
 | 1 | Expressions | `src/compiler/emit/expressions.ts`, `shared.ts`, `borsh.ts` | 2,339 | Checked arithmetic and casts, Borsh encoding of arguments and `@layout borsh` accounts |
-| 2 | Front end | `src/compiler/analyze.ts`, `model.ts` | 3,785 | What the language accepts; constraints and account types as parsed from the source |
+| 2 | Front end | `src/compiler/analyze.ts`, `model.ts` | 3,790 | What the language accepts; constraints and account types as parsed from the source |
 | 2 | Interface | `src/compiler/idl.ts`, `src/tools/clientgen.ts` | 2,460 | The IDL and the generated client must describe the program exactly (a mismatch can make clients sign the wrong thing) |
 | 3 | Build and tooling | `src/compiler/toolchain.ts`, `src/compiler/stack.ts`, `src/cli.ts`, `src/workspace.ts`, `src/tools/` | | Build flags, the stack limits and the layout of a program that does not fit them, deploy and verification commands |
 
@@ -39,7 +40,7 @@ and v2;
 [stability.md](stability.md#what-builds-the-same-bytes-where)). The reference environment for binaries is the
 `--docker` build container (`docker/Dockerfile`, linux/amd64; base images by digest, release files by sha256, the
 TypeSOL tarball by its release record and its npm dependencies by a lock whose every integrity `npm ci` checks), which
-`typesol verify --docker` rebuilds in.
+`typehelm verify --docker` rebuilds in.
 
 ## What to check
 
@@ -119,7 +120,7 @@ Phoenix, Raydium, the Stake Pool) built for SBPF v1 and v2, and Windows.
 
 An internal review of 0.43.0 as published. It probed the compiler's semantics with targeted programs (helpers,
 references, closures, seeds, `close()`, Borsh decoding), read the runtime header and the C generated for those
-programs, and exercised the tooling (the CLI commands and `typesol/testing`). It did not cover the emitters of the
+programs, and exercised the tooling (the CLI commands and `typehelm/testing`). It did not cover the emitters of the
 Metaplex and token CPI wrappers, the oracles, builds for SBPF v1 and v2, or Windows.
 
 Defects found, fixed in 0.44.0 (its CHANGELOG section, with a test
@@ -143,8 +144,8 @@ for each):
   helper taking the place.
 - **`close()` gaps.** Closing an account into itself compiled, `Dup<…>` was accepted on an account the body closes,
   and an account could be used after `close()` in the same instruction (its writes were dropped).
-- **Tooling: IDL text reached generated code unvalidated.** `typesol cpi` and `typesol port` wrote names and other text
-  from the IDL they were given into the TypeScript they generate without the checks `typesol client` makes.
+- **Tooling: IDL text reached generated code unvalidated.** `typehelm cpi` and `typehelm port` wrote names and other text
+  from the IDL they were given into the TypeScript they generate without the checks `typehelm client` makes.
 
 Programs built with 0.43.0 or earlier should be rebuilt with 0.44.0 or later and redeployed. The first defect is
 the one that can break an authorization check; [security-model.md](security-model.md#review-of-0430-2026-11-11)
@@ -158,7 +159,7 @@ and accounts loaded in the body (0.37.0), stored bumps in nested fields and erro
 `@code`, `@repr` / `@serialization`, `@bytes` / `@idlName`, `f64`, Options inside Options in arguments and events,
 loop-scoped `loadAccountMut` with `Dup<T>`, account resizing and raw writes, `systemProgram.createPda` (0.39.0), and
 the native-program surface: `loadRaw` / `loadRawMut` (accounts without a discriminator), instruction data readers,
-error code 0, built-in ProgramErrors, `panic`, `PANIC_ON_OVERFLOW` (0.40.0), the agent tooling (`typesol mcp`, 0.41.0),
+error code 0, built-in ProgramErrors, `panic`, `PANIC_ON_OVERFLOW` (0.40.0), the agent tooling (`typehelm mcp`, 0.41.0),
 Borsh accounts without a discriminator, `BigVec<T>`, typed CPIs on remaining accounts and the Stake program's CPIs
 (0.42.0), views at run-time offsets (`loadRawAt`, `rawArrayAt`), the built-in red-black tree (`rbTreeAt`), `Inout<T>`
 helper parameters and `closeRaw` (0.43.0). An external review should include them; the native-program surface first,
@@ -193,7 +194,7 @@ since it skips the account checks Anchor-style parameters get, and the areas the
   differential test: seed 7) walk fixed seeds, the same in CI, unless `FUZZ_SEED` names another
   ([testing.md](testing.md)).
 - **Ported programs**: all 46 programs of solana-developers/program-examples, run through their original tests' flows
-  and failure paths ([showcase/program-examples/README.md](https://github.com/typesol-lang/typesol/blob/main/showcase/program-examples/README.md)).
+  and failure paths ([showcase/program-examples/README.md](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/program-examples/README.md)).
 - **Four-way comparison**: [typesol-lang/benchmarks](https://github.com/typesol-lang/benchmarks) runs 17 of those programs in
   TypeSOL, Anchor, native Rust and Pinocchio, requires the same outcome, and records how each refuses the hostile calls
   and with which error.
@@ -201,7 +202,7 @@ since it skips the account checks Anchor-style parameters get, and the areas the
 ## Running it
 
 ```sh
-git clone https://github.com/typesol-lang/typesol && cd typesol
+git clone https://github.com/MMO-Coin/TypeHelm.git && cd TypeHelm
 pnpm install && pnpm build
 pnpm fetch:programs        # third-party binaries not kept in the repository: Metaplex, Kamino, JupLend, Meteora, …
 pnpm build:twins           # the Anchor twins (Rust + Anchor 1.0.2)
@@ -214,5 +215,4 @@ way to review what a construct compiles to; `test/golden/counter.c` is a pinned 
 
 ## Contact
 
-Coordinate through a private advisory on https://github.com/typesol-lang/typesol/security, or report findings the same way
-(SECURITY.md).
+Report TypeHelm vulnerabilities privately. Follow the [security policy](../SECURITY.md) and keep details out of public issues.

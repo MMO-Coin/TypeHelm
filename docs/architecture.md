@@ -1,6 +1,6 @@
 # Architecture
 
-This document is for people changing TypeSOL itself. To write programs with it, read the [README](../README.md) and
+This document is for people changing TypeHelm itself. To write programs with it, read the [README](../README.md) and
 the [language guide](language.md).
 
 ## Pipeline
@@ -26,18 +26,18 @@ program.so + program.build.json (manifest: versions, sha256 of sources and binar
 
 | Path | Contents |
 | --- | --- |
-| `src/` | The compiler (`src/compiler/`); the CLI, projects, init templates and `typesol/testing` at the top; generators and chain tooling in `src/tools/` (client, CPI and port generators, IDL publishing, on-chain reads, profiling, the LiteSVM RPC). Source map below |
+| `src/` | The compiler (`src/compiler/`); the CLI, projects, init templates and `typehelm/testing` at the top; generators and chain tooling in `src/tools/` (client, CPI and port generators, IDL publishing, on-chain reads, profiling, the LiteSVM RPC). Source map below |
 | `runtime/` | `typesol_rt.h`, the C runtime every program includes ([runtime.md](runtime.md)), and `typesol_builtins.c`, the compiler builtins every program links |
 | `lib/` | `typesol.d.ts`, the language surface programs typecheck against |
-| `ts-plugin/` | The editor plugin (`typesol/ts-plugin`) |
-| `examples/` | Example programs; the `typesol init` templates are copies of three of them |
+| `ts-plugin/` | The editor plugin (`typehelm/ts-plugin`) |
+| `examples/` | Example programs; the `typehelm init` templates are copies of three of them |
 | `test/` | The compiler's test suite (`pnpm test:core`), by subject: `language/`, `security/`, `examples/`, `integrations/` (token, Metaplex, oracle and other CPIs), `client/`, `cli/`, `verification/` (differential and fuzz tests). Shared: `harness.ts` and the `*-helpers.ts`, `fixtures/` (programs the tests compile), `golden/` (pinned generated C and clients, and what 14 programs build to in the build container: SBPF v0, and v1 and v2 for four of them), `programs/` (third-party program binaries, see its SOURCES.md), `anchor-twins/` (below) |
-| `showcase/` | Ports, apart from the compiler's own tests (`pnpm test:showcase`, its own CI job): `mainnet/` (Phoenix v1, SPL Stake Pool, Raydium AMM v4, CP-Swap and CLMM, Jito's MEV programs, Marginfi, Percolator v12.20, coral-xyz/multisig, each checked against the binary on mainnet, and Meteora DBC 0.2.2, under Meteora's Non-commercial Licence and compared without its log text and compute units), `program-examples/` (TypeSOL rewrites of solana-developers/program-examples), `test/` (their differential tests, fuzzers, helpers and fixtures; `porting/` for the program-examples) |
+| `showcase/` | Ports, apart from the compiler's own tests (`pnpm test:showcase`, its own CI job): `mainnet/` (Phoenix v1, SPL Stake Pool, Raydium AMM v4, CP-Swap and CLMM, Jito's MEV programs, Marginfi, Percolator v12.20, coral-xyz/multisig, each checked against the binary on mainnet, and Meteora DBC 0.2.2, under Meteora's Non-commercial Licence and compared without its log text and compute units), `program-examples/` (TypeHelm rewrites of solana-developers/program-examples), `test/` (their differential tests, fuzzers, helpers and fixtures; `porting/` for the program-examples) |
 | `test/anchor-twins/` | Anchor twins of the counter, vault and escrow examples, for the differential tests (`pnpm build:twins`) and the zero-copy client test; the benchmarks themselves are in [typesol-lang/benchmarks](https://github.com/typesol-lang/benchmarks) |
 | `scripts/` | `smoke.ts`, `localnet.sh` and `localnet-fixtures.ts` (a local validator run), `fetch-programs.sh` (third-party binaries), `readme-bench.ts` (the README numbers), `codegen-snapshot.ts` (the generated C and IDL of every program, to diff a refactor), `release-manifest.ts` (a release's binary, IDL and toolchain hashes; the cross-host check against `test/golden/binaries.json`), `language-builtins.ts` (`docs/language-builtins.md`, generated from `lib/typesol.d.ts`; `--check` in CI), `percolator-author-suite.sh` (the Percolator author's own test suite against the mainnet binary and the port) |
 | `docker/` | The Dockerfile of the `--docker` build container |
-| `releases/` | Each release's npm tarball record (`scripts/release-check.ts`); shipped, so `--docker` can check the tarball it installs |
-| `docs/` | User and contributor documentation (also published on typesol.com) |
+| `releases/` | Upstream TypeSOL records for Docker verification. TypeHelm records go in `releases/typehelm/`. |
+| `docs/` | User and contributor documentation |
 | `assets/` | The CLI's logo and the README images (`readme/`, generated) |
 
 ## Source map
@@ -45,7 +45,7 @@ program.so + program.build.json (manifest: versions, sha256 of sources and binar
 | Path | Role |
 | --- | --- |
 | `lib/typesol.d.ts` | The language surface. Users typecheck against it, so every type and built-in a program can name is declared here. Changing it changes the language. |
-| `src/stub.ts` | The runtime value of `import … from "typesol"` outside the compiler: it throws. Programs are compiled, not run in Node. |
+| `src/stub.ts` | The runtime value of `import … from "typehelm"` outside the compiler: it throws. Programs are compiled, not run in Node. |
 | `src/compiler/analyze.ts` | Builds the `ts.Program`, checks imports and the language subset, and resolves types, account parameters, constraints, helpers, events and errors into the model. Most compile errors about declarations come from here. |
 | `src/compiler/model.ts` | The data model shared by every stage (`ProgramModel`, `Instruction`, `ParamKind`, `FieldType`, `ValueType`) and small type utilities. |
 | `src/compiler/emit/` | Code generation (see below). |
@@ -56,21 +56,21 @@ program.so + program.build.json (manifest: versions, sha256 of sources and binar
 | `src/compiler/index.ts` | The compiler's API (`generate`, `build`, `verifyBinary`, the build manifest). |
 | `runtime/typesol_rt.h` | The C runtime: error codes, word-wise memory helpers, the entry point's input parser (`ts_deserialize`), account checks, checked math, Borsh helpers, CPIs (System, Token, Token-2022, ATA, Metaplex), oracles and the heap allocator. Header-only and `static inline`, so unused code is dropped. |
 | `runtime/typesol_builtins.c` | The compiler builtins clang calls for 128-bit multiplication, division and shifts and signed 64-bit division, compiled with each program and linked in place of platform-tools' compiler-builtins library (whose build differs between its host packages); a program links the ones it calls. Division in C, multiplication and shifts as the instructions compiler-builtins has for each SBPF version. |
-| `src/workspace.ts` | `typesol.json` projects, program keypairs, `typesol init` templates and deploy arguments. |
-| `src/tools/cpigen.ts` | `typesol cpi`: reads an Anchor IDL and writes typed TypeSOL CPI helpers. |
-| `src/tools/clientgen.ts` | The TypeScript client (`<name>.client.ts`, [client.md](client.md)): reads an IDL, validates it (it may come from anywhere), and writes one `@solana/kit` file. Not part of the compiler core: `workspace.ts` and the CLI write it after `build()`, and `typesol client` writes it for any IDL. |
-| `src/tools/idlpublish.ts` | `typesol idl publish` through the Program Metadata program, and reading a program's IDL back from the chain (Program Metadata or Anchor's IDL account) for `typesol client --address`. |
-| `src/tools/portgen.ts` | `typesol port`: a TypeSOL program skeleton from an Anchor IDL (structs, enums, errors, events, one function per instruction). |
-| `src/templates.ts` | The programs and tests `typesol init --template` writes (copies of `examples/`; a test checks they match). |
-| `src/tools/svmrpc.ts` | `svmConnection`: a kit RPC and subscriptions pair answered by LiteSVM, so generated clients run in tests (exported by `typesol/testing`). |
+| `src/workspace.ts` | `typehelm.json` projects, program keypairs, `typehelm init` templates and deploy arguments. |
+| `src/tools/cpigen.ts` | `typehelm cpi`: reads an Anchor IDL and writes typed TypeHelm CPI helpers. |
+| `src/tools/clientgen.ts` | The TypeScript client (`<name>.client.ts`, [client.md](client.md)): reads an IDL, validates it (it may come from anywhere), and writes one `@solana/kit` file. Not part of the compiler core: `workspace.ts` and the CLI write it after `build()`, and `typehelm client` writes it for any IDL. |
+| `src/tools/idlpublish.ts` | `typehelm idl publish` through the Program Metadata program, and reading a program's IDL back from the chain (Program Metadata or Anchor's IDL account) for `typehelm client --address`. |
+| `src/tools/portgen.ts` | `typehelm port`: a TypeHelm program skeleton from an Anchor IDL (structs, enums, errors, events, one function per instruction). |
+| `src/templates.ts` | The programs and tests `typehelm init --template` writes (copies of `examples/`; a test checks they match). |
+| `src/tools/svmrpc.ts` | `svmConnection`: a kit RPC and subscriptions pair answered by LiteSVM, so generated clients run in tests (exported by `typehelm/testing`). |
 | `src/keys.ts` | Base58 and program keypair helpers. |
-| `ts-plugin/index.js` | `typesol/ts-plugin` (CommonJS, loaded by tsserver): checks the program entries with the editor's texts (`generate(entry, { files })`, in-process once `dist/compiler` has loaded, `typesol check --json --files` before) and adds each diagnostic to the file it is in. |
-| `src/testing.ts` | `typesol/testing`: LiteSVM test helpers for projects (accounts by name from the IDL, plain values). |
-| `src/tools/onchain.ts` | `typesol verify --address`: a deployed program's ELF, authority and deploy slot under loader v2, v3 or v4. |
+| `ts-plugin/index.js` | `typehelm/ts-plugin` (CommonJS, loaded by tsserver): checks the program entries with the editor's texts (`generate(entry, { files })`, in-process once `dist/compiler` has loaded, `typehelm check --json --files` before) and adds each diagnostic to the file it is in. |
+| `src/testing.ts` | `typehelm/testing`: LiteSVM test helpers for projects (accounts by name from the IDL, plain values). |
+| `src/tools/onchain.ts` | `typehelm verify --address`: a deployed program's ELF, authority and deploy slot under loader v2, v3 or v4. |
 | `src/tools/profile.ts` | Turns `--profile` logs into compute units per source line. |
 | `src/tools/docker.ts` | `build --docker` / `verify --docker`: the TypeSOL version and its release record (the package's, a file, or fetched from the repository), the image from `docker/Dockerfile` (built when missing), the locked-down container run, the container's identity in the manifest. |
 | `docker/Dockerfile` | The pinned build environment (linux/amd64, platform-tools v1.52, a recorded TypeSOL tarball); shipped in the package with `releases/`. |
-| `src/bin.ts` | The `typesol` command: checks the Node.js version (`src/node-version.ts`, no imports) before it loads `src/cli.ts`. |
+| `src/bin.ts` | The `typehelm` command: checks the Node.js version (`src/node-version.ts`, no imports) before it loads `src/cli.ts`. |
 | `src/cli.ts` | Command parsing. Every command has strict options, `--help`, and exit codes 0 (success), 1 (failure), 2 (usage error) and 3 (verify mismatch). |
 
 ## The emitter

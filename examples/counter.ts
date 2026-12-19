@@ -1,4 +1,4 @@
-import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u8, type u64, require } from "typesol";
+import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u8, type u64, require } from "typehelm";
 
 export interface Counter {
   authority: Pubkey;

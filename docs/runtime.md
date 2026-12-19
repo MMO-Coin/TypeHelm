@@ -38,7 +38,7 @@ definitions too, compiled by the tested clang as a clang above 20 would select t
   be past `len - rest`.
 - **Error codes follow Anchor.** Where Anchor has a framework error with the same meaning, its number is used (2006
   ConstraintSeeds, 3003 AccountDidNotDeserialize, …), so Anchor and Codama clients name failures correctly.
-  TypeSOL-only conditions are 5100–5199; user errors start at 6000. Every code is listed in [errors.md](errors.md).
+  TypeHelm-only conditions are 5100–5199; user errors start at 6000. Every code is listed in [errors.md](errors.md).
 - **No byte loops from the SDK.** The SDK's `sol_memcpy`, `sol_memcmp` and `SolPubkey_same` move one byte per
   iteration. The runtime uses `ts_ld64` / `ts_st64` (unaligned 8-byte loads and stores, which SBF allows) in
   `ts_memcpy`, `ts_memzero`, `ts_mem_eq`, `ts_key_eq` and `ts_memmove`.
@@ -90,4 +90,4 @@ In file order:
 - A change that alters behavior (a result, an error code, a log line, account bytes) is a language change and goes
   in the CHANGELOG as one. One that only changes cost says so: "same results".
 - New error codes: add the `#define` here, the row in [errors.md](errors.md) and the name in the compiler's runtime
-  error list (`TYPESOL_ERRORS` in `src/tools/clientgen.ts`), so clients name it (a test checks every code has a name).
+  error list (`TYPEHELM_ERRORS` in `src/tools/clientgen.ts`), so clients name it (a test checks every code has a name).

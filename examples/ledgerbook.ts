@@ -11,7 +11,7 @@ import {
   type Vec,
   emit,
   require,
-} from "typesol";
+} from "typehelm";
 
 /** A filing book: enums, Option, and a Vec that grows the account as entries are filed. */
 export enum Status {

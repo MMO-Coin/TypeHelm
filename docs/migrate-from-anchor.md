@@ -31,7 +31,7 @@ and error codes. Its notes (on stderr) list what an existing Anchor client would
 
 ## Accounts and constraints
 
-| Anchor | TypeSOL |
+| Anchor | TypeHelm |
 | --- | --- |
 | `#[derive(Accounts)] struct Ctx` + `ctx.accounts.x` | the instruction's parameters, in the same order |
 | a composite field, `pub pool: PoolAccounts<'info>` + `ctx.accounts.pool.vault` | an account group: `export interface PoolAccounts { vault: Mut<TokenAccount>; … }`, the parameter `pool: PoolAccounts`, and `pool.vault` |
@@ -54,7 +54,7 @@ and error codes. Its notes (on stderr) list what an existing Anchor client would
 | `SystemAccount<'info>` | `SystemAccount` / `Mut<SystemAccount>` |
 | `Migration<'info, From, To>` | `Migrate<From, To>`, then `acct.migrate(payer, value)`; the old struct keeps its on-chain discriminator with `/** @discriminator account:<OldName> */` |
 | `#[account(discriminator = …)]` | `/** @discriminator <preimage or 0x8 bytes> */` on the struct |
-| `AccountLoader<T>` with `#[account(zero)]` | `Zeroed<T>` (TypeSOL reads every account in place: no copy to avoid) |
+| `AccountLoader<T>` with `#[account(zero)]` | `Zeroed<T>` (TypeHelm reads every account in place: no copy to avoid) |
 | `Account<T>` with `#[account(zero)]` (Borsh) | `Zeroed<T>` of a `/** @layout borsh */` struct |
 | `#[account(signer)]` on a non-`Signer` account | `Signed<A>`, e.g. `Signed<Zeroed<Multisig>>` |
 | `seeds = [multisig.key().as_ref()], bump = multisig.nonce` | `Seeds<A, ["@multisig"], "@multisig.nonce">` |
@@ -74,7 +74,7 @@ and error codes. Its notes (on stderr) list what an existing Anchor client would
 
 ## Account data
 
-| Anchor | TypeSOL |
+| Anchor | TypeHelm |
 | --- | --- |
 | `#[account] pub struct T { … }` | `export interface T { … }` |
 | `u8` … `u128`, `i8` … `i128`, `bool`, `Pubkey` | `u8` … `u128`, `i8` … `i128`, `boolean`, `Pubkey` |
@@ -84,9 +84,9 @@ and error codes. Its notes (on stderr) list what an existing Anchor client would
 | `Option<T>` | `Option<T>`: fixed size (1 + size of T) |
 | `#[derive(AnchorSerialize…)] enum` | `export enum` (unit variants) or a data enum `type A = { kind: "X"; … } \| …` |
 
-TypeSOL keeps account data at a fixed layout by default, so three Anchor layouts differ: a Borsh `String` is
-variable-length (TypeSOL uses `FixedString<N>`), a Borsh `Option` takes 1 byte when empty (TypeSOL always reserves the
-value), and an Anchor `Vec` stays where it is declared (TypeSOL stores growable Vecs after the fixed-size fields; a
+TypeHelm keeps account data at a fixed layout by default, so three Anchor layouts differ: a Borsh `String` is
+variable-length (TypeHelm uses `FixedString<N>`), a Borsh `Option` takes 1 byte when empty (TypeHelm always reserves the
+value), and an Anchor `Vec` stays where it is declared (TypeHelm stores growable Vecs after the fixed-size fields; a
 `FixedVec<T, N>` keeps its place but always takes its full capacity, where Anchor packs the elements and moves the
 fields after them).
 
@@ -100,7 +100,7 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 
 ## Code
 
-| Anchor | TypeSOL |
+| Anchor | TypeHelm |
 | --- | --- |
 | `pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()>` | `export function deposit(owner: Mut<Signer>, vault: Mut<Vault>, …, amount: u64): void` |
 | `-> Result<u64>` / a struct | `: u64` / a struct: sent as return data, listed in the IDL |
@@ -147,7 +147,7 @@ Anchor instruction that takes or returns a struct with `String` / `Vec` / `Optio
 
 ## Tooling
 
-| Anchor | TypeSOL |
+| Anchor | TypeHelm |
 | --- | --- |
 | `anchor init` | `typehelm init` (`--template vault` / `escrow`) |
 | `anchor build` | `typehelm build` (writes the IDL and a TypeScript client next to the binary) |

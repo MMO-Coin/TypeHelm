@@ -1,9 +1,6 @@
 # Stability and the road to 1.0
 
-TypeSOL is pre-1.0. Until 1.0, a minor release (0.x → 0.y) may change the language, the account and IDL layout of
-generated programs and error codes, and says so in the CHANGELOG ([versioning
-policy](https://github.com/typesol-lang/.github/blob/main/VERSIONING.md)). This page says what 1.0 will promise, which
-parts are already meant to stay as they are, and what has to be settled first.
+TypeHelm is pre-1.0. The policies and measurements below come from TypeSOL. Treat them as design goals for the fork until MMO publishes a release policy.
 
 ## What 1.0 will promise
 
@@ -11,7 +8,7 @@ From 1.0 on, within a major version:
 
 - **Sources keep compiling.** A program that compiles with 1.x compiles with every later 1.y, to a program with the same
   account layouts, IDL, instruction and account discriminators and error codes. New releases add; they do not take away.
-- **Binaries are reproducible and only change for a reason.** With the same TypeSOL release and the tested
+- **Binaries are reproducible and only change for a reason.** With the same TypeHelm release and the tested
   toolchain, a source builds to the same bytes in the build container (`--docker`) as on the hosts measured: from
   0.45.0 on, macOS arm64, Linux arm64 and Linux x86_64, for the programs and SBPF versions listed
   [below](#what-builds-the-same-bytes-where).
@@ -19,8 +16,8 @@ From 1.0 on, within a major version:
   manifest's diff (`typesol-<version>-binary-diff.txt`) as the evidence.
 - **The checks stay.** No check a program gets from its parameter types (owner, discriminator, signer, writability,
   aliasing, checked arithmetic, constraints) is removed or weakened.
-- **The tools keep their interfaces**: `typesol build`, `test` (via `typesol/testing`), `check --json`, `deploy`,
-  `verify`, `idl`, the typed client, and `typesol.json`.
+- **The tools keep their interfaces**: `typehelm build`, `test` (via `typehelm/testing`), `check --json`, `deploy`,
+  `verify`, `idl`, the typed client, and `typehelm.json`.
 
 ## Stable already
 
@@ -43,13 +40,13 @@ Meant to stay as they are; a change before 1.0 would be a breaking change listed
   compare the registry with `node scripts/release-check.ts <version> --verify --registry`
   ([docs/testing.md](testing.md#the-npm-tarball)).
 - **The tests cover one toolchain.** Each release declares the Agave and platform-tools it is tested with
-  (`TESTED_TOOLCHAIN`, exported from `typesol/compiler`; Agave 3.1.10 and platform-tools v1.52 now). A binary built with
-  another clang is outside what the tests cover: `typesol build` and `deploy` warn once, `--toolchain-strict` (or
-  `TYPESOL_TOOLCHAIN=strict`) refuses it, and `typesol doctor` shows which one is active.
-- **A build says what made it.** `<name>.build.json` records the TypeSOL, TypeScript, clang and platform-tools versions,
-  the host, the SBPF version and the sha256 of every source and of the binary. `typesol verify` uses it to say, on a
+  (`TESTED_TOOLCHAIN`, exported from `typehelm/compiler`; Agave 3.1.10 and platform-tools v1.52 now). A binary built with
+  another clang is outside what the tests cover: `typehelm build` and `deploy` warn once, `--toolchain-strict` (or
+  `TYPEHELM_TOOLCHAIN=strict`) refuses it, and `typehelm doctor` shows which one is active.
+- **A build says what made it.** `<name>.build.json` records the TypeHelm, TypeScript, clang and platform-tools versions,
+  the host, the SBPF version and the sha256 of every source and of the binary. `typehelm verify` uses it to say, on a
   mismatch, whether the toolchains differ. A program on chain records none of this: keep the file with the deployment.
-- **A deployed program anyone can rebuild.** `typesol build --docker` builds in a container made from
+- **A deployed program anyone can rebuild.** `typehelm build --docker` builds in a container made from
   `docker/Dockerfile` (in the package), whose inputs are all pinned: base images by digest, the Agave and
   platform-tools release files by sha256, the TypeSOL tarball by its `releases/<version>.json`. `typesol verify
   --docker` rebuilds there and says what it verified. The image is built locally from those inputs; no image is
@@ -64,7 +61,7 @@ Meant to stay as they are; a change before 1.0 would be a breaking change listed
 From 0.45.0 on, the programs measured build to the same bytes on each host measured. Measured with 0.45.0's
 compiler and platform-tools v1.52 on macOS arm64 (the platform-tools `osx-aarch64` package, native), Linux arm64 and
 Linux x86_64 (the `linux-aarch64` and `linux-x86_64` packages, in containers; x86_64 is the `--docker` image; Linux
-arm64 has no Agave CLI, so there the package is set up by hand with `TYPESOL_SBF_SDK`, as in
+arm64 has no Agave CLI, so there the package is set up by hand with `TYPEHELM_SBF_SDK`, as in
 [troubleshooting.md](troubleshooting.md#linux-arm64-the-agave-installer-fails-with-a-404)): for
 SBPF v0 (the default), the 76 programs then in the sources (`scripts/release-manifest.ts`, every program under
 `examples/` and `showcase/`); for SBPF v1 and v2, the 14 programs of `test/golden/binaries.json` (counter, vault,
@@ -110,7 +107,7 @@ The reference environment stays one platform, so that the whole environment is o
 independently installed platform-tools builds the programs of `test/golden/binaries.json` (the 14 for SBPF v0, and
 counter, escrow, Phoenix and Marginfi for v1 and v2) to the container's bytes; that is the same host package as the
 container's, installed separately. The macOS workflow (on demand) runs the same check on macOS arm64, and anyone can
-run it on another host, binary included. `<name>.build.json` records the host; `typesol verify` counts a host
+run it on another host, binary included. `<name>.build.json` records the host; `typehelm verify` counts a host
 difference between builds made before 0.45.0 (which linked compiler-builtins: a possible cause if the program uses
 128-bit or signed division), and between later builds only when one of the hosts is not among the three measured
 (`host (not measured)`).
@@ -161,9 +158,9 @@ Useful today, but may still change before 1.0 (each change listed in the CHANGEL
 - `programAt<P>` / `sysvarAt<S>` and remaining accounts in the typed CPIs (System, Token, ATA, Memo, Stake); a ternary
   between remaining accounts and `AccountInfo` parameters (0.42.0).
 - Functions chosen at run time and lists of functions, closures returned from functions.
-- `typesol/testing`'s epochs and staking: `warpToEpoch`, `nextEpoch`, `StakeCluster`, `stakeActivation`, the vote and
+- `typehelm/testing`'s epochs and staking: `warpToEpoch`, `nextEpoch`, `StakeCluster`, `stakeActivation`, the vote and
   stake account builders and `readStakeAccount`.
-- Tools: `typesol port`, `clone`, `profile`, `cpi`, the editor plugin, the MCP server and the agent files `init`
+- Tools: `typehelm port`, `clone`, `profile`, `cpi`, the editor plugin, the MCP server and the agent files `init`
   writes, the SBPF v1 and v2 targets.
 
 ## Before 1.0

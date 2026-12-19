@@ -211,7 +211,7 @@ export function buildIdl(model: ProgramModel, address: string, version = "0.1.0"
   const usedStructs = structs.filter((s) => !s.local && (model.accountStructs.has(s.name) || model.events.has(s.name) || s.size !== undefined));
   const idl = {
     address,
-    metadata: { name: model.name, version, spec: "0.1.0", description: "Built with TypeSOL" },
+    metadata: { name: model.name, version, spec: "0.1.0", description: `Built with ${model.brand ?? "TypeSOL"}` },
     instructions: model.instructions
       .filter((ix) => !ix.fallback)
       .map((ix) => ({

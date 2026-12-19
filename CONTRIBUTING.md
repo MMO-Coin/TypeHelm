@@ -36,3 +36,12 @@ a constraint or an error code.
 TypeHelm is in development. The package is marked private to prevent an accidental npm release.
 Use the [local setup](README.md#try-the-compiler) to test changes. The existing release records and
 Docker dependency locks describe TypeSOL packages. Keep those files intact so older builds remain reproducible.
+
+## Preparing a TypeHelm release
+
+Use a new version that does not collide with a recorded TypeSOL release. Keep the package private until the
+maintainers confirm the npm scope and approve publication. Generate the lock with
+`node scripts/release-check.ts <version> --lock` and commit it with the release changes. Run the full Linux
+suite before tagging. From the tag, run `node scripts/release-check.ts <version> --tests` to pack the CLI
+and write its record under `releases/typehelm/`. Check the tarball with `--verify --tarball <path>`.
+The script does not publish packages. Upstream records can still be verified with `--verify`.

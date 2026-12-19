@@ -1,3 +1,5 @@
+![TypeHelm by MMO](assets/typehelm.svg)
+
 # TypeHelm
 
 **Write Solana programs in TypeScript.** TypeHelm compiles a subset of TypeScript to native Solana bytecode (SBF).
@@ -63,6 +65,8 @@ Add `--no-agent-files` to skip the editor agent rules and MCP configuration.
 `.so`, IDL, TypeScript client, generated C and build manifest. Back up the program keypair in `target/deploy/` privately.
 
 ## Existing TypeSOL projects
+
+See the [migration guide](docs/migration.md) for the exact changes to artifacts and environment variables.
 
 New projects use `typehelm.json` and import from `"typehelm"`. The CLI also accepts `typesol.json`,
 `"typesol"` imports and the `typesol` command. Keep one config file per project. You can check an existing
@@ -156,24 +160,24 @@ Subpath exports: `typehelm/compiler`, `typehelm/workspace`, `typehelm/cpi`, `typ
   Solana CLI built from source); on Windows, WSL2.
 - Linux arm64: Anza publishes no Agave CLI for it (the installer fails with a 404), but platform-tools has a
   `linux-aarch64` package. With it and the SDK's C files from the x86_64 release (headers and linker script, as the
-  `--docker` image takes them), `typesol build` and LiteSVM tests work (needs `curl` and `bzip2`):
+  `--docker` image takes them), `typehelm build` and LiteSVM tests work (needs `curl` and `bzip2`):
 
   ```sh
-  mkdir -p "$HOME/.local/share/typesol-sdk/sbf/dependencies/platform-tools"
+  mkdir -p "$HOME/.local/share/typehelm-sdk/sbf/dependencies/platform-tools"
   # About 215 MB, for the C headers and linker script of the SDK only:
-  curl -sSfL https://github.com/anza-xyz/agave/releases/download/v3.1.10/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar -xj -C "$HOME/.local/share/typesol-sdk" --strip-components=3 solana-release/bin/platform-tools-sdk/sbf/c
+  curl -sSfL https://github.com/anza-xyz/agave/releases/download/v3.1.10/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar -xj -C "$HOME/.local/share/typehelm-sdk" --strip-components=3 solana-release/bin/platform-tools-sdk/sbf/c
   # About 515 MB, 1.6 GB unpacked, and quiet for a minute or two:
-  curl -sSfL https://github.com/anza-xyz/platform-tools/releases/download/v1.52/platform-tools-linux-aarch64.tar.bz2 | tar -xj -C "$HOME/.local/share/typesol-sdk/sbf/dependencies/platform-tools"
-  touch "$HOME/.local/share/typesol-sdk/sbf/dependencies/platform-tools-v1.52.md"
+  curl -sSfL https://github.com/anza-xyz/platform-tools/releases/download/v1.52/platform-tools-linux-aarch64.tar.bz2 | tar -xj -C "$HOME/.local/share/typehelm-sdk/sbf/dependencies/platform-tools"
+  touch "$HOME/.local/share/typehelm-sdk/sbf/dependencies/platform-tools-v1.52.md"
   # Add this line to ~/.profile too, for new shells:
-  export TYPESOL_SBF_SDK="$HOME/.local/share/typesol-sdk/sbf"
+  export TYPEHELM_SBF_SDK="$HOME/.local/share/typehelm-sdk/sbf"
   ```
 
   `typehelm doctor` prints these commands there. Deploying needs the Solana CLI: deploy from macOS or Linux x86_64,
   or build the Agave CLI from source. See [Docker compatibility](docs/cli.md#build---docker-and-verify---docker) for upstream builds.
 
 TypeHelm finds the SDK under `~/.local/share/solana/install/active_release` or next to `cargo-build-sbf` on `PATH`. Set
-`TYPESOL_SBF_SDK` to override the location. See [docs/troubleshooting.md](docs/troubleshooting.md).
+`TYPEHELM_SBF_SDK` to override the location. See [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Contributing
 
@@ -283,7 +287,7 @@ upgrade, is in [typesol-lang/benchmarks](https://github.com/typesol-lang/benchma
 - **Diagnostics tests.** Refused constructs are tested with the message they get (`test/language/diagnostics.test.ts`,
   and every row of the guide's "What is refused" table).
 - **Golden tests.** The generated C of the counter and the generated clients of two programs are compared with golden
-  output (`test/golden/`), and CI rebuilds 14 programs on Linux x86_64 to the bytes the reference container gives
+  output (`test/golden/`), and CI rebuilds 14 programs on Linux x86_64 against the recorded C, IDL and binary hashes
   (`test/golden/binaries.json`).
 - **Randomized tests** against independent oracles:
   - Arithmetic at every integer width is checked against BigInt.

@@ -1,3 +1,4 @@
+import { setting, settingName } from "../environment.js";
 // `build --docker` and `verify --docker`: programs built inside the pinned image of docker/Dockerfile, so that anyone
 // can rebuild a deployed program from its source in the same environment and compare the bytes. The image is built on
 // the user's machine from the Dockerfile's pinned inputs (base images by digest, release files by sha256, the TypeSOL
@@ -481,14 +482,14 @@ export function containerUser(ids: { uid?: number; gid?: number } = { uid: proce
 /** TYPESOL_DOCKER_CPUS / TYPESOL_DOCKER_MEMORY: limits for the build container on a shared machine. */
 export function limits(): string[] {
   const out: string[] = [];
-  const cpus = process.env.TYPESOL_DOCKER_CPUS;
-  const memory = process.env.TYPESOL_DOCKER_MEMORY;
+  const cpus = setting("DOCKER_CPUS");
+  const memory = setting("DOCKER_MEMORY");
   if (cpus) {
-    if (!/^\d+(\.\d+)?$/.test(cpus)) throw new DockerError(`TYPESOL_DOCKER_CPUS=${cpus}: expected a number of CPUs (e.g. 2)`);
+    if (!/^\d+(\.\d+)?$/.test(cpus)) throw new DockerError(`${settingName("DOCKER_CPUS")}=${cpus}: expected a number of CPUs (e.g. 2)`);
     out.push("--cpus", cpus);
   }
   if (memory) {
-    if (!/^\d+[kmg]?$/i.test(memory)) throw new DockerError(`TYPESOL_DOCKER_MEMORY=${memory}: expected a size such as 4g`);
+    if (!/^\d+[kmg]?$/i.test(memory)) throw new DockerError(`${settingName("DOCKER_MEMORY")}=${memory}: expected a size such as 4g`);
     out.push("--memory", memory);
   }
   return out;

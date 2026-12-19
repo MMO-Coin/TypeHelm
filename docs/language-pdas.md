@@ -5,7 +5,7 @@ program can sign for it. This page covers seeds, bumps, creating accounts at PDA
 calls to other programs, and how the IDL records them. Part of the [language guide](language.md).
 
 ```ts
-import { type Init, type Mut, type Pubkey, type Seeds, type Signer, type SystemAccount, type SystemProgram, type u16, type u64, type u8, findProgramAddressBump, programId, requirePda, signer } from "typesol";
+import { type Init, type Mut, type Pubkey, type Seeds, type Signer, type SystemAccount, type SystemProgram, type u16, type u64, type u8, findProgramAddressBump, programId, requirePda, signer } from "typehelm";
 
 export interface Vault {
   owner: Pubkey;
@@ -118,7 +118,7 @@ seeds.
 ## Deriving addresses in the body
 
 ```ts
-import { type Mut, type Pubkey, type u64, type u8, bigEndian, findProgramAddress, findProgramAddressBump, findProgramAddressWithBump, programId } from "typesol";
+import { type Mut, type Pubkey, type u64, type u8, bigEndian, findProgramAddress, findProgramAddressBump, findProgramAddressWithBump, programId } from "typehelm";
 
 export interface Book {
   tick: Pubkey;
@@ -149,7 +149,7 @@ export function locate(book: Mut<Book>, owner: Pubkey, start: u64): void {
 A PDA of this program signs a call to another program when the call is given its seeds, with the bump:
 
 ```ts
-import { type Account, type HasOne, type Mut, type Pubkey, type Seeds, type Signer, type SystemAccount, type SystemProgram, type u64, type u8, signer } from "typesol";
+import { type Account, type HasOne, type Mut, type Pubkey, type Seeds, type Signer, type SystemAccount, type SystemProgram, type u64, type u8, signer } from "typehelm";
 
 export interface Config {
   admin: Pubkey;

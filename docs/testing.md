@@ -25,14 +25,14 @@ same ones every time.
 | `showcase/test/percolator-mutate-*.test.ts` | Percolator v12.20 as deployed on mainnet | mutation fuzzers over a valid transaction of each of the 27 instructions in eleven market states (empty, funded, open positions, a reset-pending side, resolved with accounts, resolved with insurance only, resolved and bare, matured-stale, Hyperp, Chainlink, inverted): the account list (accounts replaced by every other account of the test world, duplicated, dropped, appended, swapped, signer and writable flags flipped; every position replaced by the slab and by the fee payer and duplicated into every other), the instruction data (every truncation, appended bytes, each field at its boundaries and around the limits the program checks, random bytes, all 256 tags, KeeperCrank candidate lists), the environment (several instructions per transaction, a relay calling at stack height 2, compute-unit limits below the original's, Clock extremes and the Clock moved backwards, Pyth and Chainlink accounts at every extreme) and the slab (every header, config, engine, account, free-list, bitmap, risk-buffer and generation field at its boundary values, random bytes, an inconsistent free list), each transaction compared with `both()`; choices and keys from `PERCOLATOR_MUTATE_SEED` (fixed), sizes from `PERCOLATOR_MUTATE_SCALE`; a tally of outcomes per category printed |
 | `test/verification/rbtree-trace.test.ts` | lib-sokoban 0.3.0 itself (`test/verification/rbtree/oracle`, a Rust program that records traces) | the built-in RedBlackTree replays 21,650 recorded operations (capacities 1 to 4096; u64 keys, Phoenix's order ids with their comparator, Pubkey keys), one a transaction: after each the tree's bytes (root, allocator, every node, freed ones included) hash as the crate's did and the operation returns what the crate's returned; a second pass replays every `remove(key)` as `removeAt(addrOf(key))`; `RBTREE_TRACES=<file>` replays another set |
 | `test/verification/differential.test.ts` | Anchor twins in `test/anchor-twins` | identical transactions to TypeSOL and Anchor programs: same outcomes, same account contents, same wallet and token balances after every step |
-| `showcase/test/porting/ports-*.test.ts` | the Anchor programs of solana-developers/program-examples and their tests | TypeSOL rewrites under `showcase/program-examples/` run the originals' flows and failure paths with the same outcomes, error codes and balances ([showcase/program-examples/README.md](https://github.com/typesol-lang/typesol/blob/main/showcase/program-examples/README.md)) |
+| `showcase/test/porting/ports-*.test.ts` | the Anchor programs of solana-developers/program-examples and their tests | TypeSOL rewrites under `showcase/program-examples/` run the originals' flows and failure paths with the same outcomes, error codes and balances ([showcase/program-examples/README.md](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/program-examples/README.md)) |
 
 Compute-unit and binary-size comparisons with Anchor, native Rust and Pinocchio are in the README
 ([Numbers](../README.md#numbers)).
 
 ## Epochs and staking
 
-`typesol/testing`'s `warpToEpoch`, `StakeCluster` and `stakeActivation` ([test-your-program.md](test-your-program.md#epochs-and-staking))
+`typehelm/testing`'s `warpToEpoch`, `StakeCluster` and `stakeActivation` ([test-your-program.md](test-your-program.md#epochs-and-staking))
 are checked in `test/cli/testing-stake.test.ts` against the Stake program LiteSVM runs, the core BPF build bundled in
 LiteSVM 1.6.1 (its program data holds a 202,280-byte ELF, sha256 `c9cba7f3…cd2352a8`). The oracle is a withdrawal: from a deactivated stake account the
 program lets go of lamports − rent-exempt minimum − the stake it computes as still effective, so withdrawing exactly
@@ -51,7 +51,7 @@ the predicted amount must succeed and one lamport more must fail.
 
 ## Reproducing a release
 
-From 0.39.0 on, each release's GitHub Release carries its manifest, `typesol-<version>-manifest.json`, attached by
+Upstream TypeSOL releases from 0.39.0 carry a manifest, `typesol-<version>-manifest.json`, attached by
 hand after the npm publish (written by `scripts/release-manifest.ts` from the tag's sources; the scripts need Node 22.18
 or later):
 
@@ -87,24 +87,21 @@ the same binary and IDL with both packages.
 From 0.45.0 on the C, IDL and linked binary TypeSOL's builds produce are the same on the hosts measured
 ([stability.md](stability.md#what-builds-the-same-bytes-where) has the measurement with 0.45.0 over 76 programs on macOS arm64,
 Linux arm64 and Linux x86_64, and why 0.44.1 and earlier differed for programs with 128-bit or signed division). The
-reference environment is the `--docker` build container (linux/amd64). `test/golden/binaries.json` holds what 14
-programs build to there with the checkout's compiler: counter, vault, escrow, multisig, and the 10 that call 128-bit or
+reference file records the toolchain, host and source commit used for each snapshot.
+`test/golden/binaries.json` covers 14 programs, including counter, vault, escrow, multisig, and the 10 that call 128-bit or
 signed division (the Phoenix, Marginfi, Raydium AMM, CLMM and CP-Swap, Jito priority-fee and Stake Pool ports,
 transfer-fee, token-fundraiser, token-swap), the ones whose binary used to depend on the host, for SBPF v0; and
 counter, escrow, Phoenix and Marginfi for v1 and v2 (`<path>:v1`, `<path>:v2`). CI checks on every change that its
-Linux x86_64 runner, with platform-tools installed by `cargo-build-sbf`, gives the same C, IDL and bytes (the same
-host package as the container's, installed separately); the macOS workflow, run on demand, checks macOS arm64. On
+Linux x86_64 runner, with platform-tools installed by `cargo-build-sbf`, gives the same C, IDL and bytes. The macOS workflow checks macOS arm64 on demand. On
 another host the check is the same (binary included):
 
 ```sh
 node scripts/release-manifest.ts --check test/golden/binaries.json      # what CI runs; the same result on macOS
-node scripts/release-manifest.ts --docker --out test/golden/binaries.json --programs \
+node scripts/release-manifest.ts --out test/golden/binaries.json --programs \
   examples/counter.ts,examples/vault.ts,examples/escrow.ts,showcase/mainnet/multisig/multisig.ts,showcase/mainnet/phoenix/phoenix.ts,showcase/mainnet/marginfi/marginfi.ts,showcase/mainnet/raydium-amm/raydium_amm.ts,showcase/mainnet/raydium-clmm/raydium_clmm.ts,showcase/mainnet/raydium-cp-swap/raydium_cp_swap.ts,showcase/mainnet/jito-mev/priority_fee_distribution.ts,showcase/mainnet/spl-stake-pool/stake_pool.ts,showcase/program-examples/tokens/token-2022/transfer-fee.ts,showcase/program-examples/tokens/token-fundraiser.ts,showcase/program-examples/tokens/token-swap/lib.ts,examples/counter.ts:v1,examples/escrow.ts:v1,showcase/mainnet/phoenix/phoenix.ts:v1,showcase/mainnet/marginfi/marginfi.ts:v1,examples/counter.ts:v2,examples/escrow.ts:v2,showcase/mainnet/phoenix/phoenix.ts:v2,showcase/mainnet/marginfi/marginfi.ts:v2
 ```
 
-The second regenerates the file in the container (Docker, the checkout built with `pnpm build`, committed: `--docker`
-refuses a tree with uncommitted changes, as the file records the commit; no network once the image exists), after a
-change that alters what those programs compile to. `--check` says `STALE` when the C or IDL differ (regenerate) and
+The second regenerates the file with the local toolchain. Run it from a clean commit so the manifest identifies the exact sources. Compare the binary hashes before updating the reference. `--check` says `STALE` when the C or IDL differ (regenerate) and
 `DIFFERS` when the same C and IDL give other bytes (a toolchain problem); it fails on a reference that lists no
 program, has an entry that did not build, or was made from uncommitted changes (`sources.dirty`).
 `test/cli/release-manifest.test.ts` covers each outcome. The whole set, on more
@@ -114,22 +111,23 @@ against platform-tools' compiler-builtins on edge cases and a seeded random set 
 SBF in LiteSVM for SBPF v0, v1 and v2, with each call's compute units compared to compiler-builtins' (never more).
 With the default seed that is 84,741 to 91,289 calls per multiplication or division function and 59,506 per shift on
 v0, and 41,506 to 73,289 on v1 and v2. The container itself is tested by `test/cli/docker.test.ts` with
-`TYPESOL_DOCKER_TESTS=1` (off in CI: the first image build downloads about 750 MB); without Docker the same file
+`TYPEHELM_DOCKER_TESTS=1` (off in CI: the first image build downloads about 750 MB); without Docker the same file
 checks the Dockerfile's tarball and dependency-lock scripts on crafted inputs.
 
 ### The npm tarball
 
-From 0.43.0 on, `releases/<version>.json` in the repository describes the package on npm: the tag and its commit, the
+The examples below verify historical TypeSOL releases. TypeHelm uses `@typehelm/cli`, `releases/typehelm/` and `docker/deps/typehelm/`. The CLI remains private while the first release is in preparation.
+
+For TypeSOL releases from 0.43.0 on, `releases/<version>.json` in the repository describes the package on npm: the tag and its commit, the
 tarball's size, sha1 shasum and sha512 integrity (the registry's `dist.shasum` and `dist.integrity`), and the sha256
 of every file in it. `scripts/release-check.ts` writes it from a clean export of the tag (`git archive`: install with
 the lockfile, build, lint, check the version and the CHANGELOG section, `npm pack`), and the maintainer publishes the
-tarball it produced, by hand ([CONTRIBUTING.md](https://github.com/typesol-lang/typesol/blob/main/CONTRIBUTING.md#releasing)). Its `"tests"`
+tarball it produced, by hand ([CONTRIBUTING.md](https://github.com/MMO-Coin/TypeHelm/blob/main/CONTRIBUTING.md)). Its `"tests"`
 field says whether `release-check.ts` also ran the test suite on that export (`--tests`); it is `false` in the records
 so far because the documented release steps run `pnpm test` before tagging and the check does not repeat it.
 To check a release yourself:
 
 ```sh
-node scripts/release-check.ts 0.43.0                       # pack the tag again: git diff releases/ shows what moved
 node scripts/release-check.ts 0.43.0 --verify --registry   # the registry's hashes against the record
 npm pack @typesol/cli@0.43.0 --pack-destination /tmp/pub
 node scripts/release-check.ts 0.43.0 --verify --tarball /tmp/pub/typesol-cli-0.43.0.tgz   # file by file
@@ -146,10 +144,7 @@ were published from a maintainer's checkout without a record.
 
 The `--docker` image installs a TypeSOL version's npm dependencies with `npm ci` from `docker/deps/<version>.lock.json`
 (an npm lockfile v3 of the package's runtime dependencies only), so every package is checked against the integrity
-the lock records and nothing is resolved when the image is built. `node scripts/release-check.ts <version> --lock`
-writes it from `package.json` (when it has that version) or from the published package's dependencies (`npm view`),
-resolved from the registry at that moment; the release procedure runs it before the release commit, so the lock of
-version N ships in package N, and the check of the tag refuses a release without it (or with one for other
-dependencies) and installs it with `npm ci` in a temporary directory. The locks of 0.43.0, 0.44.0 and 0.44.1 were
+the lock records and nothing is resolved when the image is built. The original locks stay in place.
+For new TypeHelm releases, `node scripts/release-check.ts <version> --lock` writes a separate lock under `docker/deps/typehelm/`. The release check installs those dependencies in a temporary directory. The locks of 0.43.0, 0.44.0 and 0.44.1 were
 made this way on 2026-11-12, after those releases: their integrity values are what the registry served that day.
 

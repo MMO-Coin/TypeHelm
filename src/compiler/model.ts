@@ -395,6 +395,8 @@ export interface ErrorDef {
 }
 
 export interface ProgramModel {
+  /** Preserve the original artifact labels for programs written against TypeSOL. */
+  brand?: "TypeHelm" | "TypeSOL";
   name: string;
   structs: Map<string, StructDef>;
   instructions: Instruction[];

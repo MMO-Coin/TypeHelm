@@ -438,6 +438,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
   const fileImports = new Map<ts.SourceFile, Map<string, string>>();
   /** Program-wide names (structs, enums, helpers) -> declaring file, for collision errors. */
   const declared = new Map<string, string>();
+  let usesTypeHelm = false;
   let entryImports = new Map<string, string>();
   /** The names of every interface and type alias, to tell which declarations failed (see brokenTypes). */
   const typeDecls = new Set<string>();
@@ -464,6 +465,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
           const bindings = stmt.importClause?.namedBindings;
           if (!bindings || !ts.isNamedImports(bindings) || stmt.importClause?.name) reporter.fail(stmt, `use named imports: import { ... } from "${spec}"`);
           if (spec === "typehelm" || spec === "typesol") {
+            if (spec === "typehelm") usesTypeHelm = true;
             for (const el of bindings.elements) imports.set(el.name.text, (el.propertyName ?? el.name).text);
           } else {
             // Structs, enums and helpers share one program-wide namespace in the generated C, so keep names.
@@ -1120,6 +1122,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
   checkLocalStructs(structs, dataEnums, accountStructs, surface, events, reporter);
   return {
     model: {
+      brand: usesTypeHelm ? "TypeHelm" : "TypeSOL",
       name: snakeCase(name).replace(/[^a-z0-9_]/g, "_"),
       structs,
       instructions,

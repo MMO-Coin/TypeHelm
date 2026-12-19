@@ -108,7 +108,7 @@ Explained in [Accounts: Account parameters and the checks they emit](language-ac
 | `InitIfNeeded` | `type InitIfNeeded<T>` | Created on first use (like Anchor `init_if_needed`): `createIfNeeded(payer, seeds)` returns true when it created the account now. |
 | `Zeroed` | `type Zeroed<T> = T & AccountMeta` | An account the client already allocated with System CreateAccount (any size up to 10 MiB; over 10 KiB a program cannot create it itself), owned by this program and still zeroed: Anchor's `zero`. |
 | `Migrate` | `interface Migrate<From, To>` | Anchor 1.0's `Migration<From, To>`: an existing `From` account (owner, discriminator and size checked) that this instruction rewrites as `To` with `acct.migrate(payer, value)`, a top-level statement every path must reach. |
-| `Dup` | `type Dup<A> = A & { readonly __dup?: true }` | Anchor's `dup`: this writable account may be the same account as another writable parameter (TypeSOL refuses that otherwise, 2040). |
+| `Dup` | `type Dup<A> = A & { readonly __dup?: true }` | Anchor's `dup`: this writable account may be the same account as another writable parameter (TypeHelm refuses that otherwise, 2040). |
 | `Optional` | `type Optional<A> = A \| null` | An optional account (Anchor `Option<Account<…>>`): the client passes this program's id in its slot to leave it out. |
 | `ProgramData` | `interface ProgramData` | This program's ProgramData account (BPF upgradeable loader). |
 | `Program` | `interface Program<Address>` | Another program, pinned to its address: `Program<"Tokenz...">`. |

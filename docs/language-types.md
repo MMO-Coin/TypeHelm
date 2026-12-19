@@ -1,6 +1,6 @@
 # Types
 
-Every value in a TypeSOL program has a type whose layout is known when the program compiles: a fixed size for most,
+Every value in a TypeHelm program has a type whose layout is known when the program compiles: a fixed size for most,
 a length followed by its elements or bytes for `string` and `Vec` (see the table). This page goes
 through them: what each one is, how to write it, its bytes in account data and in instruction arguments, its limits,
 and the error code when a limit is hit at run time. Part of the [language guide](language.md).
@@ -24,7 +24,7 @@ and the error code when a limit is hit at run time. Part of the [language guide]
 ## Integers
 
 ```ts
-import { type Mut, type i64, type u8, type u64 } from "typesol";
+import { type Mut, type i64, type u8, type u64 } from "typehelm";
 
 export interface Stats {
   count: u64;
@@ -40,7 +40,7 @@ export function record(stats: Mut<Stats>, by: u64, change: i64): void {
 ```
 
 - The types are `u8`, `u16`, `u32`, `u64`, `u128` (unsigned) and `i8`, `i16`, `i32`, `i64`, `i128` (two's
-  complement). To TypeScript they are all `bigint`; TypeSOL tracks the declared width.
+  complement). To TypeScript they are all `bigint`; TypeHelm tracks the declared width.
 - **Literals are bigints**: `1n`, `0n`, `-5n`. Unlike JavaScript, there are no `number`s: `1` is refused
   (`Type 'number' is not assignable to type 'bigint'`, with a hint to write `1n`), and so are `number` parameters and
   fields. A literal takes the type of the place it is used in and must fit there (`300 does not fit in u8`). A local
@@ -68,7 +68,7 @@ programs](language-native.md#errors-and-panics-as-the-original-reports-them)).
 ### Casts
 
 ```ts
-import { type Mut, type u64, u8, i64 } from "typesol";
+import { type Mut, type u64, u8, i64 } from "typehelm";
 
 export interface Small {
   level: u8;
@@ -97,13 +97,13 @@ export function store(small: Mut<Small>, value: u64): void {
 | `isqrt(x)` | the integer square root of an unsigned integer (`u8` … `u256`) |
 | `min(a, b)`, `max(a, b)` | the smaller or larger of two integers of one type |
 
-`Math` is not available (`Math works on numbers; use min(a, b) and max(a, b) from "typesol", which take bigints`), nor
+`Math` is not available (`Math works on numbers; use min(a, b) and max(a, b) from "typehelm", which take bigints`), nor
 `BigInt(…)` (`unsupported call: BigInt; use u64(x) or another integer cast`).
 
 ### u256
 
 ```ts
-import { type Mut, u128, u256 } from "typesol";
+import { type Mut, u128, u256 } from "typehelm";
 
 export interface Pool {
   liquidity: u128;
@@ -135,7 +135,7 @@ argument byte other than 0 or 1 fails with 102. Unlike JavaScript there is no tr
 ## Pubkey and Hash
 
 ```ts
-import { type Account, type Pubkey, type Signer, pubkey, require } from "typesol";
+import { type Account, type Pubkey, type Signer, pubkey, require } from "typehelm";
 
 const ADMIN = pubkey("4Nd1mBQtrMJVYVfKf2PJy9NZUZdTAsp7D4xWLs4gDB4T");
 
@@ -159,7 +159,7 @@ export function check(config: Account<Config>, caller: Signer): void {
 ## Strings
 
 ```ts
-import { type FixedString, type Mut, byteLength, log, require } from "typesol";
+import { type FixedString, type Mut, byteLength, log, require } from "typehelm";
 
 export interface Profile {
   name: FixedString<32>;
@@ -186,7 +186,7 @@ export function rename(profile: Mut<Profile>, name: string): void {
 ### Strings built at run time
 
 ```ts
-import { type Pubkey, type u64, type Option, log } from "typesol";
+import { type Pubkey, type u64, type Option, log } from "typehelm";
 
 export function report(owner: Pubkey, amount: u64, limit: Option<u64>): void {
   const line = `owner ${owner} paid ${amount}, limit ${limit}`;
@@ -207,7 +207,7 @@ place. The left side of `s += …` is read before the right side runs, as in Jav
 ## Enums
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 
 export enum Status {
   Pending,
@@ -236,7 +236,7 @@ export function approve(request: Mut<Request>): void {
 ## Data enums
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 
 export type Action = { kind: "Deposit"; amount: u64 } | { kind: "Withdraw"; amount: u64 } | { kind: "Pause" };
 
@@ -277,7 +277,7 @@ export function apply(vault: Mut<Vault>, action: Action): void {
 ## Structs
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 
 export interface Point {
   x: u64;
@@ -314,7 +314,7 @@ export function step(player: Mut<Player>, dx: u64): void {
   bytes, 54 for 192). A copy into or out of a local of the function (a local copy, a helper's result, a struct literal
   built in a temporary) takes the syscall from 400 bytes, where clang stops unrolling the loads and stores (and about
   1 unit a byte is the loop's cost): below that the optimizer drops what nothing reads, which a call would prevent.
-  The same holds wherever TypeSOL copies a whole value itself (Borsh fields, instruction arguments, a helper's copy of
+  The same holds wherever TypeHelm copies a whole value itself (Borsh fields, instruction arguments, a helper's copy of
   a struct argument, events), and a value it zeroes whole (`x.o = null` on an `Option<struct>`, a data-enum literal)
   takes the memset syscall from 192 bytes in account data and 600 in a local.
 - `===`, `!==`, `==` and `!=` on two structs are refused (`=== on two structs is not supported`): a struct is held by
@@ -328,7 +328,7 @@ export function step(player: Mut<Player>, dx: u64): void {
 ### Structs that extend others
 
 ```ts
-import { type Mut, type Pubkey, type u32, type u64, type u8 } from "typesol";
+import { type Mut, type Pubkey, type u32, type u64, type u8 } from "typehelm";
 
 export interface Base {
   id: u32;
@@ -360,9 +360,9 @@ export function stock(shelf: Mut<Shelf>, qty: u64): void {
 - A field in two parents is one field when it has the same type in both (`C.a and A.a have different types; B cannot
   extend both` otherwise). A struct cannot declare an inherited field again, extend a generic type, a data enum or an
   account group, or extend the same struct twice. Doc tags (`@layout`, `@discriminator`) are each struct's own.
-- A `B` is not passed or assigned where an `A` is expected (`a Child is not used as its parent Base (TypeSOL copies
+- A `B` is not passed or assigned where an `A` is expected (`a Child is not used as its parent Base (TypeHelm copies
   structs where JavaScript shares the object): …`): JavaScript would pass the object itself, extra fields and all,
-  which TypeSOL, copying structs, could not reproduce. Write the parent's copy as a spread, `{ ...child }`, or field by
+  which TypeHelm, copying structs, could not reproduce. Write the parent's copy as a spread, `{ ...child }`, or field by
   field.
 
 ### Spreads in struct literals
@@ -378,7 +378,7 @@ export function stock(shelf: Mut<Shelf>, qty: u64): void {
   scalars, strings and Options of scalars that is JavaScript's result. A field holding a struct, list or data enum
   would be shared by JavaScript between p and the new value, so it must be given after the spread:
   `{ ...p, pos: { ...p.pos } }` is a copy in JavaScript too, while `{ ...p }` alone is refused (`...p would copy pos,
-  a Point: JavaScript shares that object between the two values, TypeSOL copies it; give pos after the spread …`).
+  a Point: JavaScript shares that object between the two values, TypeHelm copies it; give pos after the spread …`).
 - `acct.p = { ...acct.p, x: 1n }` reads the old fields: the new value is built before it is stored.
 - Spreads are for struct literals of a known struct type. In `emit<T>(…)`, a data enum literal, a list literal or a
   built-in's object argument they are refused.
@@ -393,7 +393,7 @@ such use is an error saying to export it.
 ## Option
 
 ```ts
-import { type Mut, type Option, type u64 } from "typesol";
+import { type Mut, type Option, type u64 } from "typehelm";
 
 export interface Auction {
   best: Option<u64>;
@@ -449,7 +449,7 @@ Which one to use in account data:
 ### FixedArray
 
 ```ts
-import { type FixedArray, type Mut, type u64, fixedArray } from "typesol";
+import { type FixedArray, type Mut, type u64, fixedArray } from "typehelm";
 
 export interface Board {
   scores: FixedArray<u64, 8>;
@@ -476,7 +476,7 @@ export function submit(board: Mut<Board>, slot: u64, score: u64): void {
 ### FixedVec
 
 ```ts
-import { type FixedVec, type Mut, type Pubkey, fixedVec, require } from "typesol";
+import { type FixedVec, type Mut, type Pubkey, fixedVec, require } from "typehelm";
 
 export interface Multisig {
   owners: FixedVec<Pubkey, 8>;
@@ -500,7 +500,7 @@ export function reset(ms: Mut<Multisig>, first: Pubkey): void {
 ```
 
 These show the list operations only: as written, anyone can replace or add to any multisig's owners. The showcase
-multisig ([`showcase/mainnet/multisig/multisig.ts`](https://github.com/typesol-lang/typesol/blob/main/showcase/mainnet/multisig/multisig.ts))
+multisig ([`showcase/mainnet/multisig/multisig.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/mainnet/multisig/multisig.ts))
 gives its `setOwners` a `multisigSigner: Seeds<Signer, ["@multisig"], "@multisig.nonce">` parameter: the multisig's
 own PDA must sign, which only its `executeTransaction` does, for a transaction enough owners approved.
 
@@ -532,7 +532,7 @@ own PDA must sign, which only its `executeTransaction` does, for a transaction e
 ### Vec
 
 ```ts
-import { type Mut, type Pubkey, type Signer, type SystemProgram, type u64, type Vec } from "typesol";
+import { type Mut, type Pubkey, type Signer, type SystemProgram, type u64, type Vec } from "typehelm";
 
 export interface Entry {
   who: Pubkey;
@@ -580,7 +580,7 @@ export function sum(book: Mut<Book>, amounts: Vec<u64>): void {
 On a `Vec`, `FixedArray`, `FixedVec` or `Vec` argument:
 
 ```ts
-import { type FixedArray, type FixedVec, type Mut, type u64, type i64 } from "typesol";
+import { type FixedArray, type FixedVec, type Mut, type u64, type i64 } from "typehelm";
 
 export interface Orders {
   qty: FixedArray<u64, 8>;
@@ -666,7 +666,7 @@ Locals live on the stack. These live on the heap (32 KiB by default;
 - a list or struct local marked `/** @heap */`:
 
 ```ts
-import { type FixedVec, type u8, fixedVec, log } from "typesol";
+import { type FixedVec, type u8, fixedVec, log } from "typehelm";
 
 export function collect(n: u8): void {
   /** @heap */
@@ -683,4 +683,4 @@ way (one allocation per declaration, reused by a loop; for a helper's struct res
 the instruction's `@heap` and moved locals together fit in the heap; the note gives its bytes. `/** @stack */` on a
 list or struct local (or on `const r = helper(…)` returning a struct) keeps it off the heap; a local is not both.
 
-**Next:** [Statements and functions](language-statements.md): which TypeScript is TypeSOL.
+**Next:** [Statements and functions](language-statements.md): which TypeScript is TypeHelm.

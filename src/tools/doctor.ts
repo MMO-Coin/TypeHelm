@@ -1,3 +1,4 @@
+import { setting, settingName } from "../environment.js";
 // `typehelm doctor` and the checks `init` and `deploy` run before they need something: Node, the platform-tools the
 // compiler builds with, the Solana CLI, its keypair and RPC, the project, and (with an RPC) whether it answers and the
 // payer can afford a deploy. Each problem comes with the command that fixes it.
@@ -22,7 +23,7 @@ import { DOCKER_PLATFORM, dockerStatus, type DockerStatus } from "./docker.js";
 import { findWorkspace } from "../workspace.js";
 import { MIN_NODE } from "../node-version.js";
 
-/** The Agave CLI release TypeSOL is tested with (its platform-tools are the tested ones). */
+/** The Agave CLI release TypeHelm is tested with (its platform-tools are the tested ones). */
 export const INSTALL_AGAVE = INSTALL_TESTED_TOOLCHAIN[0];
 
 export interface Check {
@@ -66,7 +67,7 @@ export function solanaCliFix(host: { platform: string; arch: string } = process)
 }
 
 /**
- * Whether the active platform-tools are the ones TypeSOL is tested with. An untested one is a warning, or an error
+ * Whether the active platform-tools are the ones TypeHelm is tested with. An untested one is a warning, or an error
  * under TYPESOL_TOOLCHAIN=strict (as it is for a build then). Undefined when there are no platform-tools at all.
  */
 export function testedToolchainCheck(): Check | undefined {
@@ -88,7 +89,7 @@ export function testedToolchainCheck(): Check | undefined {
     ok: false,
     optional: !strict,
     what: "toolchain",
-    detail: `untested: ${shortClang(info.clang)}, platform-tools ${info.platformTools ?? "unknown"}; TypeSOL is tested with ${tested} (Agave ${TESTED_TOOLCHAIN.agave}): binaries from another toolchain are not covered by its tests${strict ? " (TYPESOL_TOOLCHAIN=strict refuses it)" : ""}`,
+    detail: `untested: ${shortClang(info.clang)}, platform-tools ${info.platformTools ?? "unknown"}; TypeHelm is tested with ${tested} (Agave ${TESTED_TOOLCHAIN.agave}): binaries from another toolchain are not covered by its tests${strict ? ` (${settingName("TOOLCHAIN")}=strict refuses it)` : ""}`,
     fix: ["# The tested platform-tools:", INSTALL_TESTED_TOOLCHAIN[1]],
   };
 }
@@ -166,7 +167,7 @@ export const errText = (e: unknown, timeoutSeconds = 10) => {
 
 /** How long one RPC request of the kit-based commands may take: TYPESOL_RPC_TIMEOUT seconds, default 30. */
 export function rpcTimeoutSeconds(): number {
-  const s = Number(process.env.TYPESOL_RPC_TIMEOUT);
+  const s = Number(setting("RPC_TIMEOUT"));
   return Number.isFinite(s) && s > 0 ? s : 30;
 }
 

@@ -91,7 +91,7 @@ describe("the tested toolchain", () => {
     expect(untestedToolchainMessage({ clang: TESTED_TOOLCHAIN.clang, platformTools: "v1.52", tested: true })).toBeUndefined();
     const other = { clang: FAKE_CLANG, platformTools: "v9.99", tested: false };
     expect(untestedToolchainMessage(other)).toBe(
-      "this build uses clang 99.1.0 (example/llvm-project 01234567) (platform-tools v9.99); TypeSOL is tested with clang 20.1.7-rust-dev " +
+      "this build uses clang 99.1.0 (example/llvm-project 01234567) (platform-tools v9.99); TypeHelm is tested with clang 20.1.7-rust-dev " +
         "(anza-xyz/llvm-project 78496716) (platform-tools v1.52, Agave 3.1.10). Binaries from an untested toolchain are not covered by the " +
         "project's tests. Install the tested one:\n    cargo-build-sbf --install-only --force-tools-install --tools-version v1.52",
     );
@@ -108,7 +108,7 @@ describe("the tested toolchain", () => {
       process.env.TYPESOL_TOOLCHAIN = "strict";
       // The command on a line of its own, nothing glued to it.
       expect(() => checkToolchain(other)).toThrow(
-        /^refusing to build with clang 99\.1\.0 .* is an error with --toolchain-strict or TYPESOL_TOOLCHAIN=strict\. Install the tested one:\n {4}cargo-build-sbf --install-only --force-tools-install --tools-version v1\.52$/,
+        /^refusing to build with clang 99\.1\.0 .* is an error with --toolchain-strict or TYPEHELM_TOOLCHAIN=strict \(legacy TYPESOL_TOOLCHAIN=strict\)\. Install the tested one:\n {4}cargo-build-sbf --install-only --force-tools-install --tools-version v1\.52$/,
       );
       expect(checkToolchain({ clang: TESTED_TOOLCHAIN.clang, tested: true }).tested).toBe(true);
       process.env.TYPESOL_TOOLCHAIN = "loose";
@@ -153,7 +153,7 @@ describe("the tested toolchain", () => {
     expect(built.status).toBe(0);
     // Two programs, one warning.
     expect(built.stderr.match(/warning: /g)).toHaveLength(1);
-    expect(built.stderr).toContain("warning: this build uses clang 99.1.0 (example/llvm-project 01234567) (platform-tools v9.99); TypeSOL is tested with");
+    expect(built.stderr).toContain("warning: this build uses clang 99.1.0 (example/llvm-project 01234567) (platform-tools v9.99); TypeHelm is tested with");
     expect(built.stderr).toContain("not covered by the project's tests");
     const manifest = JSON.parse(readFileSync(path.join(dir, "target/one/one.build.json"), "utf8"));
     expect(manifest).toMatchObject({ clang: FAKE_CLANG, platformTools: "v9.99", host: { os: process.platform, arch: process.arch } });
@@ -161,7 +161,7 @@ describe("the tested toolchain", () => {
     for (const strict of [run(["build", "--toolchain-strict"], dir, env), run(["build"], dir, { ...env, TYPESOL_TOOLCHAIN: "strict" })]) {
       expect(strict.status).toBe(1);
       expect(strict.stderr).toMatch(
-        /^error: refusing to build with clang 99\.1\.0 .*TYPESOL_TOOLCHAIN=strict\. Install the tested one:\n {4}cargo-build-sbf .* v1\.52\n/m,
+        /^error: refusing to build with clang 99\.1\.0 .*TYPEHELM_TOOLCHAIN=strict \(legacy TYPESOL_TOOLCHAIN=strict\)\. Install the tested one:\n {4}cargo-build-sbf .* v1\.52\n/m,
       );
     }
     const file = counter();
@@ -184,7 +184,7 @@ describe("the tested toolchain", () => {
     const untested = run(["doctor"], home, { HOME: home, TYPESOL_SBF_SDK: fakeSdk() });
     expect(untested.status).toBe(0);
     expect(untested.stdout).toMatch(
-      / ! {3}toolchain +untested: clang 99\.1\.0 \(example\/llvm-project 01234567\), platform-tools v9\.99; TypeSOL is tested with clang 20\.1\.7-rust-dev \(anza-xyz\/llvm-project 78496716\), platform-tools v1\.52 \(Agave 3\.1\.10\)/,
+      / ! {3}toolchain +untested: clang 99\.1\.0 \(example\/llvm-project 01234567\), platform-tools v9\.99; TypeHelm is tested with clang 20\.1\.7-rust-dev \(anza-xyz\/llvm-project 78496716\), platform-tools v1\.52 \(Agave 3\.1\.10\)/,
     );
     expect(untested.stdout).toMatch(/\n +# The tested platform-tools:\n +cargo-build-sbf --install-only --force-tools-install --tools-version v1\.52\n/);
     const strict = run(["doctor"], home, { HOME: home, TYPESOL_SBF_SDK: fakeSdk(), TYPESOL_TOOLCHAIN: "strict" });
@@ -363,12 +363,12 @@ describe("the tested toolchain", () => {
     const next = run(["verify", "counter.ts", "deployed.so"], dir);
     expect(next.status).toBe(3);
     expect(next.stdout).toMatch(/MISMATCH {2}deployed\.so is not what counter\.ts builds to/);
-    expect(next.stdout).toMatch(/\n {2}rebuilt {3}clang .*, TypeSOL \d+\.\d+\.\d+/);
+    expect(next.stdout).toMatch(/\n {2}rebuilt {3}clang .*, TypeHelm \d+\.\d+\.\d+/);
     expect(next.stdout).toContain(
-      "  deployed  clang 99.1.0 (example/llvm-project 01234567), platform-tools v9.99, linux-x64, TypeSOL " +
+      "  deployed  clang 99.1.0 (example/llvm-project 01234567), platform-tools v9.99, linux-x64, TypeHelm " +
         `${local.compiler} (deployed.build.json, whose binary hash is the deployed one's)`,
     );
-    expect(next.stdout).toMatch(/ {2}differs {3}clang(, platform-tools)?(, host)?: another clang can compile the same C to other bytes/);
+    expect(next.stdout).toMatch(/ {2}differs {3}clang(, platform-tools)?(, host( \(not measured\))?)?: another clang can compile the same C to other bytes/);
 
     // Only the host differs: a possible cause for a build of 0.44.1 or earlier (no runtime builtins in its sources), a
     // host not measured for a later one, and the fix names --docker when the deployed build was a container's.

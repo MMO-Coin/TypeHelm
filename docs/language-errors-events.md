@@ -1,12 +1,12 @@
 # Errors, logs, events and return values
 
-How a TypeSOL program fails, what it writes to the transaction's logs, the events it emits and the values it returns.
+How a TypeHelm program fails, what it writes to the transaction's logs, the events it emits and the values it returns.
 Part of the [language guide](language.md). The full list of error codes is in [errors.md](errors.md).
 
 ## require
 
 ```ts
-import { type Account, type Mut, type Pubkey, type Signer, type u64, AnchorError, require } from "typesol";
+import { type Account, type Mut, type Pubkey, type Signer, type u64, AnchorError, require } from "typehelm";
 
 export enum VaultError {
   NotOwner = "Only the owner can withdraw",
@@ -75,7 +75,7 @@ that line ([log lines](language-native.md#log-lines-as-the-original-writes-them)
 ## log
 
 ```ts
-import { type Pubkey, type u64, log } from "typesol";
+import { type Pubkey, type u64, log } from "typehelm";
 
 export function show(owner: Pubkey, amount: u64, ok: boolean): void {
   log("deposit");
@@ -94,7 +94,7 @@ native ports ([log lines](language-native.md#log-lines-as-the-original-writes-th
 ## Events
 
 ```ts
-import { type Mut, type Option, type Pubkey, type Signer, type u64, type Vec, emit } from "typesol";
+import { type Mut, type Option, type Pubkey, type Signer, type u64, type Vec, emit } from "typehelm";
 
 export interface Deposited {
   owner: Pubkey;
@@ -130,7 +130,7 @@ In a test, `t.events(res)` gives a transaction's events decoded, `emitCpi`'s too
 ### Events through CPI
 
 ```ts
-import { type EventAuthority, type Mut, type SelfProgram, type u64, emitCpi } from "typesol";
+import { type EventAuthority, type Mut, type SelfProgram, type u64, emitCpi } from "typehelm";
 
 export interface Paid {
   amount: u64;
@@ -166,7 +166,7 @@ Programs without the constant build as before.
 ## Return values
 
 ```ts
-import { type Account, type Pubkey, type u64 } from "typesol";
+import { type Account, type Pubkey, type u64 } from "typehelm";
 
 export interface Quote {
   price: u64;

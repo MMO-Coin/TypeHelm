@@ -104,7 +104,7 @@ function banner(): string {
 
 const SBPF = `--sbpf v0|v1|v2      SBPF version (default v0, or "sbpf" in ${CONFIG}); v1/v2 need clusters that enabled them`;
 const TOOLCHAIN_STRICT =
-  "--toolchain-strict   refuse to build with platform-tools other than the tested ones (default: one warning); also TYPESOL_TOOLCHAIN=strict";
+  "--toolchain-strict   refuse to build with platform-tools other than the tested ones (default: one warning); also TYPEHELM_TOOLCHAIN=strict (legacy TYPESOL_TOOLCHAIN=strict)";
 const DOCKER_HELP = [
   '--docker             reproduce legacy sources that import "typesol" in a pinned TypeSOL container',
   "                     (linux/amd64, Agave 3.1.10, platform-tools v1.52, checked against releases/<version>.json)",
@@ -593,7 +593,7 @@ const COMMANDS: Record<string, Command> = {
       "typehelm.json records for a project program. Also prints the upgrade authority and compares the IDL published",
       "on chain (`typehelm idl publish`) with the one the source builds; a published IDL that differs is a mismatch.",
       "The SBPF version is read from the deployed binary unless --sbpf is given. Reproducible builds need the same",
-      "TypeSOL version and platform-tools as the original (see its <name>.build.json).",
+      "compiler version and platform-tools as the original (see its <name>.build.json).",
       "On a mismatch, the toolchain of each side that is known: the rebuild's, and the deployed binary's from a build",
       "manifest whose binary hash is the deployed one's (--manifest, <deployed>.build.json next to a given .so, or the",
       "local build's). A program on chain carries no record of what built it: keep the .build.json with the deployment.",
@@ -849,7 +849,7 @@ function buildManifests(
 /** A path as the user would type it here: relative below the working directory, absolute elsewhere. */
 const relPath = (f: string) => {
   const rel = path.relative(process.cwd(), f);
-  return !rel ? f : rel.startsWith("..") || path.isAbsolute(rel) ? path.resolve(f) : rel;
+  return !rel ? f : rel.startsWith("..") || path.isAbsolute(rel) ? path.resolve(f) : rel.split(path.sep).join("/");
 };
 
 /**

@@ -1,4 +1,4 @@
-import { type Pubkey, type u64 } from "typesol";
+import { type Pubkey, type u64 } from "typehelm";
 
 /** An order slot. qty == 0 marks an empty slot. */
 export interface Order {

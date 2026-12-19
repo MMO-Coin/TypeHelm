@@ -1,18 +1,18 @@
 # Porting a native program (advanced)
 
-> This page is advanced. Programs written for TypeSOL from the start, and ports of Anchor programs, need none of it:
+> This page is advanced. Programs written for TypeHelm from the start, and ports of Anchor programs, need none of it:
 > they use instructions with typed accounts ([accounts](language-accounts.md)). Read on to port a program written
 > without Anchor and keep its exact behaviour: the same instruction data, account bytes, errors and log lines.
 
 A program written without Anchor (Raydium AMM v4, SPL programs, Phoenix) reads a tag byte and its arguments itself,
-takes its accounts by position, stores accounts without discriminators and reports failures its own way. TypeSOL
-ports one as it is: the showcase ports ([`showcase/mainnet/raydium-amm`](https://github.com/typesol-lang/typesol/tree/main/showcase/mainnet/raydium-amm), `spl-stake-pool`, `phoenix`) run beside the
-original binaries, and [`test/fixtures/native.ts`](https://github.com/typesol-lang/typesol/blob/main/test/fixtures/native.ts) is a small one. Part of the [language guide](language.md).
+takes its accounts by position, stores accounts without discriminators and reports failures its own way. TypeHelm
+ports one as it is: the showcase ports ([`showcase/mainnet/raydium-amm`](https://github.com/MMO-Coin/TypeHelm/tree/main/showcase/mainnet/raydium-amm), `spl-stake-pool`, `phoenix`) run beside the
+original binaries, and [`test/fixtures/native.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/fixtures/native.ts) is a small one. Part of the [language guide](language.md).
 
 ## The fallback entry
 
 ```ts
-import { type AccountInfo, type Mut, ProgramError, instructionData, remainingAccounts, require, u64, writeData } from "typesol";
+import { type AccountInfo, type Mut, ProgramError, instructionData, remainingAccounts, require, u64, writeData } from "typehelm";
 
 /** @fallback */
 export function entry(): void {
@@ -56,7 +56,7 @@ program does, or instructions and a fallback.
 ## Accounts without a discriminator
 
 ```ts
-import { type AccountInfo, type Mut, type Pubkey, type u64, ProgramError, loadRaw, loadRawMut, require } from "typesol";
+import { type AccountInfo, type Mut, type Pubkey, type u64, ProgramError, loadRaw, loadRawMut, require } from "typehelm";
 
 export interface Header {
   version: u64;
@@ -91,7 +91,7 @@ export function bump(market: Mut<AccountInfo>, admin: AccountInfo, amount: u64):
 ### Borsh accounts
 
 ```ts
-import { type AccountInfo, type Mut, type Option, type Pubkey, type u64, ProgramError, loadBorsh, programId, require, storeBorsh } from "typesol";
+import { type AccountInfo, type Mut, type Option, type Pubkey, type u64, ProgramError, loadBorsh, programId, require, storeBorsh } from "typehelm";
 
 /** @layout borsh */
 export interface StakePool {
@@ -133,7 +133,7 @@ pool)` encodes it back from byte 0.
 ## Lists over the rest of an account: BigVec
 
 ```ts
-import { type BigVec, type Mut, type AccountInfo, type Pubkey, type u64, loadRawMut } from "typesol";
+import { type BigVec, type Mut, type AccountInfo, type Pubkey, type u64, loadRawMut } from "typehelm";
 
 export interface ValidatorInfo {
   vote: Pubkey;
@@ -176,7 +176,7 @@ front. Its room is the account's (`.capacity`: (size − fixed fields − 4) / s
 ## Views at run-time offsets
 
 ```ts
-import { type AccountInfo, type Mut, type u64, ProgramError, loadRawAt, rawArrayMutAt, require } from "typesol";
+import { type AccountInfo, type Mut, type u64, ProgramError, loadRawAt, rawArrayMutAt, require } from "typehelm";
 
 export interface Prefix {
   tick: u64;
@@ -223,12 +223,12 @@ the source's old bytes, in either direction and at any size, as Rust's `copy_wit
 written back leaves it: below 80 bytes every byte is loaded before any is stored (a load and then a store per 8
 bytes), from 80 bytes the memmove syscall copies them. A copy through a local (`const c: T = s.v; d.v = c;`) and
 `copyData` give the same bytes
-([`test/language/bulk-copies.test.ts`](https://github.com/typesol-lang/typesol/blob/main/test/language/bulk-copies.test.ts)).
+([`test/language/bulk-copies.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/language/bulk-copies.test.ts)).
 
 ## lib-sokoban's red-black tree
 
 ```ts
-import { type AccountInfo, type Mut, type i8, type u64, ProgramError, rbTreeMutAt, require } from "typesol";
+import { type AccountInfo, type Mut, type i8, type u64, ProgramError, rbTreeMutAt, require } from "typehelm";
 
 export interface OrderId {
   price: u64;
@@ -266,7 +266,7 @@ export function cancel(market: Mut<AccountInfo>, capacity: u64, price: u64, seq:
 `rbTreeMutAt<K, V>(acct, offset, capacity, compare?)` (or `rbTreeAt` to read) is lib-sokoban 0.3's
 `RedBlackTree<K, V, N>` over account bytes, byte for byte (root, allocator, 1-based nodes of registers + key + value;
 freed nodes keep their key and value; a LIFO free list ending at the bump index), checked against the crate after every
-operation of recorded traces ([`test/verification/rbtree-trace.test.ts`](https://github.com/typesol-lang/typesol/blob/main/test/verification/rbtree-trace.test.ts)). Every write is the crate's own, so the account
+operation of recorded traces ([`test/verification/rbtree-trace.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/verification/rbtree-trace.test.ts)). Every write is the crate's own, so the account
 matches the original after every instruction (Phoenix's order books and trader seats).
 
 `place` and `cancel` show the tree operations only: `trader` is an argument, so as written anyone can rest an order
@@ -276,7 +276,7 @@ seat in the market's trader tree before it touches the book.
 - `length`, `capacity`, `initialize()`, `get(k)` (the value in place, or null), `insert(k, v)` (the node index, or null
   when a new key finds it full; an equal key takes the value), `remove(k)` (the value, read in the freed node, or null),
   `removeAt(i)` (the node at index `i` from `addrOf` or a node's `.index`, removed with `remove`'s writes without
-  searching again: 144 CU less per cancel in [`test/language/phx-costs.test.ts`](https://github.com/typesol-lang/typesol/blob/main/test/language/phx-costs.test.ts); null for 0 or a node in no tree),
+  searching again: 144 CU less per cancel in [`test/language/phx-costs.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/language/phx-costs.test.ts); null for 0 or a node in no tree),
   `min()` / `max()` (a node: `.key`, `.value`, `.index`, or null), `addrOf(k)` (0 when absent), `nodeAt(i)` (Phoenix
   keeps a trader's node index), `for (const e of tree)` / `tree.reversed()` with `break` / `continue`.
 - **The comparator** is a function of the program, `(a: K, b: K) => i8` (any signed integer result; an unsigned one is
@@ -368,7 +368,7 @@ On remaining accounts and `AccountInfo` parameters:
   account.lamports` (checked), `account.lamports = 0`, `assign(&system_program::id())`, `realloc(0, false)`. Unlike
   `close` the data is not zeroed first (a realloc to 0 drops it, and the runtime then accepts the new owner), so it
   costs a few compute units whatever the account's size, and the account ends as the original's does (gone, its
-  lamports in the receiver; [`test/language/native-close.test.ts`](https://github.com/typesol-lang/typesol/blob/main/test/language/native-close.test.ts) compares it with Phoenix's own Tombstone).
+  lamports in the receiver; [`test/language/native-close.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/language/native-close.test.ts) compares it with Phoenix's own Tombstone).
 - `assignOwner(account, owner)` is `AccountInfo::assign` (the runtime accepts it for a writable account of this program
   whose data is empty or zeroed).
 - `zeroData(account, offset, length)` zeroes that range of the data, as a native program's `for b in
@@ -386,7 +386,7 @@ On remaining accounts and `AccountInfo` parameters:
   with 3003 and copies nothing; without `NATIVE_ACCOUNT_WRITES` the account must be writable (3006). Like `zeroData`
   it does not check the owner, and views made before stay valid and read the copied bytes (Percolator v16's InitMarket
   copies asset 0's 424-byte oracle profile into every slot of the market this way;
-  [`test/language/native-copy-data.test.ts`](https://github.com/typesol-lang/typesol/blob/main/test/language/native-copy-data.test.ts)).
+  [`test/language/native-copy-data.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/language/native-copy-data.test.ts)).
 - `resizeAccount(account, size)` also takes a remaining account (`realloc(size, true)`: new bytes zeroed, 64 or more
   by the memset syscall as Rust's realloc zeroes them, fewer by stores; at most 10 KiB past the size it had when the
   instruction started, 3016). That size is the one the entrypoint records in the account's record, as solana_program
@@ -404,7 +404,7 @@ On remaining accounts and `AccountInfo` parameters:
 ## Errors and panics as the original reports them
 
 ```ts
-import { type u64, ProgramError, instructionData, panic, panicsAt, require } from "typesol";
+import { type u64, ProgramError, instructionData, panic, panicsAt, require } from "typehelm";
 
 export enum PoolError {
   /** @code 0 */
@@ -482,10 +482,10 @@ export function entry(): void {
   - A Rust newtype's operator panics at its `impl` (Phoenix's `QuoteLots + QuoteLots` at the macro line in
     quantities.rs, wherever the addition is written): give the port a helper, `function addQuoteLots(a: u64, b: u64):
     u64 { return panicsAt(QUOTE_LOTS_ADD, a + b); }`.
-  - The bits `<<` loses, `**`, `mulDiv` / `mulDivCeil`, casts and u256 arithmetic keep TypeSOL's failures (Rust checks
+  - The bits `<<` loses, `**`, `mulDiv` / `mulDivCeil`, casts and u256 arithmetic keep TypeHelm's failures (Rust checks
     them differently, or with other messages): `panicsAt(LOC, a ** 2n)` fails with 5100 when the square overflows,
     while an operator in `**`'s operands (`(a + b) ** 2n`) still panics at the location.
-  - [`test/language/rust-panics.test.ts`](https://github.com/typesol-lang/typesol/blob/main/test/language/rust-panics.test.ts) checks the lines against the Phoenix binary's own panics.
+  - [`test/language/rust-panics.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/language/rust-panics.test.ts) checks the lines against the Phoenix binary's own panics.
 
 ## Log lines as the original writes them
 
@@ -505,7 +505,7 @@ export function entry(): void {
 ## Byte strings built by hand
 
 ```ts
-import { type FixedVec, type Pubkey, type u64, type u8, fixedVec, setReturnData, u16 } from "typesol";
+import { type FixedVec, type Pubkey, type u64, type u8, fixedVec, setReturnData, u16 } from "typehelm";
 
 export interface Header {
   kind: u8;
@@ -556,4 +556,4 @@ void instruction (Phoenix's Borsh `Vec<FIFOOrderId>` of the orders that rested, 
 - An instruction that returns a value cannot call it (a compile error: its return value is its return data); a helper
   it calls may, and the instruction's return value, set last, replaces what the helper set.
 
-**Next:** [Built-ins](language-builtins.md): every name `"typesol"` exports.
+**Next:** [Built-ins](language-builtins.md): every name `"typehelm"` exports.

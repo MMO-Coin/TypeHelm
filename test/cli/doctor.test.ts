@@ -158,7 +158,7 @@ describe("first minutes: doctor, init, deploy preflight", () => {
     expect(LINUX_ARM64_INSTALL.join("\n")).toContain(`/agave/releases/download/v${TESTED_TOOLCHAIN.agave}/solana-release-x86_64-unknown-linux-gnu.tar.bz2`);
     expect(installSteps("agave", arm).slice(-2)).toEqual([
       "# Add this line to ~/.profile too, for new shells:",
-      'export TYPESOL_SBF_SDK="$HOME/.local/share/typesol-sdk/sbf"',
+      'export TYPEHELM_SBF_SDK="$HOME/.local/share/typehelm-sdk/sbf"',
     ]);
     // $HOME quoted in every command, as in the PATH line.
     for (const c of [...LINUX_ARM64_INSTALL, AGAVE_PATH]) expect(c.replace(/"\$HOME[^"]*"/g, ""), c).not.toContain("$HOME");
@@ -263,7 +263,7 @@ describe("first minutes: doctor, init, deploy preflight", () => {
             }
           }
           if (lines.includes(AGAVE_PATH)) expect(out).toContain(`PATH ${home}/.local/share/solana/install/active_release/bin:/usr/bin:/bin`);
-          if (lines.some((l) => l.startsWith("export TYPESOL_SBF_SDK="))) expect(out).toContain(`END ${home}/.local/share/typesol-sdk/sbf`);
+          if (lines.some((l) => l.startsWith("export TYPEHELM_SBF_SDK="))) expect(out).toContain(`END ${home}/.local/share/typehelm-sdk/sbf`);
           // No line failed: zsh answers "command not found: #" for a note and nothing else.
           const errors = out
             .split("\n")

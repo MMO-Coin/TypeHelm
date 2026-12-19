@@ -1,4 +1,4 @@
-import { type AccountInfo, type Program, type u64, invoke, log, readonly, require, returnData, sighash } from "typesol";
+import { type AccountInfo, type Program, type u64, invoke, log, readonly, require, returnData, sighash } from "typehelm";
 
 /**
  * Reads another program's return data after a CPI.

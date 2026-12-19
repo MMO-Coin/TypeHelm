@@ -9,7 +9,7 @@ the checks run, [which error a transaction gets](errors.md#which-error-a-transac
 ## Account parameters and the checks they emit
 
 ```ts
-import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u64 } from "typesol";
+import { type Account, type Init, type Mut, type Pubkey, type Signer, type SystemProgram, type u64 } from "typehelm";
 
 export interface Note {
   author: Pubkey;
@@ -60,7 +60,7 @@ the client passes them. Writing to an account that is not `Mut<…>` is a TypeSc
 ## Creating accounts
 
 ```ts
-import { type Init, type InitIfNeeded, type Mut, type Pubkey, type Signer, type SystemProgram, type u8 } from "typesol";
+import { type Init, type InitIfNeeded, type Mut, type Pubkey, type Signer, type SystemProgram, type u8 } from "typehelm";
 
 export interface Profile {
   owner: Pubkey;
@@ -143,7 +143,7 @@ the account is at least as long as the struct (8 + its size; fixed-layout struct
 So rewrite each account as the new struct with `Migrate<From, To>`, which resizes it and tops up its rent:
 
 ```ts
-import { type Migrate, type Mut, type Pubkey, type Signer, type SystemProgram, type u64 } from "typesol";
+import { type Migrate, type Mut, type Pubkey, type Signer, type SystemProgram, type u64 } from "typehelm";
 
 /** @discriminator account:Counter */
 export interface CounterV1 {
@@ -181,7 +181,7 @@ Anchor 1.0's `Migration`: an existing `From` account (owner, discriminator, size
 ## Closing and resizing
 
 ```ts
-import { type HasOne, type Mut, type Pubkey, type Signer, type SystemProgram, type u64, close, realloc } from "typesol";
+import { type HasOne, type Mut, type Pubkey, type Signer, type SystemProgram, type u64, close, realloc } from "typehelm";
 
 export interface Log {
   owner: Pubkey;
@@ -219,7 +219,7 @@ export function remove(owner: Mut<Signer>, log: HasOne<Mut<Log>, "owner">): void
 ## Constraints
 
 ```ts
-import { type CloseTo, type HasOne, type Mut, type Pubkey, type Seeds, type Signer, type u64, type u8, constraint } from "typesol";
+import { type CloseTo, type HasOne, type Mut, type Pubkey, type Seeds, type Signer, type u64, type u8, constraint } from "typehelm";
 
 export enum VaultError {
   NotOwner = "Only the owner",
@@ -315,7 +315,7 @@ program runs.
 ## Optional accounts
 
 ```ts
-import { type Account, type Mut, type Pubkey, type u64 } from "typesol";
+import { type Account, type Mut, type Pubkey, type u64 } from "typehelm";
 
 export interface Bank {
   owner: Pubkey;
@@ -343,7 +343,7 @@ IDL marks it `optional`.
 ## Account groups
 
 ```ts
-import { type HasOne, type Mut, type Pubkey, type Signer, type TokenAccount, type u64 } from "typesol";
+import { type HasOne, type Mut, type Pubkey, type Signer, type TokenAccount, type u64 } from "typehelm";
 
 export interface Pool {
   vault: Pubkey;
@@ -384,7 +384,7 @@ upgradeable loader owner and state are checked. It exposes `upgradeAuthority` an
 ## Remaining accounts
 
 ```ts
-import { type Mut, type RemainingAccount, type u64, remainingAccounts } from "typesol";
+import { type Mut, type RemainingAccount, type u64, remainingAccounts } from "typehelm";
 
 export interface Tally {
   sum: u64;
@@ -441,11 +441,11 @@ struct is stored or how the IDL describes it.
 ### Anchor's account bytes: @layout borsh
 
 `/** @layout borsh */` on an account struct stores it as Anchor does: Borsh, so a `FixedString<N>` is a String, a
-`FixedVec<T, N>` or `Vec<T>` a Vec, an `Option` one byte when empty, and the fields after them move. A TypeSOL program
+`FixedVec<T, N>` or `Vec<T>` a Vec, an `Option` one byte when empty, and the fields after them move. A TypeHelm program
 can then take over accounts an Anchor program wrote, and the IDL lists Anchor's own types.
 
 ```ts
-import { type FixedString, type Mut, type Option, type u64 } from "typesol";
+import { type FixedString, type Mut, type Option, type u64 } from "typehelm";
 
 /** @layout borsh */
 export interface Profile {
@@ -484,7 +484,7 @@ export function rename(profile: Mut<Profile>, name: string): void {
 on a struct or enum put the IDL's `repr` and `serialization` there, as Anchor's `#[account(zero_copy)]` / `#[repr(C)]`
 types have them.
 
-- TypeSOL stores fields back to back, so an unpacked `@repr c` struct must have its fields where C puts them: a field
+- TypeHelm stores fields back to back, so an unpacked `@repr c` struct must have its fields where C puts them: a field
   off its alignment, or a size that is not a multiple of the struct's, is a compile error naming the padding to add
   (Anchor zero-copy types spell their padding out as `_pad` fields, so a port matches).
 - A 16-byte integer's alignment differs between targets: hold it as `@bytes` (below) or mark the struct packed.

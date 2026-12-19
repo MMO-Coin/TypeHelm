@@ -11,7 +11,7 @@ import {
   type u64,
   close,
   require,
-} from "typesol";
+} from "typehelm";
 
 /**
  * A maker escrows `amountA` of mint A and asks for `wantB` of mint B.

@@ -82,10 +82,10 @@ one that breaks several gets it too except in the cases listed after the steps:
    2015, then address 2009), `has_one` (2001), `constraint(…)` (2003 or its error), owner (2004), executable (2007), address (2012), then `TokenOf` /
    `MintOf` (2015, 2014, 2021 / 2016, 2017, 2022).
 
-Where TypeSOL's order differs, only a transaction that breaks two of these checks at once sees it:
+Where TypeHelm's order differs, only a transaction that breaks two of these checks at once sees it:
 
 - Anchor decodes the arguments first, and checks `mut` with the constraints (after seeds and the associated token
-  account). TypeSOL decodes the arguments later, after every account's type (step 3), and checks `mut` earlier, with
+  account). TypeHelm decodes the arguments later, after every account's type (step 3), and checks `mut` earlier, with
   the account's type (step 1), which keeps binaries smaller. An instruction with an [account
   group](language-accounts.md#account-groups) decodes its arguments first, as Anchor does, then checks each account in
   order, a group's constraints right after the group's accounts and the other constraints last.
@@ -99,5 +99,5 @@ Where TypeSOL's order differs, only a transaction that breaks two of these check
   creates `init` accounts before checking the other accounts' constraints ([creating
   accounts](language-accounts.md#creating-accounts)). A create written after other statements runs where it is, after
   every check, and so do all creates in an instruction with an account group.
-- TypeSOL refuses any two writable parameters naming one account (2040) unless one is `Dup<…>`, where Anchor only compares program and token
+- TypeHelm refuses any two writable parameters naming one account (2040) unless one is `Dup<…>`, where Anchor only compares program and token
   accounts: a signer passed as two writable parameters fails with 2040 here and later, or not at all, under Anchor.

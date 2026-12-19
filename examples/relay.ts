@@ -13,7 +13,7 @@ import {
   u32,
   writable,
   writableSigner,
-} from "typesol";
+} from "typehelm";
 
 /**
  * Cross-program invocation examples.

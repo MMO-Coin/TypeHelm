@@ -27,8 +27,8 @@ export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
 cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 ```
 
-TypeSOL looks in `~/.local/share/solana/install/active_release/bin/platform-tools-sdk/sbf` and next to
-`cargo-build-sbf` on PATH; set `TYPESOL_SBF_SDK` to a `platform-tools-sdk/sbf` directory otherwise. On Linux arm64 see
+TypeHelm looks in `~/.local/share/solana/install/active_release/bin/platform-tools-sdk/sbf` and next to
+`cargo-build-sbf` on PATH; set `TYPEHELM_SBF_SDK` to a `platform-tools-sdk/sbf` directory otherwise. On Linux arm64 see
 [Linux arm64: the Agave installer fails with a 404](#linux-arm64-the-agave-installer-fails-with-a-404).
 
 ### `cargo-build-sbf: command not found` right after installing
@@ -49,14 +49,14 @@ linker script, as the `--docker` image takes them), `typehelm build` and LiteSVM
 these commands there (they need `curl` and `bzip2`):
 
 ```sh
-mkdir -p "$HOME/.local/share/typesol-sdk/sbf/dependencies/platform-tools"
+mkdir -p "$HOME/.local/share/typehelm-sdk/sbf/dependencies/platform-tools"
 # About 215 MB, for the C headers and linker script of the SDK only:
-curl -sSfL https://github.com/anza-xyz/agave/releases/download/v3.1.10/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar -xj -C "$HOME/.local/share/typesol-sdk" --strip-components=3 solana-release/bin/platform-tools-sdk/sbf/c
+curl -sSfL https://github.com/anza-xyz/agave/releases/download/v3.1.10/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar -xj -C "$HOME/.local/share/typehelm-sdk" --strip-components=3 solana-release/bin/platform-tools-sdk/sbf/c
 # About 515 MB, 1.6 GB unpacked, and quiet for a minute or two:
-curl -sSfL https://github.com/anza-xyz/platform-tools/releases/download/v1.52/platform-tools-linux-aarch64.tar.bz2 | tar -xj -C "$HOME/.local/share/typesol-sdk/sbf/dependencies/platform-tools"
-touch "$HOME/.local/share/typesol-sdk/sbf/dependencies/platform-tools-v1.52.md"
+curl -sSfL https://github.com/anza-xyz/platform-tools/releases/download/v1.52/platform-tools-linux-aarch64.tar.bz2 | tar -xj -C "$HOME/.local/share/typehelm-sdk/sbf/dependencies/platform-tools"
+touch "$HOME/.local/share/typehelm-sdk/sbf/dependencies/platform-tools-v1.52.md"
 # Add this line to ~/.profile too, for new shells:
-export TYPESOL_SBF_SDK="$HOME/.local/share/typesol-sdk/sbf"
+export TYPEHELM_SBF_SDK="$HOME/.local/share/typehelm-sdk/sbf"
 ```
 
 Deploying needs the Solana CLI: deploy from macOS or Linux x86_64, or build the Agave CLI from source
@@ -64,20 +64,20 @@ Deploying needs the Solana CLI: deploy from macOS or Linux x86_64, or build the 
 
 ### Windows
 
-Not tested; use WSL2 with the Linux Agave CLI.
+Use WSL2 with the Linux Agave CLI for the full test suite. The native Windows v1.52 archive lacks the SBPF C libraries, and LiteSVM 1.6.1 has no Windows binding.
 
 ### Node errors such as `ERR_UNKNOWN_FILE_EXTENSION` or `ERR_REQUIRE_ESM`
 
 Use Node.js 22.12 or newer.
 
-### "warning: this build uses clang … TypeSOL is tested with clang 20.1.7-rust-dev …"
+### "warning: this build uses clang … TypeHelm is tested with clang 20.1.7-rust-dev …"
 
 The active platform-tools are not the ones the release is tested with (platform-tools v1.52, from Agave 3.1.10). The
-build goes on, but the C TypeSOL generates is only checked against that clang: another one can compile it to other
+build goes on, but the C TypeHelm generates is only checked against that clang: another one can compile it to other
 bytes, and what the C relies on includes backend details (how the SBF backend passes struct arguments was behind a
 defect fixed after 0.43.0). Install the tested ones with `cargo-build-sbf --install-only --force-tools-install
 --tools-version v1.52`; `typehelm doctor` shows which are active. In CI, `--toolchain-strict` (or
-`TYPESOL_TOOLCHAIN=strict`) turns the warning into an error.
+`TYPEHELM_TOOLCHAIN=strict`) turns the warning into an error.
 
 ## Writing and running a program
 
@@ -86,7 +86,7 @@ defect fixed after 0.43.0). Install the tested ones with `cargo-build-sbf --inst
 The compiler adds a `hint:` line under TypeScript's message where TypeScript's own advice points the wrong way for a
 program (and for a global a program does not have, such as `console` or `process`, says so in place of TypeScript's
 advice to add a library). The usual ones: integers are `bigint` (`1n`, `u64` parameters, not `number`); `require`,
-`log`, `min`, `max`, `fixedArray`, the types (`Signer`, `Mut`, …) and the integer casts are imported from `"typesol"` (a
+`log`, `min`, `max`, `fixedArray`, the types (`Signer`, `Mut`, …) and the integer casts are imported from `"typehelm"` (a
 cast such as `u64(x)` without `type`: `import { u64 }`); arrays are read with `.get(i)` and written with `.set(i, v)`;
 an account you change is a `Mut<T>` parameter; the time is `now()`, not `Date.now()`; there is no `async`, `try`,
 `throw` or `class`. The full list of what the subset covers is in [language.md](language.md).
@@ -162,7 +162,7 @@ of one 256 KiB stack, and past it the program fails with an access violation. Af
 deepest path from the program's own code (its calls and the frame each function reserves, so a helper clang inlined
 counts in its caller) and refuses a program whose deepest path is over 262,144 bytes. The message lists the path with
 each function's frame. Shorten it: keep large values in account data or on the heap, or call the helpers with large
-frames one after another rather than from each other. (An indirect call, which TypeSOL does not generate, cannot be
+frames one after another rather than from each other. (An indirect call, which TypeHelm does not generate, cannot be
 followed: a program with one is refused with a request to report it.)
 
 ### "… a call passes arguments on the stack past the end of the 4096-byte frame of SBPF v0"
@@ -203,7 +203,7 @@ validator, clients read the IDL file the build writes (`target/<name>/<name>.jso
 
 ### `typehelm verify` says MISMATCH
 
-First make sure the same sources (imports included), TypeSOL version and SBPF version are used. Then the toolchain:
+First make sure the same sources (imports included), compiler version and SBPF version are used. Then the toolchain:
 verify prints the rebuild's clang and platform-tools, and the deployed build's when a `<name>.build.json` describes the
 deployed bytes (`--manifest <file>`, one next to a given `.so`, or the local build's). A program on chain carries no
 such record, so keep the build manifest of every deployment.
@@ -244,9 +244,9 @@ blocks raw.githubusercontent.com), pass the record yourself with `--release-reco
 checkout, or choose a version the package records with `--typesol-version`. HTTP 404 means the repository has no record
 for that version: check that it is a released version. 0.42.0 and earlier have no record.
 
-### `this project installs typesol X …, but this is typesol Y`
+### `this project installs typehelm X …, but this is typehelm Y`
 
-A `typesol` other than the project's ran `--docker`. Run the project's own (`npx --no-install typesol …`), or say which
+A `typehelm` other than the project's ran `--docker`. Run the project's own (`npx --no-install typehelm …`), or say which
 version to use with `--typesol-version`.
 
 ### `the container build failed … the container sees only <dir>`

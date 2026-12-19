@@ -1,10 +1,12 @@
 # Case study: porting Anchor's escrow
 
+> This case study records the upstream TypeSOL work. The links below point to the code maintained in TypeHelm.
+
 This page follows one complete Anchor program into TypeSOL: the token escrow from
 [solana-developers/program-examples](https://github.com/solana-developers/program-examples/tree/de090195e4de698e150572c4f886c333323a64a5/tokens/escrow/anchor)
 (`tokens/escrow`, commit `de09019`). It shows the original and the port side by side, what changed, how the two were
 checked against each other, where they still differ, and what the port costs to run. The port is
-[`showcase/program-examples/tokens/escrow.ts`](https://github.com/typesol-lang/typesol/blob/main/showcase/program-examples/tokens/escrow.ts); [Migrate from Anchor](migrate-from-anchor.md) is the
+[`showcase/program-examples/tokens/escrow.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/program-examples/tokens/escrow.ts); [Migrate from Anchor](migrate-from-anchor.md) is the
 general reference.
 
 ## The program
@@ -160,13 +162,13 @@ tokenProgram.closeAccount(vault, maker, offer, ["offer", maker.key, offer.id, of
 | `ErrorCode::CustomError` (unused upstream) | `enum ErrorCode`, the same code 6000 |
 
 Nothing in the program needed a construct TypeSOL lacks, and every account constraint has its TypeSOL form; the port
-is marked PORTED in [the ports table](https://github.com/typesol-lang/typesol/blob/main/showcase/program-examples/README.md).
+is marked PORTED in [the ports table](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/program-examples/README.md).
 
 ## Same inputs, same results
 
 Two independent checks run the original and the port against each other.
 
-- **The port's own test** ([`showcase/test/porting/ports-tokens.test.ts`](https://github.com/typesol-lang/typesol/blob/main/showcase/test/porting/ports-tokens.test.ts)) runs the upstream flow with SPL
+- **The port's own test** ([`showcase/test/porting/ports-tokens.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/test/porting/ports-tokens.test.ts)) runs the upstream flow with SPL
   Token mints and again with Token-2022 mints: make, take (creating the taker's and the maker's missing token accounts),
   make again, a refund attempt by someone other than the maker, and the refund. It checks balances, the decoded offer
   and that offer and vault are closed.
@@ -214,13 +216,13 @@ with their Solscan links in the [performance report](https://typesol.com/report/
 
 The steps this port followed, in order:
 
-1. Generate the skeleton from the Anchor IDL: `npx @typesol/cli port target/idl/escrow.json --out programs/escrow.ts`. It
+1. Generate the skeleton from the Anchor IDL: `npx --no-install typehelm port target/idl/escrow.json --out programs/escrow.ts`. It
    keeps instruction names, discriminators, account order and error codes.
 2. Turn each `#[account(...)]` into the parameter's type, using the table above and
    [Accounts and constraints](migrate-from-anchor.md#accounts-and-constraints). Keep the account order: it is the
    wire format.
 3. Port the bodies. Helpers like `transfer_tokens` usually disappear into one call; `signer_seeds` arrays become the
    last argument of the CPI.
-4. Run the upstream test flow against the port with `typesol/testing`, including the failure paths, and compare the
+4. Run the upstream test flow against the port with `typehelm/testing`, including the failure paths, and compare the
    decoded accounts.
 5. Compare the IDLs, and check the error codes your clients match on (the table above shows how they can differ).

@@ -26,6 +26,7 @@ const DOCS: [string, string, string][] = [
   ["docs/glossary.md", "glossary", "the Solana and TypeHelm terms the guide uses, one paragraph each"],
   ["docs/errors.md", "errors", "the error codes a program fails with"],
   ["docs/test-your-program.md", "test-your-program", "tests with typehelm/testing in LiteSVM"],
+  ["docs/migration.md", "migration", "moving an existing TypeSOL project to TypeHelm"],
   ["docs/cli.md", "cli", "the typehelm commands"],
   ["docs/client.md", "client", "the typed client every build writes"],
   ["docs/migrate-from-anchor.md", "migrate-from-anchor", "each Anchor construct and its TypeHelm form"],

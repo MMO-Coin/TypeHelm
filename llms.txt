@@ -22,6 +22,7 @@ The rules and the whole reference in one file: https://github.com/MMO-Coin/TypeH
 - [glossary](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/glossary.md): the Solana and TypeHelm terms the guide uses, one paragraph each
 - [errors](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/errors.md): the error codes a program fails with
 - [test-your-program](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/test-your-program.md): tests with typehelm/testing in LiteSVM
+- [migration](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/migration.md): moving an existing TypeSOL project to TypeHelm
 - [cli](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/cli.md): the typehelm commands
 - [client](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/client.md): the typed client every build writes
 - [migrate-from-anchor](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/migrate-from-anchor.md): each Anchor construct and its TypeHelm form

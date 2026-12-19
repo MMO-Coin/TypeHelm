@@ -1,9 +1,9 @@
 /**
- * TypeSOL language surface.
+ * TypeHelm language surface.
  *
- * These declarations exist so TypeSOL sources typecheck under plain `tsc` and get
- * editor completion. They have no runtime: the TypeSOL compiler reads the source,
- * enforces the TypeSOL subset, and emits a native Solana SBF program.
+ * These declarations exist so TypeHelm sources typecheck under plain `tsc` and get
+ * editor completion. They have no runtime: the TypeHelm compiler reads the source,
+ * enforces the TypeHelm subset, and emits a native Solana SBF program.
  *
  * Integer types are all `bigint` to TypeScript. The compiler tracks the declared
  * width itself, rejects `number`, and checks every arithmetic operation for
@@ -1226,7 +1226,7 @@ export type MintOf<A, AuthorityParam extends string, FreezeAuthorityParam extend
   readonly __mintOf?: [AuthorityParam, FreezeAuthorityParam, TokenProgramParam];
 };
 /**
- * Anchor's `dup`: this writable account may be the same account as another writable parameter (TypeSOL refuses that
+ * Anchor's `dup`: this writable account may be the same account as another writable parameter (TypeHelm refuses that
  * otherwise, 2040). Both are read and written in place, so a write through one is seen through the other: read
  * what you need before writing. Not for accounts that are created, closed or `@layout borsh` (a close destination may be one: it receives the rent through either).
  */
@@ -2316,7 +2316,7 @@ export declare function hex(literal: string): Bytes;
  * Instruction data pieces, Borsh-encoded: integers little-endian at their declared width, booleans 1 byte,
  * Pubkeys/Hashes 32 bytes, strings u32 length + UTF-8, Options a tag byte + value, structs and FixedArrays
  * their fixed layout, unit enum values 1 byte, data enums as Borsh enums, Vec arguments u32 length + elements.
- * (`number` is there for unit enum values such as `Color.Red`; TypeSOL integers are bigints.)
+ * (`number` is there for unit enum values such as `Color.Red`; TypeHelm integers are bigints.)
  */
 export type CpiData = bigint | boolean | Pubkey | Hash | string | null | Bytes | object | number;
 
@@ -2504,7 +2504,7 @@ export declare function panic(message?: string | null, location?: string): never
  * remainder with a divisor of zero", "attempt to negate with overflow", "attempt to divide with overflow", "attempt to
  * shift left / right with overflow" for a shift amount past the width), as `panic` logs (see `PANIC_STYLE`), instead
  * of failing with 5100 / 5101. Only the operators written inside it, not the helpers it calls; u256 arithmetic, `**`,
- * `mulDiv`, casts and the bits `<<` loses keep TypeSOL's failures (Rust checks them otherwise, or with other messages); an inner `panicsAt`
+ * `mulDiv`, casts and the bits `<<` loses keep TypeHelm's failures (Rust checks them otherwise, or with other messages); an inner `panicsAt`
  * gives its own operators their own location. As a statement it takes an assignment: `panicsAt(loc, total += fee);`.
  */
 export declare function panicsAt<T>(location: string, value: T): T;

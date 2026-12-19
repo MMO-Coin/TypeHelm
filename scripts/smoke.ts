@@ -1,8 +1,8 @@
 /**
  * Deploy the three examples (and the language fixture) to a real cluster and drive each one end to end.
  *
- *   TYPESOL_NETWORK=localnet|devnet TYPESOL_RPC_URL=<http rpc> TYPESOL_DEPLOYER=<keypair.json> \
- *     TYPESOL_SOLANA_CONFIG=<cli config> node scripts/smoke.ts
+ *   TYPEHELM_NETWORK=localnet|devnet TYPEHELM_RPC_URL=<http rpc> TYPEHELM_DEPLOYER=<keypair.json> \
+ *     TYPEHELM_SOLANA_CONFIG=<cli config> node scripts/smoke.ts
  *
  * Re-running reuses programs already deployed under target/<network>/<name>-keypair.json.
  * Run `pnpm build` first; this imports the compiled compiler from dist/.
@@ -53,22 +53,22 @@ import { loadOrCreateKeypair } from "../dist/keys.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const env = (k: string) => {
-  const v = process.env[k];
+  const v = process.env[k] ?? process.env[k.replace(/^TYPEHELM_/, "TYPESOL_")];
   if (!v) throw new Error(`${k} is required`);
   return v;
 };
-const rpc = createSolanaRpc(env("TYPESOL_RPC_URL"));
-const cliConfig = env("TYPESOL_SOLANA_CONFIG");
-const deployer = await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(env("TYPESOL_DEPLOYER"), "utf8"))));
+const rpc = createSolanaRpc(env("TYPEHELM_RPC_URL"));
+const cliConfig = env("TYPEHELM_SOLANA_CONFIG");
+const deployer = await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(env("TYPEHELM_DEPLOYER"), "utf8"))));
 const SYSTEM = address("11111111111111111111111111111111");
 const TOKEN = address("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 
-const network = env("TYPESOL_NETWORK");
-if (network !== "localnet" && network !== "devnet") throw new Error("TYPESOL_NETWORK must be localnet or devnet");
+const network = env("TYPEHELM_NETWORK");
+if (network !== "localnet" && network !== "devnet") throw new Error("TYPEHELM_NETWORK must be localnet or devnet");
 const genesis = await rpc.getGenesisHash().send();
 const DEVNET_GENESIS = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
 if (network === "devnet" && genesis !== DEVNET_GENESIS) throw new Error("RPC is not devnet");
-if (network === "localnet" && genesis === DEVNET_GENESIS) throw new Error("TYPESOL_NETWORK=localnet but the RPC is devnet");
+if (network === "localnet" && genesis === DEVNET_GENESIS) throw new Error("TYPEHELM_NETWORK=localnet but the RPC is devnet");
 console.log(`network ${network}  genesis ${genesis}`);
 
 interface Program {
@@ -608,20 +608,19 @@ assert(bestAsk.returnData?.readBigUInt64LE() === 103n, "best ask is the partly f
 
 {
   // ---- oracles from validator fixtures (scripts/localnet.sh) ----------------------------------
-  if (process.env.TYPESOL_PYTH && process.env.TYPESOL_SWITCHBOARD) {
+  const pyth = process.env.TYPEHELM_PYTH ?? process.env.TYPESOL_PYTH;
+  const switchboard = process.env.TYPEHELM_SWITCHBOARD ?? process.env.TYPESOL_SWITCHBOARD;
+  if (pyth && switchboard) {
     console.log("\noracles (fixture accounts)");
     const oracles = await deploy("oracles", path.join(ROOT, "test/fixtures/oracles.ts"));
     const px = await sendWithLogs("pythPrice", [
-      ix(oracles, "pyth_usd", { feed_id: [...Buffer.alloc(32, 0xef)], max_age: new BN(3600) }, [{ address: address(process.env.TYPESOL_PYTH) }]),
+      ix(oracles, "pyth_usd", { feed_id: [...Buffer.alloc(32, 0xef)], max_age: new BN(3600) }, [{ address: address(pyth) }]),
     ]);
     assert(px.returnData?.readBigInt64LE() === 15_012_345_678n, "Pyth price");
     const sbv = await sendWithLogs("switchboardValue", [
-      ix(
-        oracles,
-        "sb_value",
-        { expected: { toBuffer: () => Buffer.from(key(address(process.env.TYPESOL_SWITCHBOARD!))) }, max_stale_slots: new BN(1_000_000) },
-        [{ address: address(process.env.TYPESOL_SWITCHBOARD) }],
-      ),
+      ix(oracles, "sb_value", { expected: { toBuffer: () => Buffer.from(key(address(switchboard))) }, max_stale_slots: new BN(1_000_000) }, [
+        { address: address(switchboard) },
+      ]),
     ]);
     assert(sbv.returnData?.readBigInt64LE() === 1_234_567_891n, "Switchboard value at 6 decimals");
   }

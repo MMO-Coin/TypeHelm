@@ -7,7 +7,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { changelogDate, compareFiles, describeTarball, parseRecord, readTar, verifyProblems, versionProblem } from "../../scripts/release-check.ts";
+import {
+  releasePackage,
+  changelogDate,
+  compareFiles,
+  describeTarball,
+  parseRecord,
+  readTar,
+  verifyProblems,
+  versionProblem,
+} from "../../scripts/release-check.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SCRIPT = path.join(ROOT, "scripts/release-check.ts");
@@ -43,6 +52,16 @@ function tar(files: Record<string, string>): Buffer {
 }
 
 describe("release check", () => {
+  it("separates TypeHelm releases from immutable TypeSOL records", () => {
+    expect(releasePackage("0.51.0")).toBe("@typesol/cli");
+    expect(releasePackage("1.2.3")).toBe("@typehelm/cli");
+    for (const flags of [["--lock"], ["--verify", "--write", "--shasum", "bad"]]) {
+      const r = spawnSync(process.execPath, [SCRIPT, "0.51.0", ...flags], { encoding: "utf8" });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/Reserved TypeSOL version|read-only/);
+    }
+  });
+
   it("checks package.json's version against the tag", () => {
     expect(versionProblem('{"version":"0.44.0"}', "0.44.0")).toBeUndefined();
     expect(versionProblem('{"version":"0.43.0"}', "0.44.0")).toBe('package.json has version "0.43.0", the tag is v0.44.0');
@@ -115,7 +134,7 @@ describe("release check", () => {
     expect(bad.stdout).toContain(`shasum: published ${"0".repeat(40)}, recorded ${SHASUM_0_43_0}`);
     const none = spawnSync("node", [SCRIPT, "9.9.9", "--verify", "--shasum", SHASUM_0_43_0], { encoding: "utf8" });
     expect(none.status).toBe(1);
-    expect(none.stderr.replaceAll("\\", "/")).toMatch(/releases\/9\.9\.9\.json does not exist/);
+    expect(none.stderr.replaceAll("\\", "/")).toMatch(/releases\/typehelm\/9\.9\.9\.json does not exist/);
     expect(spawnSync("node", [SCRIPT], { encoding: "utf8" }).stderr).toMatch(/usage: node scripts\/release-check\.ts <version>/);
   });
 });

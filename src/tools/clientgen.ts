@@ -692,7 +692,7 @@ function generate(idl: ClientIdl, opts: { address?: string }): ClientGenResult {
   const programAddress = opts.address ?? idl.address;
   idl = monomorphize(idl);
   if (!programAddress) throw new ClientIdlError("the IDL has no program address; pass one");
-  const typesol = idl.metadata?.description === "Built with TypeSOL";
+  const typesol = idl.metadata?.description === "Built with TypeHelm" || idl.metadata?.description === "Built with TypeSOL";
   const defs = new Map((idl.types ?? []).map((t) => [t.name, t]));
   const notes: string[] = [];
   const names = new Names();

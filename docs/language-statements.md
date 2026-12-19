@@ -1,6 +1,6 @@
 # Statements and functions
 
-TypeSOL uses TypeScript's syntax and accepts a subset of its statements and expressions. This page lists exactly which:
+TypeHelm uses TypeScript's syntax and accepts a subset of its statements and expressions. This page lists exactly which:
 declarations, assignment, control flow, functions and closures, and, at the end, [what is refused](#what-is-refused)
 with the message each refusal gives. Part of the [language guide](language.md).
 
@@ -26,7 +26,7 @@ Everything else is refused at compile time with a message saying what to write i
 ## Declarations
 
 ```ts
-import { type Mut, type u64, type u8 } from "typesol";
+import { type Mut, type u64, type u8 } from "typehelm";
 
 export interface Counter {
   count: u64;
@@ -67,12 +67,12 @@ read-only; copy the value into a local first`), and so are helper parameters (se
 
 Compound assignments (`+=`, `-=`, `*=`, `/=`, `%=`, `**=`, `&=`, `|=`, `^=`, `<<=`, `>>=`) and `++` / `--` are
 checked like the operators they stand for. All of them are statements: used as a value (`const y = x++`, `f(x += 1n)`)
-they are refused (`x++ is a statement in TypeSOL, not a value: …`).
+they are refused (`x++ is a statement in TypeHelm, not a value: …`).
 
 ### Logical assignment
 
 ```ts
-import { type Mut, type Option, type u64 } from "typesol";
+import { type Mut, type Option, type u64 } from "typehelm";
 
 export interface Prefs {
   seen: boolean;
@@ -95,7 +95,7 @@ export function touch(prefs: Mut<Prefs>, now: boolean): void {
   struct, a list element's field), as JavaScript runs them: the place is found once, its value read, and only when it
   decides so (false for `||=`, true for `&&=`, empty for `??=`) is `v` evaluated and written. Otherwise `v` does not
   run and nothing is written.
-- `||=` and `&&=` take booleans. On an integer, JavaScript would test for `0n`, which TypeSOL does not do implicitly:
+- `||=` and `&&=` take booleans. On an integer, JavaScript would test for `0n`, which TypeHelm does not do implicitly:
   `||= works on booleans; on u64 JavaScript would test for 0n: write if (…) x = …`.
 - `??=` takes an `Option` (of an integer, boolean, `Pubkey`, struct or array; `acct.home ??= { x, y }` writes the
   whole struct). On anything else it is refused (`??= needs an Option on the left (u64 is never null): …`).
@@ -103,7 +103,7 @@ export function touch(prefs: Mut<Prefs>, now: boolean): void {
 ### Copies and references
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 
 export interface Point {
   x: u64;
@@ -136,7 +136,7 @@ export function edit(shape: Mut<Shape>): void {
 - **A spread copies.** `{ ...p, x: 1n }` copies p's fields at its place in the literal, as `field: p.field` entries
   would ([structs](language-types.md#spreads-in-struct-literals)). A field holding a struct, list or data enum must
   be given after the spread (`pos: { ...p.pos }`): JavaScript would share that nested object between the two values,
-  which TypeSOL, copying, could not.
+  which TypeHelm, copying, could not.
 - **A reference cannot outlive what it names.** Replacing the referenced place (`book.bids.set(i, …)`, `pop()`,
   `clear()`, `acct.p = …`) while the reference is still used afterwards is a compile error, because JavaScript would
   keep the old object: `"q" still refers to a.home; replacing it here would change what "q" reads (in JS it keeps the
@@ -168,7 +168,7 @@ export function edit(shape: Mut<Shape>): void {
 ## Conditions
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 
 export interface Tier {
   level: u64;
@@ -195,7 +195,7 @@ a list's `.length` and elements, or two accounts' `.key`. Comparing an Option wi
 ## Loops
 
 ```ts
-import { type FixedArray, type Mut, type u64, type Vec } from "typesol";
+import { type FixedArray, type Mut, type u64, type Vec } from "typehelm";
 
 export interface Book {
   levels: FixedArray<u64, 8>;
@@ -239,7 +239,7 @@ export function tally(book: Mut<Book>, extra: Vec<u64>, n: u64): void {
 - There is no iteration limit: loops are bounded by the transaction's compute budget.
 
 ```ts
-import { type u64 } from "typesol";
+import { type u64 } from "typehelm";
 
 export function firstPair(n: u64, target: u64): u64 {
   let found = 0n;
@@ -264,7 +264,7 @@ export function firstPair(n: u64, target: u64): u64 {
 ## switch
 
 ```ts
-import { type Mut, type u128, type u64 } from "typesol";
+import { type Mut, type u128, type u64 } from "typehelm";
 
 export enum Side {
   Bid,
@@ -307,7 +307,7 @@ members`). A `switch` on a string is refused (`switch works on integers and enum
 ## Destructuring
 
 ```ts
-import { type Account, type Mut, type Pubkey, type Signer, type u64, require } from "typesol";
+import { type Account, type Mut, type Pubkey, type Signer, type u64, require } from "typehelm";
 
 export interface Point {
   x: u64;
@@ -339,7 +339,7 @@ findProgramAddressWithBump(seeds, program)` ([PDAs](language-pdas.md#deriving-ad
 ## Helpers
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 
 export interface Fee {
   numerator: u64;
@@ -390,7 +390,7 @@ A helper is a function that is not exported (and every function of an imported f
 
 ### How arguments are passed
 
-TypeSOL keeps JavaScript's meaning (a callee cannot change the caller's values unless it is given the place to change)
+TypeHelm keeps JavaScript's meaning (a callee cannot change the caller's values unless it is given the place to change)
 while passing large values by pointer:
 
 - Struct, list and data-enum parameters are read-only, passed by pointer. Writing to one is refused: `helper parameters
@@ -425,7 +425,7 @@ of its caller) and for explicit control. `/** @inline */` on a helper keeps the 
 still keep it out of line on its own); a helper is not both.
 
 ```ts
-import { type Mut, type u64, fixedArray } from "typesol";
+import { type Mut, type u64, fixedArray } from "typehelm";
 
 export interface Out {
   v: u64;
@@ -445,7 +445,7 @@ export function run(out: Mut<Out>): void {
 ### Inout parameters
 
 ```ts
-import { type FixedVec, type Inout, type Mut, type u64 } from "typesol";
+import { type FixedVec, type Inout, type Mut, type u64 } from "typehelm";
 
 export interface Recorder {
   count: u64;
@@ -505,7 +505,7 @@ shares an object passed to a function.
 ## Arrow functions and closures
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 
 export interface Sum {
   total: u64;
@@ -545,7 +545,7 @@ export function collect(sum: Mut<Sum>, a: u64, b: u64): void {
 ### Functions as arguments
 
 ```ts
-import { type Mut, type u64 } from "typesol";
+import { type Mut, type u64 } from "typehelm";
 
 export interface Out {
   v: u64;
@@ -575,7 +575,7 @@ bound from the call, its accounts the caller's).
 ### Generic helpers
 
 ```ts
-import { type Mut, type u8, u64 } from "typesol";
+import { type Mut, type u8, u64 } from "typehelm";
 
 export interface Point {
   x: u64;
@@ -675,7 +675,7 @@ may gain a hint line.
 | helpers without a return type | `function h(x: u64) { return x; }` | helper functions need an explicit return type (void, an integer, boolean, Pubkey or a struct) |
 | namespaces | `namespace N { export const x = 1n; }` | namespaces are not supported: use separate files and import from them |
 | npm and Node.js imports | `import { x } from "lodash";` | only imports from "typehelm", "typesol" and relative program files ("./math") are allowed, got "lodash" |
-| default and namespace imports | `import * as ts from "typesol";` | use named imports: import { ... } from "typesol" |
+| default and namespace imports | `import * as ts from "typehelm";` | use named imports: import { ... } from "typehelm" |
 | `console` | `console.log("x");` | 'console' does not exist in a Solana program … hint: a program writes logs with log("…") from "typesol" |
 | `Math` | `const m = Math.max(1, 2);` | unsupported call: Math.max; use max(a, b) |
 | `BigInt` | `b.value = BigInt(5);` | unsupported call: BigInt; use u64(x) or another integer cast |

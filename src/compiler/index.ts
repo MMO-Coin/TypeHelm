@@ -54,6 +54,8 @@ export function generate(entry: string, opts: EmitOptions = {}): Generated {
 export interface BuildManifest {
   program: string;
   compiler: string;
+  /** Older manifests predate the fork and have no package field. */
+  compilerPackage?: string;
   /** The first line of `clang --version`: the compiler of the generated C. */
   clang: string;
   /** The platform-tools version (`v1.52`), when the SDK's layout tells it for sure (from 0.44.0). */
@@ -225,6 +227,7 @@ export function build(
   const manifest: BuildManifest = {
     program: gen.model.name,
     compiler: COMPILER_VERSION,
+    compilerPackage: "@typehelm/cli",
     clang: toolchain.clang,
     ...(toolchain.platformTools ? { platformTools: toolchain.platformTools } : {}),
     host: { os: process.platform, arch: process.arch },
@@ -255,12 +258,12 @@ function decodeSource(b: Buffer): string {
 export const COMPILER_VERSION: string = (createRequire(import.meta.url)("../../package.json") as { version: string }).version;
 
 /** A build's toolchain in one line: `clang 20.1.7-rust-dev (…), platform-tools v1.52, darwin-arm64, TypeSOL 0.44.0`. */
-export function describeToolchain(m: Pick<BuildManifest, "clang" | "platformTools" | "host" | "compiler" | "container">): string {
+export function describeToolchain(m: Pick<BuildManifest, "clang" | "platformTools" | "host" | "compiler" | "compilerPackage" | "container">): string {
   return [
     shortClang(m.clang),
     `platform-tools ${m.platformTools ?? "unknown"}`,
     m.host ? `${m.host.os}-${m.host.arch}` : "host unknown",
-    `TypeSOL ${m.compiler}`,
+    `${m.compilerPackage === "@typehelm/cli" && !m.container ? "TypeHelm" : "TypeSOL"} ${m.compiler}`,
     ...(m.clang === TESTED_TOOLCHAIN.clang ? ["the tested toolchain"] : []),
     ...(m.container ? [`in the build container (Dockerfile ${m.container.dockerfile.slice(0, 12)}…)`] : []),
   ].join(", ");
@@ -269,7 +272,8 @@ export function describeToolchain(m: Pick<BuildManifest, "clang" | "platformTool
 /** What differs between two builds' toolchains and compilers (the fields both record), e.g. ["clang", "TypeSOL version"]. */
 export function toolchainDifferences(a: Partial<BuildManifest>, b: Partial<BuildManifest>): string[] {
   const out: string[] = [];
-  if (a.compiler !== b.compiler) out.push("TypeSOL version");
+  if (a.compilerPackage && b.compilerPackage && a.compilerPackage !== b.compilerPackage) out.push("compiler package");
+  if (a.compiler !== b.compiler) out.push(a.compilerPackage || b.compilerPackage ? "compiler version" : "TypeSOL version");
   if (a.clang !== b.clang) out.push("clang");
   if (a.platformTools && b.platformTools && a.platformTools !== b.platformTools) out.push("platform-tools");
   if (a.typescript !== b.typescript) out.push("TypeScript");

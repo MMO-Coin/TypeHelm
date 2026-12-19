@@ -14,7 +14,7 @@ import {
   i64,
   require,
   u64,
-} from "typesol";
+} from "typehelm";
 
 /** Nested structs, fixed strings, local arrays, events and return data in one program. */
 export interface Point {

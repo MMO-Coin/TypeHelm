@@ -1,6 +1,6 @@
 # Glossary
 
-The Solana and TypeSOL terms the [language guide](language.md) uses, one paragraph each, with the page that uses them
+The Solana and TypeHelm terms the [language guide](language.md) uses, one paragraph each, with the page that uses them
 most. Solana's own documentation covers the chain in depth: [solana.com/docs/core](https://solana.com/docs/core).
 
 ## Account
@@ -33,7 +33,7 @@ computes it, and closing the account returns it. See [creating accounts](languag
 
 ## Discriminator
 
-The first 8 bytes of an account of a TypeSOL or Anchor program (sha256("account:<Name>")[..8]), which say which struct
+The first 8 bytes of an account of a TypeHelm or Anchor program (sha256("account:<Name>")[..8]), which say which struct
 it holds, and of an instruction's data (sha256("global:<name>")[..8]), which say which instruction it calls. See
 [account data](language-basics.md#account-data) and [instructions](language-basics.md#instructions).
 
@@ -83,7 +83,7 @@ Marked writable by the transaction, so its data or lamports may change. A `Mut<â
 
 ## Instruction
 
-A call to one program: the program id, the accounts it reads or writes and its data. A TypeSOL instruction is an
+A call to one program: the program id, the accounts it reads or writes and its data. A TypeHelm instruction is an
 exported function. See [instructions](language-basics.md#instructions).
 
 ## Transaction
@@ -100,12 +100,12 @@ accounts](language-accounts.md#remaining-accounts).
 ## Return data
 
 Up to 1,024 bytes an instruction leaves for its caller: another program reads them after the call, and a client from
-the transaction's simulation or metadata. A TypeSOL instruction that returns a value sends it this way. See [return
+the transaction's simulation or metadata. A TypeHelm instruction that returns a value sends it this way. See [return
 values](language-errors-events.md#return-values).
 
 ## Program id
 
-A program's address. `programId()` gives it in the program; `typesol.json` records it for each program of a project.
+A program's address. `programId()` gives it in the program; `typehelm.json` records it for each program of a project.
 
 ## ProgramData and upgrade authority
 
@@ -113,7 +113,7 @@ An upgradeable program (the BPF upgradeable loader's, which `solana program depl
 account at the program id, which points to a ProgramData account derived from it, and that ProgramData account, which
 holds the code, the slot of the last deploy and the upgrade authority. The upgrade authority is the key that may
 replace the code; `solana program set-upgrade-authority â€¦ --final` removes it, and the program can then never change.
-`typesol verify` prints it, and a `ProgramData` parameter reads it, to let only the deployer set a program up. See
+`typehelm verify` prints it, and a `ProgramData` parameter reads it, to let only the deployer set a program up. See
 [ProgramData](language-accounts.md#programdata) and [deploy to mainnet](mainnet.md).
 
 ## System Program
@@ -177,33 +177,33 @@ strings and vectors with a u32 length first. See [types](language-types.md).
 ## Zero-copy
 
 An account read in place, its bytes used as the struct, instead of being decoded into a copy (Anchor's
-`#[account(zero_copy)]` and `AccountLoader`, with bytemuck). TypeSOL reads every fixed-layout account in place;
+`#[account(zero_copy)]` and `AccountLoader`, with bytemuck). TypeHelm reads every fixed-layout account in place;
 `@serialization bytemuck` makes the IDL describe a struct as zero-copy, and such an account is checked as Anchor's
 `AccountLoader` checks it. See [zero-copy types](language-accounts.md#zero-copy-types-as-anchors-idl-describes-them).
 
 ## Anchor
 
 The most used Rust framework for Solana programs: its macros generate each instruction's account checks
-(`#[derive(Accounts)]`), account discriminators, error codes and an IDL. TypeSOL follows its conventions (the same
-discriminators, error numbers and IDL format), so Anchor clients and tools work with TypeSOL programs, and the guide
+(`#[derive(Accounts)]`), account discriminators, error codes and an IDL. TypeHelm follows its conventions (the same
+discriminators, error numbers and IDL format), so Anchor clients and tools work with TypeHelm programs, and the guide
 names the Anchor equivalent of each feature for readers who know it. Knowing Anchor is not needed. See [migrate from
 Anchor](migrate-from-anchor.md).
 
 ## IDL
 
 A JSON description of a program's instructions, accounts, types, events and errors, from which clients encode calls
-and decode accounts. A TypeSOL build writes one in Anchor's format. See [what the compiler
+and decode accounts. A TypeHelm build writes one in Anchor's format. See [what the compiler
 derives](language-basics.md#what-the-compiler-derives).
 
 ## SBF
 
-Solana's bytecode, which programs are compiled to. TypeSOL lowers a program to C and builds it with the platform-tools'
+Solana's bytecode, which programs are compiled to. TypeHelm lowers a program to C and builds it with the platform-tools'
 clang.
 
 ## Compute units
 
 What an instruction's work is measured in. A transaction gets 200,000 per instruction by default and at most 1,400,000
-at the time of writing; past its budget it fails. `typesol profile` shows where a program spends them. See [limits and
+at the time of writing; past its budget it fails. `typehelm profile` shows where a program spends them. See [limits and
 costs](language-basics.md#limits-and-costs).
 
 ## Next

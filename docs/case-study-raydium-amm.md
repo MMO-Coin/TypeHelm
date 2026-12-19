@@ -1,5 +1,7 @@
 # Case study: Raydium AMM v4
 
+> This case study records the upstream TypeSOL work. The links below point to the code maintained in TypeHelm.
+
 This page ports [Raydium AMM v4](https://github.com/raydium-io/raydium-amm), Raydium's original constant-product AMM,
 from `program/src` at d26944b (Apache-2.0). The port is checked against the binary that runs on mainnet as
 `675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8` (deployed in slot 445763204, dumped in slot 466115597), not a rebuild.
@@ -11,9 +13,9 @@ its own errors. The port keeps all of that.
 
 | File | Holds |
 | --- | --- |
-| [`raydium_amm.ts`](https://github.com/typesol-lang/typesol/blob/main/showcase/mainnet/raydium-amm/raydium_amm.ts) | the entrypoint (one `@fallback` over `instructionData()` and `remainingAccounts()`), every instruction, the token and system CPIs, the P&L calculation |
-| [`state.ts`](https://github.com/typesol-lang/typesol/blob/main/showcase/mainnet/raydium-amm/state.ts) | AmmInfo (752 bytes), TargetOrders, AmmConfig, Fees, the ray_log records, the 61 errors (codes 0–60) |
-| [`math.ts`](https://github.com/typesol-lang/typesol/blob/main/showcase/mainnet/raydium-amm/math.ts) | decimal normalization, the constant-product amounts, the exchange rates, with the original's panics at their places |
+| [`raydium_amm.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/mainnet/raydium-amm/raydium_amm.ts) | the entrypoint (one `@fallback` over `instructionData()` and `remainingAccounts()`), every instruction, the token and system CPIs, the P&L calculation |
+| [`state.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/mainnet/raydium-amm/state.ts) | AmmInfo (752 bytes), TargetOrders, AmmConfig, Fees, the ray_log records, the 61 errors (codes 0–60) |
+| [`math.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/mainnet/raydium-amm/math.ts) | decimal normalization, the constant-product amounts, the exchange rates, with the original's panics at their places |
 
 ## What is ported
 

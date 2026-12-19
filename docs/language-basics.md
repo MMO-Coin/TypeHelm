@@ -155,11 +155,11 @@ export function set(gauge: Mut<Gauge>, value: u64): void {
 }
 ```
 
-- `"typehelm"` provides the built-in types and functions. Legacy programs may still import `"typesol"`. Import types with `type`, and functions and constants without it.
+- `"typehelm"` provides the built-in types and functions. Legacy programs may still import `"typehelm"`. Import types with `type`, and functions and constants without it.
 - A cast is a function as well as a type: `u8(x)` converts, `x: u8` declares. Import `u8` without `type` when the
   code calls it; one import serves as both.
 - `import { … } from "./math"` imports another TypeHelm file of the program ([multiple files](#multiple-files)).
-- Nothing else can be imported: `only imports from "typehelm", "typesol" and relative program files ("./math") are allowed`.
+- Nothing else can be imported: `only imports from "typehelm", "typehelm" and relative program files ("./math") are allowed`.
   Imports must be named imports (`use named imports: import { ... } from "typehelm"`), not a default or namespace
   import. Names from `"typehelm"` may be renamed (`import { log as say }`); names from TypeHelm files may not.
 
@@ -412,5 +412,5 @@ TypeHelm sets one more: at most 32 accounts per instruction (5113), unless the p
 - [Types](language-types.md): integers, strings, enums, structs, options and lists.
 - [Statements and functions](language-statements.md): which TypeScript is TypeHelm.
 - [Accounts](language-accounts.md): account parameters and the checks they emit.
-- A complete program that moves tokens: [`examples/escrow.ts`](https://github.com/typesol-lang/typesol/blob/main/examples/escrow.ts), which `typehelm init my-app
+- A complete program that moves tokens: [`examples/escrow.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/examples/escrow.ts), which `typehelm init my-app
   --template escrow` scaffolds with its tests ([tokens](language-cpi.md#tokens)).

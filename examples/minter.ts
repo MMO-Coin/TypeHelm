@@ -13,7 +13,7 @@ import {
   AuthorityType,
   emit,
   require,
-} from "typesol";
+} from "typehelm";
 
 /**
  * A capped token issuer that works with both SPL Token and Token-2022 mints.

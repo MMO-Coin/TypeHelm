@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 208" role="img" aria-labelledby="title">
+  <title id="title">TypeHelm by MMO</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#102b43"/>
+      <stop offset="1" stop-color="#090e1b"/>
+    </linearGradient>
+    <linearGradient id="sail" x2=".3" y2="1">
+      <stop stop-color="#a1ffdf"/>
+      <stop offset="1" stop-color="#30cdba"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="208" rx="24" fill="url(#sky)"/>
+  <g transform="translate(126 104)">
+    <path fill="url(#sail)" d="M-63 -56H59L43 -30H10L-22 23H-53L-21 -30H-63Z"/>
+    <path fill="#7e98ff" d="M26 -18H54L28 25H0Z"/>
+    <path fill="#eef6ff" d="M-61 37H47L20 56H-39Z"/>
+  </g>
+  <g font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="225" y="124" font-size="80" font-weight="700" letter-spacing="-3" fill="#f4f8ff">TypeHelm</text>
+    <text x="888" y="113" text-anchor="end" font-size="22" font-weight="600" letter-spacing="3" fill="#8aeed5">BY MMO</text>
+  </g>
+</svg>

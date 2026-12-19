@@ -1,4 +1,4 @@
-import { type u64 } from "typesol";
+import { type u64 } from "typehelm";
 
 /** Shared helpers: imported by orderbook.ts. Exported functions in non-entry files are helpers, not instructions. */
 export enum Side {

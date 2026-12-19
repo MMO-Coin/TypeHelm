@@ -2,12 +2,12 @@
  * The release check: builds the npm tarball of a tagged release from a clean copy of the tag, and records what it
  * holds, so the tarball that is published is the one that was checked and anyone can compare it with the registry.
  *
- *   node scripts/release-check.ts 0.44.0                       check v0.44.0 and pack it → releases/0.44.0.json
- *   node scripts/release-check.ts 0.44.0 --tests               the same, with the test suite (long; off by default)
- *   node scripts/release-check.ts 0.44.0 --verify --registry   compare the record with `npm view … dist`
- *   node scripts/release-check.ts 0.44.0 --verify --shasum <sha1> [--integrity <sha512-…>]
- *   node scripts/release-check.ts 0.44.0 --verify --tarball <file.tgz> [--write]
- *   node scripts/release-check.ts 0.45.0 --lock                     write docker/deps/0.45.0.lock.json
+ *   node scripts/release-check.ts <version>                       check v<version> and pack it → releases/typehelm/<version>.json
+ *   node scripts/release-check.ts <version> --tests               the same, with the test suite (long; off by default)
+ *   node scripts/release-check.ts <version> --verify --registry   compare the record with `npm view … dist`
+ *   node scripts/release-check.ts <version> --verify --shasum <sha1> [--integrity <sha512-…>]
+ *   node scripts/release-check.ts <version> --verify --tarball <file.tgz> [--write]
+ *   node scripts/release-check.ts <version> --lock                     write docker/deps/typehelm/<version>.lock.json
  *
  * --lock writes the dependency lock of a version for the build container (docker/Dockerfile installs a version's npm
  * dependencies with `npm ci` from it, every package checked against its integrity): an npm lockfile (v3) of the
@@ -21,12 +21,12 @@
  * uncommitted or ignored can reach the package), runs `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm lint`
  * there, checks that package.json's version is the tag's and that CHANGELOG.md has its `## <version> — <date>`
  * section, then runs `npm pack`. It prints the tarball's path, size, sha1 shasum and sha512 integrity (what the
- * registry reports as dist.shasum and dist.integrity) and writes releases/<version>.json: those values, the tag's
+ * registry reports as dist.shasum and dist.integrity) and writes releases/typehelm/<version>.json: those values, the tag's
  * commit, every file of the package with its sha256, and the Node, pnpm and npm versions used. The tests are not run
  * unless --tests is given, because the documented release steps run them separately before tagging.
  *
- * --verify fetches nothing itself except with --registry (`npm view @typesol/cli@<version> dist --json`). With
- * --tarball (a downloaded tarball, e.g. from `npm pack @typesol/cli@<version>`) it also compares file by file, and
+ * --verify fetches nothing itself except with --registry (`npm view @typehelm/cli@<version> dist --json`). With
+ * --tarball (a downloaded tarball, e.g. from `npm pack @typehelm/cli@<version>`) it also compares file by file, and
  * --write stores that comparison in the record under "published". Exit 1 when anything differs.
  *
  * What is reproducible: npm pack writes every entry with a fixed date (1985-10-26) and a normalized mode, in a fixed
@@ -43,7 +43,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PACKAGE = "@typesol/cli";
+const PACKAGE = "@typehelm/cli";
 
 export interface PackedFile {
   /** The path inside the package (the tarball's `package/` prefix removed). */
@@ -197,11 +197,17 @@ export function parseRecord(text: string, version: string): ReleaseRecord {
   return r;
 }
 
-const recordPath = (version: string) => path.join(ROOT, "releases", `${version}.json`);
-const lockPath = (version: string, root = ROOT) => path.join(root, "docker/deps", `${version}.lock.json`);
+// The original Docker build reads only the upstream records in releases/.
+const legacyRecord = (version: string) => path.join(ROOT, "releases", `${version}.json`);
+const recordPath = (version: string) => path.join(ROOT, "releases/typehelm", `${version}.json`);
+
+export function releasePackage(version: string): string {
+  return existsSync(legacyRecord(version)) ? "@typesol/cli" : PACKAGE;
+}
+const lockPath = (version: string, root = ROOT) => path.join(root, "docker/deps/typehelm", `${version}.lock.json`);
 
 /** The name of a dependency lock's root package (what the container's package.json is called). */
-export const LOCK_ROOT = "typesol-build-deps";
+export const LOCK_ROOT = "typehelm-build-deps";
 
 /** The same object with its keys in order, as one string: two dependency maps compare as values. */
 const canonical = (o: Record<string, string> | undefined) => JSON.stringify(Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
@@ -250,7 +256,7 @@ export function generateLock(version: string, dependencies: Record<string, strin
   }
 }
 
-/** `--lock`: write docker/deps/<version>.lock.json from package.json (when it is that version) or the published package. */
+/** `--lock`: write docker/deps/typehelm/<version>.lock.json from package.json (when it is that version) or the published package. */
 function writeLock(version: string): void {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string; dependencies?: Record<string, string> };
   const fromHere = pkg.version === version;
@@ -272,12 +278,12 @@ function checkLock(src: string, version: string): void {
   const file = lockPath(version, src);
   if (!existsSync(file))
     throw new Error(
-      `docker/deps/${version}.lock.json is not in the tag: run \`node scripts/release-check.ts ${version} --lock\` and commit it with the release`,
+      `docker/deps/typehelm/${version}.lock.json is not in the tag: run \`node scripts/release-check.ts ${version} --lock\` and commit it with the release`,
     );
   const text = readFileSync(file, "utf8");
   const deps = (JSON.parse(readFileSync(path.join(src, "package.json"), "utf8")) as { dependencies?: Record<string, string> }).dependencies ?? {};
   const problems = lockProblems(text, deps);
-  if (problems.length) throw new Error(`docker/deps/${version}.lock.json: ${problems.join("; ")}`);
+  if (problems.length) throw new Error(`docker/deps/typehelm/${version}.lock.json: ${problems.join("; ")}`);
   // What the container does: npm ci from the lock, which checks every package against its integrity.
   const dir = mkdtempSync(path.join(os.tmpdir(), `typesol-lock-check-${version}-`));
   try {
@@ -291,7 +297,7 @@ function checkLock(src: string, version: string): void {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  console.log(`\ndocker/deps/${version}.lock.json: the package's dependencies, installed with every integrity checked`);
+  console.log(`\ndocker/deps/typehelm/${version}.lock.json: the package's dependencies, installed with every integrity checked`);
 }
 const run = (cmd: string, args: string[], cwd: string) => {
   console.log(`\n$ ${cmd} ${args.join(" ")}`);
@@ -303,7 +309,7 @@ const output = (cmd: string, args: string[], cwd = ROOT) => execFileSync(cmd, ar
 function check(version: string, opts: { tests: boolean; out?: string }): void {
   const tag = `v${version}`;
   const commit = output("git", ["rev-parse", "--verify", `${tag}^{commit}`]);
-  const work = mkdtempSync(path.join(os.tmpdir(), `typesol-release-${version}-`));
+  const work = mkdtempSync(path.join(os.tmpdir(), `typehelm-release-${version}-`));
   const src = path.join(work, "src");
   mkdirSync(src);
   try {
@@ -311,7 +317,9 @@ function check(version: string, opts: { tests: boolean; out?: string }): void {
     const archive = execFileSync("git", ["archive", "--format=tar", commit], { cwd: ROOT, maxBuffer: 1024 * 1024 * 1024 });
     const untar = spawnSync("tar", ["-x", "-C", src], { input: archive });
     if (untar.status !== 0) throw new Error(`could not unpack the archive of ${tag}: ${untar.stderr?.toString()}`);
-    const problem = versionProblem(readFileSync(path.join(src, "package.json"), "utf8"), version);
+    const packageText = readFileSync(path.join(src, "package.json"), "utf8");
+    if (JSON.parse(packageText).name !== PACKAGE) throw new Error("The tag does not contain the TypeHelm CLI");
+    const problem = versionProblem(packageText, version);
     if (problem) throw new Error(problem);
     const released = changelogDate(readFileSync(path.join(src, "CHANGELOG.md"), "utf8"), version);
     run("pnpm", ["install", "--frozen-lockfile"], src);
@@ -323,7 +331,7 @@ function check(version: string, opts: { tests: boolean; out?: string }): void {
     // prepack would only run `pnpm build` again (and print into the --json output); dist/ was just built from the tag.
     const packed = JSON.parse(output("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", work], src)) as { filename: string }[];
     const name = path.basename(packed[0]!.filename);
-    const outDir = path.resolve(opts.out ?? path.join(os.tmpdir(), `typesol-release-${version}`));
+    const outDir = path.resolve(opts.out ?? path.join(os.tmpdir(), `typehelm-release-${version}`));
     mkdirSync(outDir, { recursive: true });
     const tgzPath = path.join(outDir, name);
     renameSync(path.join(work, name), tgzPath);
@@ -364,13 +372,15 @@ function check(version: string, opts: { tests: boolean; out?: string }): void {
 }
 
 function verify(version: string, opts: { registry: boolean; shasum?: string; integrity?: string; tarball?: string; write: boolean }): number {
-  const file = recordPath(version);
+  const pkg = releasePackage(version);
+  const file = pkg === PACKAGE ? recordPath(version) : legacyRecord(version);
+  if (pkg !== PACKAGE && opts.write) throw new Error("Upstream release records are read-only");
   if (!existsSync(file)) throw new Error(`${path.relative(process.cwd(), file)} does not exist: run the check for ${version} first`);
   const record = parseRecord(readFileSync(file, "utf8"), version);
   let dist: { shasum?: string; integrity?: string } = { shasum: opts.shasum, integrity: opts.integrity };
   let files: FileComparison | undefined;
   let tarSha256: string | undefined;
-  if (opts.registry) dist = JSON.parse(output("npm", ["view", `${PACKAGE}@${version}`, "dist", "--json"])) as typeof dist;
+  if (opts.registry) dist = JSON.parse(output("npm", ["view", `${pkg}@${version}`, "dist", "--json"])) as typeof dist;
   if (opts.tarball) {
     const theirs = describeTarball(readFileSync(opts.tarball), path.basename(opts.tarball));
     dist = { shasum: theirs.tarball.shasum, integrity: theirs.tarball.integrity };
@@ -378,7 +388,7 @@ function verify(version: string, opts: { registry: boolean; shasum?: string; int
     files = compareFiles(record.files, theirs.files);
   }
   const problems = verifyProblems(record, dist);
-  console.log(problems.length ? `MISMATCH  ${PACKAGE}@${version}\n  ${problems.join("\n  ")}` : `match     ${PACKAGE}@${version}  ${record.tarball.shasum}`);
+  console.log(problems.length ? `MISMATCH  ${pkg}@${version}\n  ${problems.join("\n  ")}` : `match     ${pkg}@${version}  ${record.tarball.shasum}`);
   if (files) {
     console.log(
       `  files: ${files.same} the same, ${files.differ.length} differ, ${files.onlyHere.length} only here, ${files.onlyPublished.length} only published`,
@@ -422,6 +432,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       throw new Error(
         "usage: node scripts/release-check.ts <version> [--tests] [--out <dir>] | <version> --verify (--registry | --shasum … | --tarball …) | <version> --lock",
       );
+    if (releasePackage(version) !== PACKAGE && !args.includes("--verify"))
+      throw new Error("Reserved TypeSOL version. Use --verify to check its record or choose a new TypeHelm version.");
     if (args.includes("--lock")) writeLock(version);
     else if (args.includes("--verify"))
       process.exitCode = verify(version, {

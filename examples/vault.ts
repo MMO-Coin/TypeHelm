@@ -9,7 +9,7 @@ import {
   close,
   minimumBalance,
   require,
-} from "typesol";
+} from "typehelm";
 
 /** A personal SOL vault at PDA ["vault", owner]. Lamports above rent are the balance. */
 export interface Vault {

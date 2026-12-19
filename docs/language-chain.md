@@ -7,7 +7,7 @@ Part of the [language guide](language.md).
 ## Sysvars
 
 ```ts
-import { type Mut, type i64, type u64, currentEpoch, currentSlot, minimumBalance, now, rentExempt } from "typesol";
+import { type Mut, type i64, type u64, currentEpoch, currentSlot, minimumBalance, now, rentExempt } from "typehelm";
 
 export interface Stamp {
   at: i64;
@@ -50,7 +50,7 @@ export function stamp(s: Mut<Stamp>): void {
 ## Hashing
 
 ```ts
-import { type Hash, type Mut, type Pubkey, type u64, keccak256, sha256 } from "typesol";
+import { type Hash, type Mut, type Pubkey, type u64, keccak256, sha256 } from "typehelm";
 
 export interface Commit {
   digest: Hash;
@@ -91,7 +91,7 @@ returns literals (`if (!ok) { return false; } return true;`), and a helper that 
 returns (a function parameter is not followed).
 
 ```ts
-import { type Account, type Hash, type Init, type InstructionsSysvar, type Mut, type Pubkey, type Signer, type SystemProgram, type u8, type u64, type Vec, keccak256, merkleVerify, require, verifyEd25519, verifySecp256k1 } from "typesol";
+import { type Account, type Hash, type Init, type InstructionsSysvar, type Mut, type Pubkey, type Signer, type SystemProgram, type u8, type u64, type Vec, keccak256, merkleVerify, require, verifyEd25519, verifySecp256k1 } from "typehelm";
 
 export interface Drop {
   root: Hash;
@@ -148,7 +148,7 @@ export function approved(drop: Account<Drop>, ixs: InstructionsSysvar, who: Pubk
 ## Oracles
 
 ```ts
-import { type Hash, type i64, type Pubkey, type PythPriceUpdate, type SwitchboardFeed, type u64, pythPrice, switchboardValue } from "typesol";
+import { type Hash, type i64, type Pubkey, type PythPriceUpdate, type SwitchboardFeed, type u64, pythPrice, switchboardValue } from "typehelm";
 
 export function pythUsd(update: PythPriceUpdate, feedId: Hash, maxAge: u64): i64 {
   return pythPrice(update, feedId, maxAge, -8n);
@@ -178,7 +178,7 @@ A chain has no secret randomness of its own: slot hashes and timestamps are know
 verifiable randomness by commit and reveal:
 
 ```ts
-import { type Init, type Mut, type Pubkey, type Signer, type SwitchboardRandomness, type SystemProgram, type u64, currentSlot, require } from "typesol";
+import { type Init, type Mut, type Pubkey, type Signer, type SwitchboardRandomness, type SystemProgram, type u64, currentSlot, require } from "typehelm";
 
 export interface Bet {
   randomness: Pubkey;
@@ -205,6 +205,6 @@ Commit while `randomness.seedSlot === currentSlot() - 1n` and store `randomness.
 Settle in a later transaction after checking both, with `randomness.value()` (32 bytes) or `randomness.valueU64()`,
 which fail (5111) unless the value was revealed in this slot. Anyone may settle a bet (`player` is any signer): the
 result depends only on the committed randomness and the stored guess, so who sends the transaction changes nothing.
-The example is [`test/fixtures/coinflip.ts`](https://github.com/typesol-lang/typesol/blob/main/test/fixtures/coinflip.ts), shortened.
+The example is [`test/fixtures/coinflip.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/fixtures/coinflip.ts), shortened.
 
 **Next:** [Porting a native program](language-native.md) (advanced), or [test your program](test-your-program.md).

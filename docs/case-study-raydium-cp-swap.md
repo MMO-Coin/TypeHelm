@@ -1,8 +1,10 @@
 # Case study: Raydium CP-Swap
 
+> This case study records the upstream TypeSOL work. The links below point to the code maintained in TypeHelm.
+
 This page ports a production AMM, every instruction of it: [Raydium CP-Swap](https://github.com/raydium-io/raydium-cp-swap)
 (`programs/cp-swap`, Anchor 1.0.2, Apache-2.0). It is deployed on mainnet at
-`CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C`. The port is [`showcase/mainnet/raydium-cp-swap/`](https://github.com/typesol-lang/typesol/blob/main/showcase/mainnet/raydium-cp-swap)
+`CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C`. The port is [`showcase/mainnet/raydium-cp-swap/`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/mainnet/raydium-cp-swap)
 (`state.ts`, `curve.ts`, `raydium_cp_swap.ts`). As with [coral-xyz/multisig](case-study-multisig.md), it is checked
 against the binary that runs on mainnet, not a rebuild.
 
@@ -61,8 +63,8 @@ The rest uses features TypeSOL already had:
 
 ## How it was checked
 
-[`showcase/test/raydium-cp-swap.test.ts`](https://github.com/typesol-lang/typesol/blob/main/showcase/test/raydium-cp-swap.test.ts) loads the binary dumped from
-mainnet on 2026-11-07 (deployed at slot 463522946 on 2026-10-31; sha256 in [`test/programs/SOURCES.md`](https://github.com/typesol-lang/typesol/blob/main/test/programs/SOURCES.md)) into one
+[`showcase/test/raydium-cp-swap.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/test/raydium-cp-swap.test.ts) loads the binary dumped from
+mainnet on 2026-11-07 (deployed at slot 463522946 on 2026-10-31; sha256 in [`test/programs/SOURCES.md`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/programs/SOURCES.md)) into one
 LiteSVM and the port into another. Both use the same program id and the same clock.
 
 **Setup.**

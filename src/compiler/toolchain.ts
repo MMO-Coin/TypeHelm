@@ -1,3 +1,4 @@
+import { setting, settingName } from "../environment.js";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -53,9 +54,9 @@ export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch:
     .filter(Boolean)
     .flatMap((dir) => [path.join(dir, "platform-tools-sdk/sbf"), path.join(dir, "sdk/sbf")])
     .filter((p) => existsSync(path.join(path.dirname(path.dirname(p)), EXE("cargo-build-sbf"))));
-  const override = process.env.TYPESOL_SBF_SDK;
+  const override = setting("SBF_SDK");
   if (override && !existsSync(path.join(override, "c/sbf.mk")))
-    throw new Error(`TYPESOL_SBF_SDK=${override} is not a platform-tools-sdk/sbf directory (no c/sbf.mk there)`);
+    throw new Error(`${settingName("SBF_SDK")}=${override} is not a platform-tools-sdk/sbf directory (no c/sbf.mk there)`);
   const candidates = [
     override,
     path.join(os.homedir(), ".local/share/solana/install/active_release/bin/platform-tools-sdk/sbf"),
@@ -67,20 +68,20 @@ export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch:
     throw linuxArm64(host)
       ? new ToolchainMissing(
           "agave",
-          "no Solana SBF SDK: TYPESOL_SBF_SDK is not set, and there is no Agave CLI for Linux arm64",
+          "no Solana SBF SDK: TYPEHELM_SBF_SDK is not set, and there is no Agave CLI for Linux arm64",
           `Install the platform-tools' linux-aarch64 package and the SDK's C files:${block(installLines("agave", host))}`,
         )
       : new ToolchainMissing(
           "agave",
           "the Agave CLI is not installed (no Solana SBF SDK under ~/.local/share/solana/install/active_release or next to cargo-build-sbf on PATH)",
-          `Set TYPESOL_SBF_SDK to a platform-tools-sdk/sbf directory, or install the Agave CLI and its platform-tools:${block(installLines("agave", host))}`,
+          `Set TYPEHELM_SBF_SDK to a platform-tools-sdk/sbf directory, or install the Agave CLI and its platform-tools:${block(installLines("agave", host))}`,
         );
   const llvm = path.join(sdk, "dependencies/platform-tools/llvm");
   const clang = path.join(llvm, "bin", EXE("clang"));
   if (!existsSync(clang))
     throw new ToolchainMissing(
       "platform-tools",
-      // On Linux arm64 there is no Agave CLI: the SDK found is the one TYPESOL_SBF_SDK names.
+      // On Linux arm64 there is no Agave CLI: the SDK found is the one TYPEHELM_SBF_SDK names.
       linuxArm64(host)
         ? `the SBF SDK at ${sdk} has no platform-tools (nothing under ${sdk}/dependencies)`
         : `the Agave CLI is installed, but not its platform-tools (nothing under ${sdk}/dependencies)`,
@@ -375,10 +376,10 @@ export const AGAVE_PATH = 'export PATH="$HOME/.local/share/solana/install/active
 /**
  * Linux arm64: Anza publishes no Agave CLI for it (its installer fails with a 404), but platform-tools has a
  * linux-aarch64 package. The C SDK (headers and linker script, text) comes from the x86_64 Agave release, as in the
- * --docker image, and TYPESOL_SBF_SDK points the compiler at the result. Building and LiteSVM tests work; deploying
+ * --docker image, and TYPEHELM_SBF_SDK points the compiler at the result. Building and LiteSVM tests work; deploying
  * needs a Solana CLI from another host.
  */
-const ARM64_SDK = "$HOME/.local/share/typesol-sdk";
+const ARM64_SDK = "$HOME/.local/share/typehelm-sdk";
 /** A path under ARM64_SDK as a shell word: quoted, as AGAVE_PATH quotes $HOME, so a HOME with a space works. */
 const arm64Path = (rest: string) => `"${ARM64_SDK}${rest}"`;
 export const linuxArm64 = (host: { platform: string; arch: string } = process) => host.platform === "linux" && host.arch === "arm64";
@@ -387,7 +388,7 @@ export const LINUX_ARM64_INSTALL: readonly string[] = [
   `curl -sSfL https://github.com/anza-xyz/agave/releases/download/v${TESTED_TOOLCHAIN.agave}/solana-release-x86_64-unknown-linux-gnu.tar.bz2 | tar -xj -C ${arm64Path("")} --strip-components=3 solana-release/bin/platform-tools-sdk/sbf/c`,
   `curl -sSfL https://github.com/anza-xyz/platform-tools/releases/download/${TESTED_TOOLCHAIN.platformTools}/platform-tools-linux-aarch64.tar.bz2 | tar -xj -C ${arm64Path("/sbf/dependencies/platform-tools")}`,
   `touch ${arm64Path(`/sbf/dependencies/platform-tools-${TESTED_TOOLCHAIN.platformTools}.md`)}`,
-  `export TYPESOL_SBF_SDK=${arm64Path("/sbf")}`,
+  `export TYPEHELM_SBF_SDK=${arm64Path("/sbf")}`,
 ];
 
 /**
@@ -412,7 +413,7 @@ export function installNote(command: string): string | undefined {
   if (command === AGAVE_PATH) return "# The installer adds this line to ~/.profile for new shells, and this shell needs it now:";
   if (command === INSTALL_TESTED_TOOLCHAIN[1])
     return "# Once: this downloads the platform-tools, about 0.5 GB and up to 1.6 GB unpacked, and prints nothing for a minute or two:";
-  if (command.startsWith("export TYPESOL_SBF_SDK=")) return "# Add this line to ~/.profile too, for new shells:";
+  if (command.startsWith("export TYPEHELM_SBF_SDK=")) return "# Add this line to ~/.profile too, for new shells:";
   if (command.includes("/platform-tools-linux-aarch64.")) return "# About 515 MB, 1.6 GB unpacked, and quiet for a minute or two:";
   if (command.includes("/solana-release-")) return "# About 215 MB, for the C headers and linker script of the SDK only:";
   return undefined;
@@ -492,9 +493,9 @@ export function untestedToolchainMessage(info: ToolchainInfo, strict = false): s
   const t = TESTED_TOOLCHAIN;
   return (
     `${strict ? "refusing to build with" : "this build uses"} ${shortClang(info.clang)}${info.platformTools ? ` (platform-tools ${info.platformTools})` : ""}; ` +
-    `TypeSOL is tested with ${shortClang(t.clang)} (platform-tools ${t.platformTools}, Agave ${t.agave}). ` +
+    `TypeHelm is tested with ${shortClang(t.clang)} (platform-tools ${t.platformTools}, Agave ${t.agave}). ` +
     `Binaries from an untested toolchain are not covered by the project's tests` +
-    (strict ? ", and an untested toolchain is an error with --toolchain-strict or TYPESOL_TOOLCHAIN=strict" : "") +
+    (strict ? ", and an untested toolchain is an error with --toolchain-strict or TYPEHELM_TOOLCHAIN=strict (legacy TYPESOL_TOOLCHAIN=strict)" : "") +
     `. Install the tested one:${block([INSTALL_TESTED_TOOLCHAIN[1]])}`
   );
 }
@@ -509,8 +510,8 @@ export function setToolchainStrict(on = true): void {
 
 /** Whether an untested toolchain is an error: `--toolchain-strict` or TYPESOL_TOOLCHAIN=strict ("warn", the default). */
 export function toolchainStrict(): boolean {
-  const env = process.env.TYPESOL_TOOLCHAIN;
-  if (env && env !== "strict" && env !== "warn") throw new Error(`TYPESOL_TOOLCHAIN=${env}: expected "strict" or "warn"`);
+  const env = setting("TOOLCHAIN");
+  if (env && env !== "strict" && env !== "warn") throw new Error(`${settingName("TOOLCHAIN")}=${env}: expected "strict" or "warn"`);
   return strictFlag || env === "strict";
 }
 

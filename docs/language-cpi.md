@@ -1,6 +1,6 @@
 # Calling other programs
 
-A program calls another one with a cross-program invocation (CPI). TypeSOL has typed methods for the System, SPL
+A program calls another one with a cross-program invocation (CPI). TypeHelm has typed methods for the System, SPL
 Token, Token-2022, Associated Token, Memo, Stake and Metaplex programs, typed helpers generated from any Anchor IDL,
 and `invoke` / `invokeInstruction` for everything else. Part of the [language guide](language.md). Signing as a PDA is
 on the [PDAs](language-pdas.md#signing-as-a-pda) page.
@@ -8,7 +8,7 @@ on the [PDAs](language-pdas.md#signing-as-a-pda) page.
 ## The System Program
 
 ```ts
-import { type Mut, type Signer, type SystemAccount, type SystemProgram, type u64 } from "typesol";
+import { type Mut, type Signer, type SystemAccount, type SystemProgram, type u64 } from "typehelm";
 
 export function tip(from: Mut<Signer>, to: Mut<SystemAccount>, systemProgram: SystemProgram, lamports: u64): void {
   systemProgram.transfer(from, to, lamports);
@@ -29,11 +29,11 @@ export function tip(from: Mut<Signer>, to: Mut<SystemAccount>, systemProgram: Sy
 
 A mint defines a token: its supply, its decimals and the mint authority that may create more. A token account holds an
 amount of one mint for its owner, the authority that may move it; a wallet's usual one is its associated token
-account. For a complete program, see [`examples/escrow.ts`](https://github.com/typesol-lang/typesol/blob/main/examples/escrow.ts), which `typesol init my-app
+account. For a complete program, see [`examples/escrow.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/examples/escrow.ts), which `typehelm init my-app
 --template escrow` scaffolds with its tests.
 
 ```ts
-import { type Mint, type Mut, type Seeds, type Signer, type TokenAccount, type TokenInterface, type u64 } from "typesol";
+import { type Mint, type Mut, type Seeds, type Signer, type TokenAccount, type TokenInterface, type u64 } from "typehelm";
 
 export function pay(owner: Signer, from: Mut<TokenAccount>, mint: Mint, to: Mut<TokenAccount>, tokenProgram: TokenInterface, amount: u64): void {
   tokenProgram.transferChecked(from, mint, to, owner, amount);
@@ -113,7 +113,7 @@ Each takes optional signer seeds.
 ### Creating mints and token accounts
 
 ```ts
-import { type AccountInfo, type Ata, type Init, type InitIfNeeded, type Mint, type Mut, type Signer, type SystemProgram, type TokenAccount, type TokenInterface, type AssociatedTokenProgram, type u8 } from "typesol";
+import { type AccountInfo, type Ata, type Init, type InitIfNeeded, type Mint, type Mut, type Signer, type SystemProgram, type TokenAccount, type TokenInterface, type AssociatedTokenProgram, type u8 } from "typehelm";
 
 export function makeMint(payer: Mut<Signer>, mint: Init<Mint>, authority: AccountInfo, tokenProgram: TokenInterface, systemProgram: SystemProgram, decimals: u8): u8 {
   const bump = mint.create(payer, ["mint", payer.key], decimals, authority.key, null);
@@ -261,16 +261,16 @@ export function openWallet(
 
 ## Typed calls from an IDL
 
-`typesol cpi other.json --out other_cpi.ts` writes one helper per instruction of another program
+`typehelm cpi other.json --out other_cpi.ts` writes one helper per instruction of another program
 (`vaultDeposit(program, owner, vault, systemProgram, amount, seeds)`), with the account flags, discriminator and
-argument encoding taken from the IDL (Anchor 0.30+ / 1.x, or TypeSOL's own). Import the file and call a helper with
+argument encoding taken from the IDL (Anchor 0.30+ / 1.x, or TypeHelm's own). Import the file and call a helper with
 `signer([...seeds, bump])` when a PDA of your program signs, or `signer([])`. Instructions whose arguments have no
-Borsh-identical TypeSOL type (strings or Options inside structs, data-carrying enums) are listed and left out.
+Borsh-identical TypeHelm type (strings or Options inside structs, data-carrying enums) are listed and left out.
 
 ## invoke
 
 ```ts
-import { type AccountInfo, type Mut, type Program, type Signer, type SystemAccount, type SystemProgram, type u64, type u8, invoke, readonlySigner, sighash, u32, writable, writableSigner } from "typesol";
+import { type AccountInfo, type Mut, type Program, type Signer, type SystemAccount, type SystemProgram, type u64, type u8, invoke, readonlySigner, sighash, u32, writable, writableSigner } from "typehelm";
 
 export function relayIncrement(authority: Signer, counter: Mut<AccountInfo>, counterProgram: Program<"JD2vDBgLPPLbLDghjzLMp5zCLvBWuZBkgFDCqCQv99Y2">, by: u64): void {
   invoke(counterProgram, [readonlySigner(authority), writable(counter)], [sighash("increment"), by]);
@@ -323,7 +323,7 @@ Return data of any length, checked by the program itself (Rust's `get_return_dat
 reply of several records), is `getReturnData()`:
 
 ```ts
-import { getReturnData, instructionData, invoke, log, remainingAccounts, require, u8 } from "typesol";
+import { getReturnData, instructionData, invoke, log, remainingAccounts, require, u8 } from "typehelm";
 
 export enum MatchError {
   /** @code 0 */
@@ -359,7 +359,7 @@ A call decided at run time, such as one a multisig stored in account data, is `i
 `invoke_signed(&Instruction { program_id, accounts, data }, infos, seeds)`):
 
 ```ts
-import { type Account, type Pubkey, type u8, type Vec, invokeInstruction, remainingAccounts } from "typesol";
+import { type Account, type Pubkey, type u8, type Vec, invokeInstruction, remainingAccounts } from "typehelm";
 
 export interface TransactionAccount {
   pubkey: Pubkey;
@@ -396,7 +396,7 @@ yet and has enough owners' approvals, and then marks it executed.
   accounts by key:
 
   ```ts
-  import { type FixedVec, type InstructionBytes, type Pubkey, type RemainingAccounts, type u8, fixedVec, instructionData, invokeInstruction, remainingAccounts } from "typesol";
+  import { type FixedVec, type InstructionBytes, type Pubkey, type RemainingAccounts, type u8, fixedVec, instructionData, invokeInstruction, remainingAccounts } from "typehelm";
 
   interface Meta {
     pubkey: Pubkey;
@@ -422,7 +422,7 @@ yet and has enough owners' approvals, and then marks it executed.
 
 - The runtime checks the privileges: a meta may be a signer or writable only as the transaction passed that account,
   or as a PDA of this program the seeds (fifth argument) sign for. The multisig port in the showcase
-  ([`showcase/mainnet/multisig/multisig.ts`](https://github.com/typesol-lang/typesol/blob/main/showcase/mainnet/multisig/multisig.ts)) uses it.
+  ([`showcase/mainnet/multisig/multisig.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/mainnet/multisig/multisig.ts)) uses it.
 
 ## Programs and sysvars passed as remaining accounts
 
@@ -430,7 +430,7 @@ A native program takes its programs and sysvars by position too. `programAt<P>(a
 account (or an `AccountInfo` parameter) is that program, once, by its key, and gives it P's typed methods:
 
 ```ts
-import { type StakeProgram, type TokenInterface, instructionData, programAt, remainingAccounts } from "typesol";
+import { type StakeProgram, type TokenInterface, instructionData, programAt, remainingAccounts } from "typehelm";
 
 /** @fallback */
 export function entry(): void {
@@ -446,7 +446,7 @@ export function entry(): void {
 ```
 
 - The example shows the calls only: a real instruction checks its accounts before it signs as the pool's `withdraw`
-  PDA, as the SPL Stake Pool port in [`showcase/mainnet/spl-stake-pool`](https://github.com/typesol-lang/typesol/tree/main/showcase/mainnet/spl-stake-pool) checks the pool's owner, its manager or staker
+  PDA, as the SPL Stake Pool port in [`showcase/mainnet/spl-stake-pool`](https://github.com/MMO-Coin/TypeHelm/tree/main/showcase/mainnet/spl-stake-pool) checks the pool's owner, its manager or staker
   and the withdraw authority's address first.
 - P is `StakeProgram`, `SystemProgram`, `TokenProgram`, `Token2022Program`, `TokenInterface` (either token program),
   `AssociatedTokenProgram` or `MemoProgram`. Bind it with `const`, or call a method on it directly; pass it to a helper
@@ -462,7 +462,7 @@ export function entry(): void {
   a CPI that makes an account writable or a signer when the transaction did not (and no seeds sign for it), and the
   called program checks the rest (a token account's mint and owner, a stake account's authorities).
 - The cost is the key check (four 8-byte compares) and the call itself: within a few compute units of the same call
-  written with `invoke`, which checks only the executable flag ([`test/integrations/native-cpi.test.ts`](https://github.com/typesol-lang/typesol/blob/main/test/integrations/native-cpi.test.ts) measures it).
+  written with `invoke`, which checks only the executable flag ([`test/integrations/native-cpi.test.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/integrations/native-cpi.test.ts) measures it).
 
 ## Order of evaluation
 
@@ -474,7 +474,7 @@ PDA](language-pdas.md#signing-as-a-pda)).
 ## Implementing another program's interface (transfer hooks)
 
 ```ts
-import { type AccountInfo, type Mint, type Mut, type Signer, type SystemProgram, type TokenAccount, type u64, initExtraAccountMetas, require } from "typesol";
+import { type AccountInfo, type Mint, type Mut, type Signer, type SystemProgram, type TokenAccount, type u64, initExtraAccountMetas, require } from "typehelm";
 
 /** @discriminator spl-transfer-hook-interface:initialize-extra-account-metas */
 export function initializeExtraAccountMetaList(payer: Mut<Signer>, extraMetas: Mut<AccountInfo>, mint: Mint, systemProgram: SystemProgram): void {
@@ -488,7 +488,7 @@ export function execute(source: TokenAccount, mint: Mint, destination: TokenAcco
 ```
 
 `/** @discriminator spl-transfer-hook-interface:execute */` above an instruction replaces its Anchor discriminator with
-sha256(preimage)[..8] (or `@discriminator 0x…` for raw bytes), so a TypeSOL program can be a Token-2022 transfer hook:
+sha256(preimage)[..8] (or `@discriminator 0x…` for raw bytes), so a TypeHelm program can be a Token-2022 transfer hook:
 `execute(source, mint, destination, owner, extraMetas, ...extraAccounts, amount)` plus
 `initExtraAccountMetas(payer, account, mint, systemProgram, extraAccounts?)` for the validation account (an
 ExtraAccountMetaList).
@@ -500,7 +500,7 @@ ExtraAccountMetaList).
   has index 5.
 - `updateExtraAccountMetas(...)` rewrites and resizes an existing list.
 - Inside the hook, `isTransferring(source)` says whether Token-2022 is transferring from it.
-- See [`test/fixtures/hook.ts`](https://github.com/typesol-lang/typesol/blob/main/test/fixtures/hook.ts) and the transfer-hook ports.
+- See [`test/fixtures/hook.ts`](https://github.com/MMO-Coin/TypeHelm/blob/main/test/fixtures/hook.ts) and the transfer-hook ports.
 
 ### Calling a transfer hook mint
 
@@ -520,7 +520,7 @@ malformed one (InvalidAccountData, InvalidArgument, or 1 for a list shorter than
 account among `hookAccounts` only the hook program is added; a mint without a hook gets a plain `transferChecked`.
 
 ```ts
-import { type Mint, type Mut, type Signer, type TokenAccount, type TokenInterface, type u64, remainingAccounts } from "typesol";
+import { type Mint, type Mut, type Signer, type TokenAccount, type TokenInterface, type u64, remainingAccounts } from "typehelm";
 
 export function pay(from: Mut<TokenAccount>, mint: Mint, to: Mut<TokenAccount>, owner: Signer, tokenProgram: TokenInterface, amount: u64): void {
   tokenProgram.transferCheckedWithHook(from, mint, to, owner, amount, remainingAccounts());

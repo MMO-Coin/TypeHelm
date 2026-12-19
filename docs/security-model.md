@@ -1,6 +1,8 @@
 # Security model
 
-What a program compiled by TypeSOL can rely on, who is trusted, and what is left to the program's author. This is the
+TypeHelm inherits the design described here from TypeSOL. Earlier reviews apply to upstream releases only.
+
+What a program compiled by TypeHelm can rely on, who is trusted, and what is left to the program's author. This is the
 specification the tests check and an audit measures the compiler against; [audit.md](audit.md) is the package for
 auditors, [SECURITY.md](../SECURITY.md) how to report a problem.
 
@@ -9,7 +11,7 @@ auditors, [SECURITY.md](../SECURITY.md) how to report a problem.
 | Party | Trusted for |
 | --- | --- |
 | The program's author | the program's logic: what it allows, to whom, for how much |
-| TypeSOL (this repository) | that the binary does what the source and these guarantees say, and nothing an attacker can steer beyond it |
+| TypeHelm (this repository) | that the binary does what the source and these guarantees say, and nothing an attacker can steer beyond it |
 | The toolchain | the TypeScript compiler API (parsing, types), Agave platform-tools (clang, lld), Node.js. The guarantees are tested with one platform-tools release (v1.52, from Agave 3.1.10); a build with another warns, or fails with `--toolchain-strict`, and `<name>.build.json` records which one built a binary and on which host. The compiler builtins (128-bit multiplication, division and shifts, signed 64-bit division) are TypeSOL's own (`runtime/typesol_builtins.c`), compiled with the program; nothing is linked from platform-tools' Rust libraries, whose layout differed by host package, so from 0.45.0 on the programs measured build to the same bytes on macOS arm64, Linux arm64 and Linux x86_64 ([stability.md](stability.md#what-builds-the-same-bytes-where): measured with 0.45.0 over the 76 programs then in the sources for SBPF v0, 14 for v1 and v2). `--docker` builds pin the whole environment in one linux/amd64 container whose inputs are checked by digest, checksum and integrity (base images, release files, the TypeSOL tarball and every npm dependency) |
 | The Solana runtime | account ownership and signer flags as passed, the loader's account serialization, CPI privilege rules, sysvars |
 
@@ -96,7 +98,7 @@ Each holds for every instruction of every program the compiler accepts. A break 
 
 ## Left to the author
 
-- **Logic.** Who may call what, limits, prices, fees. TypeSOL checks what the types and constraints say, nothing more.
+- **Logic.** Who may call what, limits, prices, fees. TypeHelm checks what the types and constraints say, nothing more.
 - **`AccountInfo` / `UncheckedProgram`.** Unchecked by design, as in Anchor: check what you rely on.
 - **`requirePda(account, seeds, bump)`.** Any valid bump passes (Anchor's `bump = expr`). Use a stored bump, never one
   from the arguments.
@@ -123,7 +125,7 @@ Each holds for every instruction of every program the compiler accepts. A break 
   extensions the call does not name, are not checked (as in Anchor).
 - **Seeds of variable length.** Two adjacent string seeds can collide (`"ab" + "c"` and `"a" + "bc"`), as in Anchor.
 
-## Where TypeSOL is stricter than Anchor
+## Where TypeHelm is stricter than Anchor
 
 - Any two writable parameters naming one account are refused unless one is `Dup<…>` (Anchor compares only program
   and token accounts, and `dup` lifts that).
@@ -182,7 +184,7 @@ The compiler and runtime have had internal security reviews, the latest of 0.44.
 wrappers, the oracles and SBPF v1/v2 builds of the examples that the review of 0.43.0 left out, but not the Metaplex
 wrappers for unusual argument shapes beyond reading them, the large ports on SBPF v1/v2, or Windows. 0.45.0 to 0.51.0
 have had no security review. They add, among others, `runtime/typesol_builtins.c` (the
-compiler builtins as TypeSOL's own C, 0.45.0), `transferCheckedWithHook`, `EVENT_AUTHORITY_CHECK` and the reads of
+compiler builtins as TypeHelm's own C, 0.45.0), `transferCheckedWithHook`, `EVENT_AUTHORITY_CHECK` and the reads of
 processed sibling instructions (0.48.0), `zeroData`, `log64`,
 `PANIC_STYLE = "solana-1.18"`, `executable` on remaining accounts and lamport writes on remaining accounts under
 `NATIVE_ACCOUNT_WRITES` (0.49.0), `copyData`, `getReturnData()`, `PANIC_STYLE = "pinocchio"` and whole values

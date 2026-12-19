@@ -294,7 +294,7 @@ const entries =
   roots
     .flatMap((d) => files(d))
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.endsWith(".d.ts"))
-    .map((f) => ({ rel: path.relative(sourceRoot, f), sbpf: defaultSbpf }));
+    .map((f) => ({ rel: path.relative(sourceRoot, f).split(path.sep).join("/"), sbpf: defaultSbpf }));
 for (const [i, { rel: file, sbpf }] of entries.entries()) {
   const entry = path.join(sourceRoot, file);
   const rel = key(file, sbpf);
@@ -322,7 +322,8 @@ let corpusFiles = 0;
 // `references` lists by hash. An older tree without showcase/test/ hashes test/ alone, as manifests did before.
 const corpusRoots = ["test", "showcase/test"].filter((d) => existsSync(path.join(sourceRoot, d)));
 if (!only) {
-  for (const f of files(path.join(sourceRoot, "test/programs"))) if (f.endsWith(".so")) references[path.relative(sourceRoot, f)] = sha256(readFileSync(f));
+  for (const f of files(path.join(sourceRoot, "test/programs")))
+    if (f.endsWith(".so")) references[path.relative(sourceRoot, f).split(path.sep).join("/")] = sha256(readFileSync(f));
   // Every binary SOURCES.md lists must be there: a reference missing from this checkout would otherwise be missing
   // from the list without a word, and the tests that need it skipped.
   const listed = path.join(sourceRoot, "test/programs/SOURCES.md");
@@ -341,7 +342,7 @@ if (!only) {
     for (const f of files(path.join(sourceRoot, root)).filter((f) => !f.endsWith(".so"))) {
       corpusFiles++;
       corpusHash
-        .update(`${path.relative(sourceRoot, f)}\0`)
+        .update(`${path.relative(sourceRoot, f).split(path.sep).join("/")}\0`)
         .update(readFileSync(f))
         .update("\0");
     }
@@ -369,7 +370,11 @@ const manifest: Manifest = {
     ...(opt("--container") ? { container: opt("--container") } : {}),
   },
   // In the container the checkout is read-only and git may not be there: --docker checked it before starting.
-  sources: { root: path.basename(sourceRoot), ...(commit ? { commit } : {}), ...(!opt("--commit") && commit && treeDirty(sourceRoot) ? { dirty: true } : {}) },
+  sources: {
+    root: path.resolve(sourceRoot) === path.resolve(here) ? "repo" : path.basename(sourceRoot),
+    ...(commit ? { commit } : {}),
+    ...(!opt("--commit") && commit && treeDirty(sourceRoot) ? { dirty: true } : {}),
+  },
   programs,
   ...(only
     ? {}
