@@ -162,15 +162,15 @@ to test native builds, historical TypeSOL releases and binary verification. The 
 
 ### The npm tarball
 
-Run `pnpm test:package /path/to/typehelm-cli-0.52.0-rc.1.tgz` on Linux or WSL with a trusted local archive.
+Run `pnpm test:package /path/to/typehelm-cli-0.52.0-beta.1.tgz` on Linux or WSL with a trusted local archive.
 It installs the CLI in a temporary directory, creates counter, vault and escrow projects and runs their
 typechecks and LiteSVM tests. Each project also runs with `typesol.json`, the legacy imports and the
 `typesol` command. The test compares the binaries at the same program address and checks a clean
 `npm ci` reinstall of counter. It never deploys a program.
 
-For a local TypeHelm candidate, run `pnpm release:check 0.52.0-rc.1 --candidate` from a committed checkout on Linux or WSL. This checks the package built from `HEAD` without creating a tag or a release record. See [the release guide](../CONTRIBUTING.md#preparing-a-typehelm-release).
+For a local TypeHelm candidate, run `pnpm release:check 0.52.0-beta.1 --candidate` from a committed checkout on Linux or WSL. This checks the package built from `HEAD` without creating a tag or a release record. See [the release guide](../CONTRIBUTING.md#preparing-a-typehelm-release).
 
-The examples below verify historical TypeSOL releases. TypeHelm uses `@typehelm/cli`, `releases/typehelm/` and `docker/deps/typehelm/`. The native Docker compiler uses a separate TypeScript-only lock in `docker/typehelm.lock.json`. The CLI remains private while the first release is in preparation.
+The examples below verify historical TypeSOL releases. TypeHelm uses `@typehelm/cli`, `releases/typehelm/` and `docker/deps/typehelm/`. The native Docker compiler uses a separate TypeScript-only lock in `docker/typehelm.lock.json`. A GitHub prerelease can ship a local archive before the package is available on npm.
 
 For TypeSOL releases from 0.43.0 on, `releases/<version>.json` in the repository describes the package on npm: the tag and its commit, the
 tarball's size, sha1 shasum and sha512 integrity (the registry's `dist.shasum` and `dist.integrity`), and the sha256

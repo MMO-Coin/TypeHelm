@@ -80,6 +80,16 @@ describe("release check", () => {
     expect(mixed.stderr).toMatch(/only one/);
   });
 
+  it("keeps prereleases off latest and stable releases off next", () => {
+    const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
+    const check = (version: string, tag: string) =>
+      checkPackage(JSON.stringify({ ...pkg, version, private: false, publishConfig: { ...pkg.publishConfig, tag } }), version, false);
+    check("0.52.0-beta.1", "next");
+    check("0.52.0", "latest");
+    expect(() => check("0.52.0-beta.1", "latest")).toThrow(/distribution tag/);
+    expect(() => check("0.52.0", "next")).toThrow(/distribution tag/);
+  });
+
   it("checks package.json's version against the tag", () => {
     expect(versionProblem('{"version":"0.44.0"}', "0.44.0")).toBeUndefined();
     expect(versionProblem('{"version":"0.43.0"}', "0.44.0")).toBe('package.json has version "0.43.0", the tag is v0.44.0');

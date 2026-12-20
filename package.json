@@ -1,7 +1,7 @@
 {
   "name": "@typehelm/cli",
   "private": true,
-  "version": "0.52.0-rc.1",
+  "version": "0.52.0-beta.1",
   "description": "TypeHelm compiles a subset of TypeScript to native Solana programs with Anchor-compatible IDLs. Maintained by MMO.",
   "type": "module",
   "license": "MIT",

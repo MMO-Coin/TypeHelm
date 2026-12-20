@@ -389,6 +389,8 @@ function check(version: string, opts: { tests: boolean; out?: string; candidate:
     if (!manifest) throw new Error("Missing packed package.json");
     checkPackage(manifest.data.toString("utf8"), version, opts.candidate, files);
     writeFileSync(tgzPath, tgz);
+    // GitHub users verify the downloaded .tgz, not the uncompressed tar in the release record.
+    writeFileSync(`${tgzPath}.sha256`, `${createHash("sha256").update(tgz).digest("hex")}  ${name}\n`);
     if (opts.candidate) {
       console.log(`Local candidate from ${commit}: ${tgzPath}\n${files.length} files, ${tarball.size} bytes\n${tarball.integrity}\nNo release record written.`);
       return;

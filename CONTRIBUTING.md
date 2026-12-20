@@ -34,23 +34,28 @@ a constraint or an error code.
 
 ## Releases
 
-TypeHelm is in development. The package is marked private to prevent an accidental npm release.
-Use the [local setup](README.md#try-the-compiler) to test changes. The existing release records and
-Docker dependency locks describe TypeSOL packages. Keep those files intact so older builds remain reproducible.
+TypeHelm is in beta. GitHub prereleases and npm publication are separate steps.
+Use the [local setup](README.md#try-the-compiler) to test changes. Keep the historical TypeSOL records
+in `releases/` and locks in `docker/deps/` intact so older builds remain reproducible.
 
 ## Preparing a TypeHelm release
 
-The first candidate is `@typehelm/cli@0.52.0-rc.1`. Run the checks on Linux or WSL with the Node and pnpm
+The first beta is `@typehelm/cli@0.52.0-beta.1`. Run the checks on Linux or WSL with the Node and pnpm
 versions listed in [Setup](#setup). The checker reads a clean copy of the commit, so commit changes before testing a candidate.
 
 ```sh
-pnpm release:check 0.52.0-rc.1 --candidate --out out/candidate
-pnpm test:package out/candidate/typehelm-cli-0.52.0-rc.1.tgz
+pnpm release:check 0.52.0-beta.1 --candidate --out out/candidate
+(cd out/candidate && sha256sum -c typehelm-cli-0.52.0-beta.1.tgz.sha256)
+pnpm test:package out/candidate/typehelm-cli-0.52.0-beta.1.tgz
 ```
 
 The command builds and lints `HEAD`, installs the locked CLI dependencies in a temporary directory and
 checks the files inside the npm tarball. It prints the path and integrity hash. It leaves Git tags,
 release records and npm untouched. Use `--out <directory>` to choose where the tarball goes.
+
+For a GitHub prerelease, tag the tested commit as `v<version>`. Check that the tag resolves to the commit
+printed by the checker. Attach the tested archive and its SHA-256 checksum to the prerelease. If the
+archive has `private: true`, install it from disk and keep the installation available to starter projects.
 
 For a new version, update `package.json`, both version fields in `docker/typehelm.lock.json` and the
 `## <version> - YYYY-MM-DD` heading in `CHANGELOG.md`. Run `pnpm release:check <version> --lock` to
@@ -59,6 +64,7 @@ compiler uses the smaller TypeScript lock. Keep upstream versions and records se
 
 Keep the package private until the maintainers confirm npm scope access and approve publication.
 For a prerelease, keep the npm tag set to `next`. For a stable release, set it to `latest`.
+If the GitHub tag already exists for a private package, use a new version for npm. Never move a release tag.
 After approval, remove the private flag and run the full Linux suite before tagging the release commit
 as `v<version>`. Run `pnpm release:check <version>` to build from the tag and write the record under
 `releases/typehelm/`. Check the archive with `pnpm release:check <version> --verify --tarball <path>`.

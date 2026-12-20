@@ -1,6 +1,10 @@
 # TypeHelm changelog
 
-## Unreleased
+## 0.52.0-beta.1 - 2026-12-20
+
+This first public beta builds on TypeSOL 0.51.0. The earlier `rc.1` was a local build.
+Existing projects can keep the `typesol` command, `typesol.json`, legacy imports and `TYPESOL_*` settings.
+See the [migration guide](docs/migration.md) for the changes to generated files.
 
 - Added clean npm installation tests for all three starters. Each test compares TypeHelm and legacy TypeSOL binaries at the same program address.
 - Measured the release candidate against Anchor, native Rust and Pinocchio in LiteSVM. The README links to both benchmark runs and the compiler revision.

@@ -9,20 +9,35 @@ Each build includes an Anchor-compatible IDL and a typed client for your app.
 
 [MMO](https://github.com/MMO-Coin) maintains this independent fork of [TypeSOL](https://github.com/typesol-lang/typesol).
 The starting point is [TypeSOL 0.51.0](https://github.com/typesol-lang/typesol/releases/tag/v0.51.0).
-The first TypeHelm release candidate is `0.52.0-rc.1`. Use this checkout while we prepare the npm package.
+The first public beta is [0.52.0-beta.1](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.1).
+The compiler and runtime have not had an independent audit. Start with local tests.
 
 ## Try the compiler
 
 Use Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
 
 ```sh
-git clone https://github.com/MMO-Coin/TypeHelm.git
+git clone --branch v0.52.0-beta.1 --single-branch https://github.com/MMO-Coin/TypeHelm.git
 cd TypeHelm
 pnpm install --frozen-lockfile
 pnpm build
 node dist/bin.js check examples/counter.ts
 node dist/bin.js emit-c examples/counter.ts
 ```
+
+If you prefer the packaged CLI, download the `.tgz` and `.sha256` files from the
+[beta release](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.1) into an empty directory.
+On Linux or WSL, verify the download and install it there.
+
+```sh
+sha256sum -c typehelm-cli-0.52.0-beta.1.tgz.sha256
+npm init -y
+npm install ./typehelm-cli-0.52.0-beta.1.tgz
+npx --no-install typehelm --version
+```
+
+For the quick start below, replace `node dist/bin.js` with `npx --no-install typehelm` if you installed the archive.
+Keep the CLI directory available when you reinstall the starter's dependencies.
 
 Here is the increment instruction from the [counter example](examples/counter.ts).
 The compiler checks the signature and account permissions. The program checks who can change the counter.
