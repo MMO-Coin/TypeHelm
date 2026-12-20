@@ -12,7 +12,7 @@ tests with `Map.groupBy is not a function`; install a current Node.js (https://n
 ### The TypeHelm command is missing
 
 In a generated project, run `npm install` and then `npx --no-install typehelm --help`.
-Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.52.0-beta.2`.
+Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.52.0-beta.3`.
 For a local build, check that the `file:` dependency points at your built TypeHelm checkout.
 From the checkout itself, run `node dist/bin.js --help`.
 

@@ -13,7 +13,9 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 ## Install with npm
 
-[TypeHelm 0.52.0-beta.2 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.52.0-beta.2) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.2)
+[TypeHelm 0.52.0-beta.3 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.52.0-beta.3) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.3)
+
+Beta.3 adds a [local release check](CONTRIBUTING.md#preparing-a-typehelm-release) that tests the npm archive in the counter, vault and escrow starters. The compiler and runtime are unchanged from beta.2.
 
 For a **new project**, follow the [quick start](#quick-start). The starter includes the compiler and a LiteSVM test.
 If your project already imports `typesol`, use the [TypeSOL instructions](#existing-typesol-projects).
@@ -22,7 +24,7 @@ For an **existing TypeHelm project**, run these commands in the directory that c
 The CLI requires Node.js 22.12 or later.
 
 ```sh
-npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.52.0-beta.2
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.52.0-beta.3
 npx --no-install typehelm --version
 ```
 
@@ -34,13 +36,13 @@ For local program tests, install the optional peer dependency with `npm install 
 To check the CLI version without adding it to a project, run
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.52.0-beta.2 -- typehelm --version
+npm exec --yes --package=@typehelm/cli@0.52.0-beta.3 -- typehelm --version
 ```
 
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
 
 ```sh
-git clone --branch v0.52.0-beta.2 --single-branch https://github.com/MMO-Coin/TypeHelm.git
+git clone --branch v0.52.0-beta.3 --single-branch https://github.com/MMO-Coin/TypeHelm.git
 cd TypeHelm
 pnpm install --frozen-lockfile
 pnpm build
@@ -74,7 +76,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.52.0-beta.2 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.52.0-beta.3 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -96,7 +98,7 @@ To keep `typesol.json`, the `typesol` command and imports such as `"typesol/test
 Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.52.0-beta.2
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.52.0-beta.3
 npx --no-install typesol check
 ```
 
