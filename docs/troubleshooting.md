@@ -247,10 +247,10 @@ blocks raw.githubusercontent.com), pass the record yourself with `--release-reco
 checkout, or choose a version the package records with `--typesol-version`. HTTP 404 means the repository has no record
 for that version: check that it is a released version. 0.42.0 and earlier have no record.
 
-### `this project installs typehelm X …, but this is typehelm Y`
+### `this project installs typesol X …, but this is typesol Y`
 
-A `typehelm` other than the project's ran `--docker`. Run the project's own (`npx --no-install typehelm …`), or say which
-version to use with `--typesol-version`.
+This check applies to historical TypeSOL builds. Run the project's CLI with `npx --no-install typesol` or
+select the original compiler explicitly with `typehelm build --docker --typesol-version X`.
 
 ### `the container build failed … the container sees only <dir>`
 

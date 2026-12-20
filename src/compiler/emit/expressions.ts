@@ -273,8 +273,8 @@ export abstract class ExpressionEmitter extends StorageEmitter {
       this.fail(
         node,
         /^\d+$/.test(node.text)
-          ? `use a bigint literal (${node.text}n): TypeSOL integers are bigints`
-          : "TypeSOL has no floating-point numbers: use integers in base units (e.g. lamports, or a fixed-point scale)",
+          ? `use a bigint literal (${node.text}n): ${this.brand} integers are bigints`
+          : `${this.brand} has no floating-point numbers: use integers in base units (e.g. lamports, or a fixed-point scale)`,
       );
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       const len = Buffer.byteLength(node.text, "utf8");
@@ -360,10 +360,10 @@ export abstract class ExpressionEmitter extends StorageEmitter {
         if (typed.type.name === "u256") return { c: `ts_u256_bit(${typed.c}, ts_u256_lit(~0ULL, ~0ULL, ~0ULL, ~0ULL), 2)`, type: typed.type };
         return { c: `((${INT_INFO[typed.type.name].c})~${typed.c})`, type: typed.type };
       }
-      if (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) this.fail(node, incrementAsValue(node));
+      if (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) this.fail(node, incrementAsValue(node, this.brand));
       this.fail(node, "this operator is not supported");
     }
-    if (ts.isPostfixUnaryExpression(node)) this.fail(node, incrementAsValue(node));
+    if (ts.isPostfixUnaryExpression(node)) this.fail(node, incrementAsValue(node, this.brand));
     if (ts.isVoidExpression(node)) this.fail(node, "void is not supported: call the function as a statement (its result is then unused)");
     if (ts.isNewExpression(node))
       this.fail(
@@ -390,7 +390,7 @@ export abstract class ExpressionEmitter extends StorageEmitter {
       if (!v) this.fail(node, "this call does not produce a value");
       return v;
     }
-    this.fail(node, unsupportedSyntax(node.kind, "expression"));
+    this.fail(node, unsupportedSyntax(node.kind, "expression", node, this.brand));
   }
 
   protected property(node: ts.PropertyAccessExpression): Value {
@@ -972,7 +972,7 @@ export abstract class ExpressionEmitter extends StorageEmitter {
     if (!isEq && !isCmp && !isArith && op >= K.FirstAssignment && op <= K.LastAssignment)
       this.fail(
         node.operatorToken,
-        `an assignment (${node.operatorToken.getText()}) is a statement in TypeSOL, not a value: write ${node.left.getText()} ${node.operatorToken.getText()} …; on its own line, then read ${node.left.getText()}`,
+        `an assignment (${node.operatorToken.getText()}) is a statement in ${this.brand}, not a value: write ${node.left.getText()} ${node.operatorToken.getText()} …; on its own line, then read ${node.left.getText()}`,
       );
     if (!isEq && !isCmp && !isArith) this.fail(node.operatorToken, `operator ${node.operatorToken.getText()} is not supported`);
 
@@ -1266,10 +1266,10 @@ export abstract class ExpressionEmitter extends StorageEmitter {
 }
 
 /** `const old = i++`: what to write for ++ / -- used as a value. */
-function incrementAsValue(node: ts.PrefixUnaryExpression | ts.PostfixUnaryExpression): string {
+function incrementAsValue(node: ts.PrefixUnaryExpression | ts.PostfixUnaryExpression, brand: string): string {
   const op = node.operator === ts.SyntaxKind.PlusPlusToken ? "++" : "--";
   const x = node.operand.getText();
   return ts.isPostfixUnaryExpression(node)
-    ? `${x}${op} is a statement in TypeSOL, not a value: read ${x} into a const first, then write ${x}${op}; on its own line`
-    : `${op}${x} is a statement in TypeSOL, not a value: write ${x}${op}; on its own line, then read ${x}`;
+    ? `${x}${op} is a statement in ${brand}, not a value: read ${x} into a const first, then write ${x}${op}; on its own line`
+    : `${op}${x} is a statement in ${brand}, not a value: write ${x}${op}; on its own line, then read ${x}`;
 }

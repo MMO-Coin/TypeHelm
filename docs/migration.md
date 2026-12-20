@@ -24,7 +24,8 @@ For older projects, the CLI still reads `typesol.json` and accepts imports from 
 
 ## What changes in a build
 
-When any source imports `"typehelm"`, the C header and the IDL description identify TypeHelm.
+When any source imports `"typehelm"`, the C header, IDL description and fixed-layout documentation identify TypeHelm.
+The generated client uses the IDL's label in its comments. Account layouts and instruction data stay the same.
 Programs using only legacy imports keep their original labels. TypeHelm reads both IDL descriptions.
 Regenerate clients with TypeHelm before using the new IDLs. Older generators may only recognize
 `Built with TypeSOL` when decoding fixed layouts. The build manifest identifies the compiler package separately from its version.

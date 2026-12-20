@@ -1,6 +1,6 @@
 /**
  * A Borsh coder driven by an Anchor IDL (spec 0.1.0): instruction data, account data, events and the IDL's defined
- * types. `typesol/testing` encodes arguments and decodes accounts, return data and events with it.
+ * types. `typehelm/testing` encodes arguments and decodes accounts, return data and events with it.
  *
  * It reads the IDL as Anchor's TypeScript `BorshCoder` does (test/client/idl-coder.test.ts compares the two byte for
  * byte): the discriminators are the IDL's own, `serialization` and `repr` do not change the layout (account data is read
@@ -15,7 +15,7 @@
  * A type the IDL can name but this coder does not handle (`coption`) fails when the coder is made, naming the type.
  *
  * By default a struct field or argument left undefined is written as zeros when its size is fixed, and keys that name
- * no field are ignored, as Anchor's coder does. With `{ strict: true }` (what `typesol/testing` uses) both are errors
+ * no field are ignored, as Anchor's coder does. With `{ strict: true }` (what `typehelm/testing` uses) both are errors
  * naming the field; an Option may still be left out (None).
  */
 import { getAddressDecoder, getAddressEncoder, isAddress } from "@solana/kit";

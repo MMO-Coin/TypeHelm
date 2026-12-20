@@ -191,7 +191,7 @@ export abstract class StatementEmitter extends CpiEmitter {
       this.fail(stmt, "debugger is not supported: a program runs on chain, with no debugger; log values with log(…)");
     if (ts.isClassDeclaration(stmt)) this.fail(stmt, "classes are not supported: describe account data with an interface and logic with functions");
     if (ts.isWithStatement(stmt)) this.fail(stmt, "with is not supported: name the value it reads from");
-    this.fail(stmt, statementMessage(stmt.kind));
+    this.fail(stmt, statementMessage(stmt.kind, this.brand));
   }
 
   /**
@@ -2413,7 +2413,7 @@ function commaList(e: ts.Expression): ts.Expression[] {
 }
 
 /** Why a statement is refused (`ts.SyntaxKind[kind]` names some kinds by an alias, such as LastStatement). */
-function statementMessage(kind: ts.SyntaxKind): string {
+function statementMessage(kind: ts.SyntaxKind, brand: string): string {
   const top: Partial<Record<ts.SyntaxKind, string>> = {
     [ts.SyntaxKind.InterfaceDeclaration]: "interfaces",
     [ts.SyntaxKind.TypeAliasDeclaration]: "type aliases",
@@ -2421,5 +2421,5 @@ function statementMessage(kind: ts.SyntaxKind): string {
   };
   const what = top[kind];
   if (what) return `${what} are declared at the top level of a file, not inside a function`;
-  return `${ts.SyntaxKind[kind]} is not supported in TypeSOL`;
+  return `${ts.SyntaxKind[kind]} is not supported in ${brand}`;
 }

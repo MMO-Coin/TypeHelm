@@ -10,6 +10,9 @@
       "ES2022"
     ],
     "paths": {
+      "typehelm": [
+        "../lib/typesol.d.ts"
+      ],
       "typesol": [
         "../lib/typesol.d.ts"
       ]

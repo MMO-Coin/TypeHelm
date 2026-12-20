@@ -36,6 +36,9 @@ import {
 export abstract class EmitterBase {
   protected readonly reporter: Reporter;
   protected readonly model: ProgramModel;
+  protected get brand() {
+    return this.model.brand ?? "TypeSOL";
+  }
   /**
    * `const EVENT_AUTHORITY_CHECK = "address"`: Anchor 1.x's #[event_cpi] accounts. The event authority is checked by
    * address among the constraints (ConstraintAddress, 2012) instead of by seeds when the accounts load (2006), and the

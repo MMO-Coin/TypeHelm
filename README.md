@@ -293,7 +293,7 @@ upgrade, is in [typesol-lang/benchmarks](https://github.com/typesol-lang/benchma
 - **Randomized tests** against independent oracles:
   - Arithmetic at every integer width is checked against BigInt.
   - Stateful vault, escrow and ledger runs are checked against a TypeScript model.
-  - Differential runs send the same transactions to TypeSOL and to the Anchor twins and compare outcomes, account
+  - Differential runs send the same transactions to programs built with TypeHelm and their Anchor twins and compare outcomes, account
     contents and balances.
 - **Ports against mainnet binaries.** The nine ports above run beside the deployed originals, transaction by
   transaction, and random walks over eight of them (all but multisig), and over Meteora DBC, compare every step.

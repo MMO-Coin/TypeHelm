@@ -17,7 +17,7 @@ export type { ProgramModel } from "./model.js";
 export { SBPF_VERSIONS, TESTED_TOOLCHAIN, StackLimitError, type Sbpf } from "./toolchain.js";
 export { describeAction, stackNotes, type StackAction, type StackReport } from "./stack.js";
 
-/** The hint the CLI adds under a TypeScript error (what to write instead in a TypeSOL program), for the editor plugin. */
+/** The hint the CLI adds under a TypeScript error (what to write instead in a TypeHelm program), for the editor plugin. */
 export function typescriptHint(d: ts.Diagnostic): string | undefined {
   return hintForTypeScript(d, ts.flattenDiagnosticMessageText(d.messageText, "\n"), LIB_PATH);
 }
@@ -35,13 +35,13 @@ export function typescriptMessage(d: ts.Diagnostic): string | undefined {
 export interface Generated {
   model: ProgramModel;
   c: string;
-  /** The TypeSOL source files of the program (entry and relative imports). */
+  /** The TypeHelm source files of the program (entry and relative imports). */
   files: string[];
   /** Each source file's text as the compiler read it. */
   texts: Map<string, string>;
 }
 
-/** Typecheck, enforce the TypeSOL subset, and generate C. Throws CompileError with every diagnostic. */
+/** Typecheck, enforce the TypeHelm subset, and generate C. Throws CompileError with every diagnostic. */
 export function generate(entry: string, opts: EmitOptions = {}): Generated {
   const analysis = analyze(entry, opts.files);
   analysis.reporter.throwIfAny();
@@ -50,7 +50,7 @@ export function generate(entry: string, opts: EmitOptions = {}): Generated {
   return { model: analysis.model, c, files: analysis.files, texts: analysis.texts };
 }
 
-/** What a build was made from, written next to it as <name>.build.json (see `typesol verify`). */
+/** What a build was made from, written next to it as <name>.build.json (see `typehelm verify`). */
 export interface BuildManifest {
   program: string;
   compiler: string;
@@ -72,7 +72,7 @@ export interface BuildManifest {
   typehelmImports?: Record<string, string>;
   /** sha256 of the .so. */
   binary: string;
-  /** Set when the build ran in the pinned container (`typesol build --docker`, after 0.44.0): what that environment is. */
+  /** The pinned environment used by `typehelm build --docker` or a historical TypeSOL build. */
   container?: ContainerIdentity;
   /**
    * Set when the program did not fit the stack as it is and the build laid it out another way (src/compiler/stack.ts):

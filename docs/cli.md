@@ -55,6 +55,11 @@ land wherever it points; `<dir>` itself may be a link). It warns, with the insta
 says whether the Agave CLI is missing or only its platform-tools (on Linux arm64, where there is no Agave CLI, the
 commands that set up the platform-tools' `linux-aarch64` package).
 
+When you run `init` from a checkout, the starter links to that checkout. Rebuild the compiler with `pnpm build`
+to pick up changes. If you installed a private CLI tarball, the starter includes an `.npmrc` with `install-links=true`.
+This tells npm to install a copy of the compiler so that `typehelm/testing` can load the project's LiteSVM dependency.
+Both setups use a local `file:` path. Keep the original compiler directory available for reinstalls.
+
 ## typehelm verify
 
 `typehelm verify <program|file.ts> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <cli config>]
@@ -66,7 +71,7 @@ commands that set up the platform-tools' `linux-aarch64` package).
   the IDL published with `typehelm idl publish` (a published IDL that differs is a mismatch).
 - **With a `.so`** (e.g. from `solana program dump`) it compares with that file.
 - Trailing zero padding is ignored; the SBPF version is read from the deployed ELF unless `--sbpf` is given.
-- **On a mismatch** it prints the rebuild's toolchain (clang, platform-tools, host, TypeSOL) and the deployed build's
+- **On a mismatch** it prints the rebuild's toolchain (clang, platform-tools, host, compiler) and the deployed build's
   when a build manifest's binary hash is the deployed bytes' (`--manifest`, `<deployed>.build.json` next to a given
   `.so`, or the local build's), and what differs; otherwise it says the deployed side's toolchain is unknown (a
   program on chain records none). A host difference alone is named as such; it counts only between builds of 0.44.1

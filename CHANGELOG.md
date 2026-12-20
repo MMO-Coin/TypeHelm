@@ -4,6 +4,9 @@
 
 - Added the `typehelm` command and `typehelm.json` projects. The compiler accepts both `typehelm` and `typesol` imports.
 - New projects use the local TypeHelm checkout, including the editor plugin and MCP server.
+- Docker builds and verifies programs with the local TypeHelm compiler by default. Historical TypeSOL builds can still use their original compiler.
+- Compiler messages, IDL documentation and generated client comments now follow the program's import name. The runtime log prefix stays unchanged to preserve deployed bytecode.
+- Fixed LiteSVM dependency resolution for projects created from a private CLI tarball. The examples now typecheck with either import name.
 
 ## TypeSOL release history
 

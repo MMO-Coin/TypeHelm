@@ -1,5 +1,5 @@
 /**
- * Epochs and staking for `typesol/testing` (re-exported from there): move LiteSVM's Clock to an epoch, keep a
+ * Epochs and staking for `typehelm/testing` (re-exported from there): move LiteSVM's Clock to an epoch, keep a
  * StakeHistory sysvar that rate-limits warmup and cooldown as a cluster does, and build vote and stake accounts.
  *
  * LiteSVM alone does neither: `warpToSlot` leaves Clock.epoch where it was, and its StakeHistory stays empty, so the

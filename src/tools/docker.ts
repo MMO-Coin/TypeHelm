@@ -604,7 +604,7 @@ export function sourceRevision(dir: string): { commit: string; clean: boolean } 
   return { commit: head.stdout.trim(), clean: status.status === 0 && status.stdout.trim() === "" };
 }
 
-/** The `typesol verify` command that repeats a container verify: the arguments and every option that changes the result. */
+/** The `typehelm verify` command that repeats a container verify: the arguments and every option that changes the result. */
 export function repeatCommand(
   args: string[],
   v: Record<string, unknown>,

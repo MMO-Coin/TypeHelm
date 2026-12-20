@@ -14,8 +14,8 @@
  * integers, address strings for Pubkeys, null for an empty Option. Decoded accounts and return data come back the
  * same way (bigints, address strings), and so do the events of a transaction (`t.events(res)`).
  *
- * Needs `litesvm`, which `typesol init` projects have. Instruction data, accounts and return data are encoded and
- * decoded from the IDL by TypeSOL's own Borsh coder (src/idl-coder.ts), events too.
+ * Needs `litesvm`, which `typehelm init` projects have. Instruction data, accounts and return data are encoded and
+ * decoded from the IDL by TypeHelm's own Borsh coder (src/idl-coder.ts), events too.
  */
 import {
   type Address,
@@ -48,10 +48,10 @@ import { buildForTest, findWorkspace } from "./workspace.js";
 
 export { type SvmConnection, svmConnection };
 export * from "./testing-stake.js";
-/** Load what `typesol clone` wrote (a directory of `<address>.json` accounts and `<address>.so` programs) into a LiteSVM. */
+/** Load what `typehelm clone` wrote (a directory of `<address>.json` accounts and `<address>.so` programs) into a LiteSVM. */
 export { loadClonedAccounts };
 
-/** An Anchor IDL (spec 0.1.0), as `typesol build` writes it and Anchor's `Idl` type describes it. */
+/** An Anchor IDL (spec 0.1.0), as `typehelm build` writes it and Anchor's `Idl` type describes it. */
 export interface TestIdl {
   address: string;
   metadata?: unknown;
@@ -81,7 +81,7 @@ export interface AnchorBorshCoder {
   types: any;
 }
 
-/** `new BorshCoder(idl)` from `@anchor-lang/core`, found next to typesol or in the project being tested. */
+/** `new BorshCoder(idl)` from `@anchor-lang/core`, found next to TypeHelm or in the project being tested. */
 function anchorCoder(idl: TestIdl): AnchorBorshCoder {
   for (const from of [import.meta.url, path.join(process.cwd(), "package.json")]) {
     let anchor: { BorshCoder: new (idl: unknown) => AnchorBorshCoder };
@@ -186,7 +186,7 @@ export interface TestProgram {
   balance(address: Address): bigint;
   /** A kit RPC and subscriptions pair over this LiteSVM, for the generated client (`svmConnection`). */
   connection: SvmConnection;
-  /** The name of an error code: the program's own (6000+), TypeSOL's or Anchor's; undefined for others. */
+  /** The name of an error code: the program's own (6000+), TypeHelm's or Anchor's; undefined for others. */
   errorName(code: number): string | undefined;
   /**
    * A mint written straight into the VM (as System CreateAccount + InitializeMint2 would leave it). SPL Token unless
@@ -224,7 +224,7 @@ export async function testProgram(program: string, from: string | URL): Promise<
   const svm = new LiteSVM();
   const programId = built.address as Address;
   svm.addProgramFromFile(programId, built.soPath);
-  // Accounts and programs `typesol clone` copied from a cluster (tests/accounts), in place before the first test.
+  // Accounts and programs `typehelm clone` copied from a cluster (tests/accounts), in place before the first test.
   loadClonedAccounts(svm as never, ws.accounts);
   return programHarness(svm, programId, built.idl as unknown as TestIdl);
 }
@@ -314,7 +314,7 @@ export function programHarness(svm: LiteSVM, programId: Address, idl: TestIdl): 
     return v;
   };
 
-  /** What the coder decodes (bigints, address strings) with TypeSOL's fixed-layout Options and strings unwrapped. */
+  /** What the coder decodes (bigints, address strings) with TypeHelm's fixed-layout Options and strings unwrapped. */
   const plain = (v: unknown): unknown => {
     if (v === null || v === undefined) return v;
     if (Array.isArray(v)) return v.map(plain);

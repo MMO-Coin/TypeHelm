@@ -202,7 +202,7 @@ export async function fetchIdl(rpc: Chain["rpc"], program: Address, authority: A
   if (m.dataSource === DataSource.Url) {
     const url = content(`the IDL link at ${at}`);
     throw new Error(
-      `the IDL at ${at} is not stored on chain but linked: ${JSON.stringify(url.slice(0, 200))}. Fetch it yourself and pass the file (typesol client <idl.json>)`,
+      `the IDL at ${at} is not stored on chain but linked: ${JSON.stringify(url.slice(0, 200))}. Fetch it yourself and pass the file (typehelm client <idl.json>)`,
     );
   }
   if (m.dataSource !== DataSource.Direct) throw new Error(`the IDL at ${at} is stored in another account (external data), which is not read`);
@@ -232,7 +232,7 @@ export async function fetchAnchorIdl(rpc: Chain["rpc"], program: Address): Promi
 }
 
 /**
- * A program's IDL from the chain: the canonical Program Metadata IDL (`typesol idl publish`, Codama) first, else
+ * A program's IDL from the chain: the canonical Program Metadata IDL (`typehelm idl publish`, Codama) first, else
  * Anchor's IDL account (`anchor idl init`).
  */
 export async function fetchProgramIdl(rpc: Chain["rpc"], program: Address): Promise<{ idl: object; source: "program-metadata" | "anchor" }> {

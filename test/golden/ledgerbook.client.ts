@@ -92,7 +92,7 @@ const meta = (v: TransactionSigner | Address, role: AccountRole) => (isSigner(v)
 const ownProp = <T extends object, K extends keyof T>(o: T, k: K): T[K] | undefined => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 const memcmp = (filters: readonly { offset: number; bytes: ReadonlyUint8Array }[]) =>
   filters.map((f) => ({ memcmp: { offset: BigInt(f.offset), bytes: getBase58Decoder().decode(f.bytes) as Base58EncodedBytes, encoding: "base58" as const } }));
-/** TypeSOL FixedString<N> in account data: u32 length, then N bytes (UTF-8, zero-padded). */
+/** TypeHelm FixedString<N> in account data: u32 length, then N bytes (UTF-8, zero-padded). */
 const fixedString = (cap: number): Codec<string, string> =>
   transformCodec(
     getStructCodec([["len", getU32Codec()], ["bytes", fixCodecSize(getBytesCodec(), cap)]]),
@@ -105,7 +105,7 @@ const fixedString = (cap: number): Codec<string, string> =>
     },
     (v) => getUtf8Decoder().decode(v.bytes.slice(0, Math.min(v.len, cap))),
   );
-/** An Option of fixed size: a tag, then the value (all zero when empty). TypeSOL account data uses a u8 tag, COption a u32. */
+/** An Option of fixed size: a tag, then the value (all zero when empty). TypeHelm account data uses a u8 tag, COption a u32. */
 const fixedOption = <From, To extends From>(inner: Codec<From, To>, size: number, tag: Codec<number, number>, tagSize: number): Codec<From | null, To | null> =>
   createCodec<From | null, To | null>({
     fixedSize: tagSize + size,

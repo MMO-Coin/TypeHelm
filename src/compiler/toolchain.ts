@@ -122,7 +122,7 @@ export const STACK_FRAME_V1 = 32767;
 /** SBPF v1 and v2: the stack every frame on a call path shares (64 frames of 4 KiB); past it the program fails. */
 export const STACK_TOTAL_V1 = 262144;
 
-/** clang's flags for SBF objects (the SDK's sbf.mk for the chosen SBPF version, plus TypeSOL's warnings). */
+/** clang's flags for SBF objects (the SDK's sbf.mk for the chosen SBPF version, plus TypeHelm's warnings). */
 export function sbfCflags(sbpf: Sbpf = "v0"): string[] {
   return [
     "-Werror",
@@ -200,7 +200,7 @@ export function buildSharedObject(cFile: string, outSo: string, sbpf: Sbpf = "v0
         rmSync(outSo, { force: true });
         throw new Error(
           `the program makes ${deepest.indirect} indirect call${deepest.indirect === 1 ? "" : "s"} (callx), whose targets the SBPF ${sbpf} stack check cannot follow, so it cannot show that the program's frames fit in ${STACK_TOTAL_V1} bytes. ` +
-            "TypeSOL generates no indirect calls with the tested toolchain: please report this with the program.",
+            "TypeHelm generates no indirect calls with the tested toolchain: please report this with the program.",
         );
       }
       if (deepest.bytes > STACK_TOTAL_V1) {
@@ -267,14 +267,14 @@ export function linkSharedObject(objects: string[], outSo: string, tc: Toolchain
           `does not, which runtime/typesol_builtins.c does not define: build with the tested toolchain (the command is below). `
         : "") +
         `the program calls ${missing.join(", ")}, which neither the runtime nor libc defines and the SBF loader cannot resolve as a syscall ` +
-        `(with the tested toolchain, a compiler builtin missing from runtime/typesol_builtins.c is a TypeSOL bug: please report it with the program)` +
+        `(with the tested toolchain, a compiler builtin missing from runtime/typesol_builtins.c is a TypeHelm bug: please report it with the program)` +
         (info && !info.tested ? `. The tested toolchain:${block([INSTALL_TESTED_TOOLCHAIN[1]])}` : ""),
     );
   }
 }
 
 /**
- * The syscalls a TypeSOL program may leave to the SBF loader: every one the SDK's headers declare (`@SYSCALL` in
+ * The syscalls a TypeHelm program may leave to the SBF loader: every one the SDK's headers declare (`@SYSCALL` in
  * platform-tools-sdk/sbf/c/inc/sol/inc/*.inc) and every one runtime/typesol_rt.h declares itself, with `abort`.
  * test/cli/toolchain.test.ts checks that this is exactly that set.
  */
@@ -313,7 +313,7 @@ export const SYSCALLS: readonly string[] = [
   "sol_try_find_program_address",
 ];
 
-/** Whether the SBF loader resolves `name` as a syscall for a TypeSOL program (one of SYSCALLS). */
+/** Whether the SBF loader resolves `name` as a syscall for a TypeHelm program (one of SYSCALLS). */
 export function isSyscall(name: string): boolean {
   return SYSCALLS.includes(name);
 }
@@ -351,7 +351,7 @@ export function unresolvedSymbols(elf: Buffer): string[] {
 
 /**
  * The toolchain this release is tested with: CI installs exactly this Agave CLI and platform-tools, and every
- * execution, differential and fuzz test runs on binaries this clang built. The C TypeSOL emits is only checked
+ * execution, differential and fuzz test runs on binaries this clang built. The C TypeHelm emits is only checked
  * against this backend; another clang can compile it differently (how struct arguments are passed, for one), so
  * binaries from another toolchain are outside what the tests cover. Changing it is a release note.
  */
@@ -875,8 +875,8 @@ function elfSections(elf: Buffer): ElfSection[] {
  * subtracts from the frame pointer r10 (`add64 r10, -N`). Since this is the code clang produced, a helper it inlined
  * adds its locals to its caller's frame and its calls to the caller's calls.
  *
- * Not followed: indirect calls (`callx`), counted in `indirect`; TypeSOL emits none (closures are expanded where
- * they are called). A cycle (recursion) throws: TypeSOL refuses recursion, so it would be a compiler bug.
+ * Not followed: indirect calls (`callx`), counted in `indirect`; TypeHelm emits none (closures are expanded where
+ * they are called). A cycle (recursion) throws: TypeHelm refuses recursion, so it would be a compiler bug.
  */
 export function deepestCallPath(elf: Buffer): CallPath {
   const sections = elfSections(elf);

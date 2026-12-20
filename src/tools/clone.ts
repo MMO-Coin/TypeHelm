@@ -1,5 +1,5 @@
 /**
- * Copies of cluster accounts for tests (Anchor's `[test.validator.clone]`): `typesol clone` fetches them once and
+ * Copies of cluster accounts for tests (Anchor's `[test.validator.clone]`): `typehelm clone` fetches them once and
  * writes them under `tests/accounts/`, and `testProgram` loads that directory into its LiteSVM.
  *
  *  - an account: `<address>.json` with its lamports, owner, executable flag and data (base64);

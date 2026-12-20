@@ -14,7 +14,7 @@
  *
  * A program that fits builds as before: none of this runs, and its bytes do not change. Every decision comes from the
  * source and clang's measurements, in a fixed order, so the same sources and toolchain give the same layout and bytes
- * (`typesol verify` and --docker builds run the same steps). `const STACK_AUTO = false` (or `--stack-auto off`) turns
+ * (`typehelm verify` and --docker builds run the same steps). `const STACK_AUTO = false` (or `--stack-auto off`) turns
  * it off: the build then fails as it would without it.
  */
 import ts from "typescript";

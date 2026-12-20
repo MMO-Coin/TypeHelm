@@ -395,7 +395,7 @@ The cluster sets these; the numbers are those at the time of writing.
   it in the program, and `close(account, destination)` moves every lamport, the rent included, to `destination`.
 - **Compute.** A transaction gets 200,000 compute units per instruction by default and at most 1,400,000, which the
   client asks for with a ComputeBudget `SetComputeUnitLimit` instruction; past its budget the transaction fails. To
-  see where a program spends them, build with `typehelm build --profile` and pass the transaction's logs to `typesol
+  see where a program spends them, build with `typehelm build --profile` and pass the transaction's logs to `typehelm
   profile` ([cli.md](cli.md)), which gives compute units per TypeScript line.
 - **Transaction size.** At most 1,232 bytes, everything included: the signatures (64 bytes each), the message
   header, every account's 32-byte address (one byte for an account read from an address lookup table), a recent

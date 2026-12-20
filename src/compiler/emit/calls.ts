@@ -1172,7 +1172,7 @@ export abstract class CallEmitter extends ExpressionEmitter {
     };
     // Math.floor(Date.now() / 1000): the time in seconds, which is what now() gives.
     if (/^Math\.(floor|trunc|round|ceil)$/.test(text) && ts.isCallExpression(callee.parent) && /\bDate\.now\(/.test(callee.parent.getText()))
-      return `unsupported call: ${text}(Date.now() …); use now() from "typesol", the cluster's clock in Unix seconds (an i64)`;
+      return `unsupported call: ${text}(Date.now() …); use now() from "${this.brand.toLowerCase()}", the cluster's clock in Unix seconds (an i64)`;
     const hint = Object.hasOwn(hints, text) ? hints[text] : undefined;
     if (hint) return `unsupported call: ${text}; use ${hint}`;
     let bare = callee;

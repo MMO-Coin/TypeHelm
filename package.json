@@ -67,7 +67,7 @@
   ],
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.json",
-    "typecheck": "pnpm build && tsc -p tsconfig.test.json",
+    "typecheck": "pnpm build && tsc -p tsconfig.test.json && tsc -p examples/tsconfig.json",
     "test": "vitest run",
     "typehelm": "node dist/bin.js",
     "typesol": "node dist/bin.js",

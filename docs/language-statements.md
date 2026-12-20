@@ -625,15 +625,15 @@ may gain a hint line.
 | `await` | `const y = await n;` | 'await' expressions are only allowed within async functions and at the top levels of modules. |
 | `throw` | `throw new Error("bad");` | throw is not supported: fail the instruction with require(false, ErrorCode.X) or require(cond, "message") |
 | `try` / `catch` / `finally` | `try { b.value = 1n; } catch { b.value = 2n; }` | try/catch is not supported: a failed check or CPI aborts the whole instruction, so check first with require(…) |
-| `number` literals | `b.value = 1;` | Type 'number' is not assignable to type 'bigint'. hint: integers (u64, u32, i64 …) are bigint in TypeSOL: write 1n, not 1, and take u64, not number |
+| `number` literals | `b.value = 1;` | Type 'number' is not assignable to type 'bigint'. hint: integers (u64, u32, i64 …) are bigint in TypeHelm: write 1n, not 1, and take u64, not number |
 | floats | `b.value = 1.5;` | Type 'number' is not assignable to type 'bigint'. |
-| `number` in a loop | `for (let i = 0; i < 3; i++) {}` | use a bigint literal (0n): TypeSOL integers are bigints |
+| `number` in a loop | `for (let i = 0; i < 3; i++) {}` | use a bigint literal (0n): TypeHelm integers are bigints |
 | `number`, `any`, `unknown`, `T[]`, tuples | `export function f(x: number): void {}` | parameter type must be an integer, boolean, Pubkey, string, or an account type (…) |
 | `any` locals | `const y: any = n;` | local type must be an integer, boolean, Pubkey, enum, option or string |
 | `var` | `var y = n;` | use const or let, not var |
 | `let` without a value | `let x: u64;` | declare one plain name with an initializer |
 | top-level `let` and `var` | `let total = 0n;` (top level) | top-level variables must be const literals |
-| top-level statements | `log("start");` (top level) | this kind of statement (ExpressionStatement) is not supported at the top level of a TypeSOL file |
+| top-level statements | `log("start");` (top level) | this kind of statement (ExpressionStatement) is not supported at the top level of a TypeHelm file |
 | reassigning a parameter | `n = 3n;` | "n" is const or an argument and cannot be reassigned |
 | writing an argument | `p.x = 3n;` (`p: Point` argument) | instruction arguments are read-only; copy the value into a local first |
 | `for … in` | `for (const k in b) {}` | for … in is not supported: use for (init; cond; step), for (const x of list), while or do … while |
@@ -651,8 +651,8 @@ may gain a hint line.
 | `instanceof` | `if (b instanceof Object) {}` | operator instanceof is not supported |
 | `in` | `if ("value" in b) {}` | operator in is not supported |
 | the comma operator | `y = (b.value = 1n, 2n);` | operator , is not supported |
-| regular expressions | `const r = /a/;` | this syntax (RegularExpressionLiteral) is not supported in TypeSOL expressions |
-| tagged templates | ``const t = String.raw`x`;`` | this syntax (TaggedTemplateExpression) is not supported in TypeSOL expressions |
+| regular expressions | `const r = /a/;` | this syntax (RegularExpressionLiteral) is not supported in TypeHelm expressions |
+| tagged templates | ``const t = String.raw`x`;`` | this syntax (TaggedTemplateExpression) is not supported in TypeHelm expressions |
 | `undefined` | `if (b.value === undefined) {}` | unknown name "undefined" |
 | optional parameters | `export function f(x?: u64): void {}` | optional parameters are not supported; use x: Option<T> and pass null for none |
 | default parameters | `export function f(x: u64 = 1n): void {}` | default values are not supported; the client passes every argument |
@@ -662,21 +662,21 @@ may gain a hint line.
 | enum initializers | `export enum E { A = 1, B = 2 }` | value enum members are numbered 0, 1, 2… in order; leave out initializers |
 | nested `function` declarations | `function inner(x: u64): u64 { return x; }` (in a body) | function declarations inside a function are not supported: write const inner = (…): T => { … } (a closure), or declare inner at the top level |
 | a function called where it is written | `b.value = ((v: u64): u64 => v)(n);` | a function called where it is written is not supported: bind it first (const f = (…) => …) and call f(…) |
-| `++` / `--` / `+=` as a value | `const y = m++;` | m++ is a statement in TypeSOL, not a value: read m into a const first, then write m++; on its own line |
+| `++` / `--` / `+=` as a value | `const y = m++;` | m++ is a statement in TypeHelm, not a value: read m into a const first, then write m++; on its own line |
 | union types | `export function f(x: u64 \| boolean): void {}` | union types (u64 \| boolean) are not supported: a value has one type; use a data enum (…) for a value of several shapes |
 | literal types | `type Side = "bid" \| "ask";` | a union of literal types ("bid" \| "ask") is not supported: use an enum (export enum Side { … }) for named choices, or the integer type itself |
 | intersection types | `export type B = Box & { n: u64 };` | intersection types (Box & { n: u64 }) are not supported: declare an interface that extends the named structs and adds the other fields (…) |
 | `Readonly`, `Pick`, `keyof`, `typeof` and other type operators | `function h(p: Readonly<Point>): u64 { … }` | Readonly<T> is not supported: write T itself (helper parameters are read-only already) |
-| a spread that would share a nested object | `const c: Line = { ...l, n };` (`l.a: Point`) | ...l would copy a, a Point: JavaScript shares that object between the two values, TypeSOL copies it; give a after the spread (a: { ...l.a } copies it in JavaScript too) |
-| a struct passed as its parent | `c.base = c.child;` (`Child extends Base`) | expected a Base: an object literal, another Base; a Child is not used as its parent Base (TypeSOL copies structs where JavaScript shares the object): … |
+| a spread that would share a nested object | `const c: Line = { ...l, n };` (`l.a: Point`) | ...l would copy a, a Point: JavaScript shares that object between the two values, TypeHelm copies it; give a after the spread (a: { ...l.a } copies it in JavaScript too) |
+| a struct passed as its parent | `c.base = c.child;` (`Child extends Base`) | expected a Base: an object literal, another Base; a Child is not used as its parent Base (TypeHelm copies structs where JavaScript shares the object): … |
 | recursion | `function a(x: u64): u64 { return x === 0n ? 0n : a(x - 1n); }` | recursion is not supported: a -> a |
-| `declare function` | `declare function ext(x: u64): u64;` | declare function has no body to compile: a program calls only the helpers it defines and TypeSOL's built-ins (another program is called with a CPI) |
+| `declare function` | `declare function ext(x: u64): u64;` | declare function has no body to compile: a program calls only the helpers it defines and TypeHelm's built-ins (another program is called with a CPI) |
 | overload signatures | `function h(x: u64): u64;` (before `function h(x: u64): u64 { … }`) | overload signatures are not supported: write one function, with an Option<T> parameter for an argument that may be left out |
 | helpers without a return type | `function h(x: u64) { return x; }` | helper functions need an explicit return type (void, an integer, boolean, Pubkey or a struct) |
 | namespaces | `namespace N { export const x = 1n; }` | namespaces are not supported: use separate files and import from them |
 | npm and Node.js imports | `import { x } from "lodash";` | only imports from "typehelm", "typesol" and relative program files ("./math") are allowed, got "lodash" |
 | default and namespace imports | `import * as ts from "typehelm";` | use named imports: import { ... } from "typehelm" |
-| `console` | `console.log("x");` | 'console' does not exist in a Solana program … hint: a program writes logs with log("…") from "typesol" |
+| `console` | `console.log("x");` | 'console' does not exist in a Solana program … hint: a program writes logs with log("…") from "typehelm" |
 | `Math` | `const m = Math.max(1, 2);` | unsupported call: Math.max; use max(a, b) |
 | `BigInt` | `b.value = BigInt(5);` | unsupported call: BigInt; use u64(x) or another integer cast |
 | `Date` | `const d = Date.now();` | unsupported call: Date.now; use now() (the Clock's unix timestamp) |

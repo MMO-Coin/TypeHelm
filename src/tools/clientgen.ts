@@ -1,5 +1,5 @@
 /**
- * A typed TypeScript client for a program, generated from its Anchor IDL (spec 0.1.0, as written by TypeSOL and by
+ * A typed TypeScript client for a program, generated from its Anchor IDL (spec 0.1.0, as written by TypeHelm, TypeSOL and
  * Anchor 0.30+). `typehelm build` writes one next to each program (`<name>.client.ts`, see workspace.ts and cli.ts);
  * `typehelm client <idl.json>` writes one for any program.
  *
@@ -9,8 +9,8 @@
  *   - PDA helpers, error names (`counter.isError(e, "Unauthorized")`), event parsing and return-data decoders,
  *   - every defined type as a TypeScript type and a kit codec.
  *
- * TypeSOL stores Options, FixedStrings and data enums in account data with fixed layouts (`FixedOption_*`,
- * `FixedString*`, `FixedEnum_*` in the IDL). For TypeSOL IDLs those are exposed as `T | null`, `string` and the enum's
+ * TypeHelm stores Options, FixedStrings and data enums in account data with fixed layouts (`FixedOption_*`,
+ * `FixedString*`, `FixedEnum_*` in the IDL). For TypeHelm and TypeSOL IDLs those are exposed as `T | null`, `string` and the enum's
  * union; other IDLs keep their types as written.
  *
  * IDLs can come from anywhere (a file, a chain), so every name and number is validated before it reaches the output:
@@ -89,8 +89,8 @@ export interface ClientGenResult {
 export class ClientIdlError extends Error {}
 
 /**
- * Errors a TypeSOL program can return, by code: every Anchor framework error (`AnchorError` raises any of them, and
- * the constraints raise their Anchor codes), then TypeSOL's own runtime errors (runtime/typesol_rt.h).
+ * Errors a TypeHelm program can return, by code: every Anchor framework error (`AnchorError` raises any of them, and
+ * the constraints raise their Anchor codes), then TypeHelm's own runtime errors (runtime/typesol_rt.h).
  */
 export const TYPESOL_ERRORS: Record<number, string> = {
   ...Object.fromEntries(Object.entries(ANCHOR_ERRORS).map(([name, code]) => [code, name])),
@@ -387,7 +387,7 @@ const nestedOption = (t: IdlType): boolean => typeof t === "object" && t !== nul
 const isField = (f: IdlField | IdlType): f is IdlField => typeof f === "object" && f !== null && "name" in f && "type" in f;
 const sortCodeUnits = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** What to do with an IDL written before Anchor 0.30's format (the generators read only 0.30+ / 1.x and TypeSOL IDLs). */
+/** What to do with an IDL written before Anchor 0.30's format (the generators read only 0.30+ / 1.x, TypeHelm and TypeSOL IDLs). */
 const LEGACY_IDL =
   "this is a pre-0.30 Anchor IDL (accounts marked isMut / isSigner, no discriminators): convert it first with `anchor idl convert <idl.json>` (Anchor 0.30+), then pass the converted file";
 
@@ -403,8 +403,8 @@ export function isLegacyAnchorIdl(idl: unknown): boolean {
 }
 
 /**
- * Throws ClientIdlError unless `idl` is an Anchor 0.30+ / 1.x or TypeSOL IDL whose values are safe to paste into generated
- * source: identifiers that are identifiers, base58 addresses, byte lists. `typehelm client`, `typesol cpi` and `typesol port`
+ * Throws ClientIdlError unless `idl` is an Anchor 0.30+ / 1.x, TypeHelm or TypeSOL IDL whose values are safe to paste into generated
+ * source: identifiers that are identifiers, base58 addresses, byte lists. `typehelm client`, `typehelm cpi` and `typehelm port`
  * all check an IDL this way first. `instructions: "required"` also refuses an IDL without any (nothing to generate).
  */
 export function checkIdl(idl: unknown, opts: { address?: string; instructions?: "required" } = {}): asserts idl is ClientIdl {
@@ -692,21 +692,22 @@ function generate(idl: ClientIdl, opts: { address?: string }): ClientGenResult {
   const programAddress = opts.address ?? idl.address;
   idl = monomorphize(idl);
   if (!programAddress) throw new ClientIdlError("the IDL has no program address; pass one");
-  const typesol = idl.metadata?.description === "Built with TypeHelm" || idl.metadata?.description === "Built with TypeSOL";
+  const description = idl.metadata?.description;
+  const brand = description === "Built with TypeHelm" ? "TypeHelm" : description === "Built with TypeSOL" ? "TypeSOL" : undefined;
   const defs = new Map((idl.types ?? []).map((t) => [t.name, t]));
   const notes: string[] = [];
   const names = new Names();
   // Imports are worked out from the finished source (see the end); `use` only documents what each part needs.
   const use = (..._n: string[]) => undefined;
 
-  // ---- TypeSOL fixed layouts in account data ------------------------------------------------------------------
+  // ---- TypeHelm fixed layouts in account data ------------------------------------------------------------------
   type Special =
     | { kind: "fstring"; cap: number }
     | { kind: "fvec"; elem: IdlType; cap: number }
     | { kind: "foption"; inner: IdlType }
     | { kind: "fenum"; base: string; size: number };
   const special = (n: string): Special | undefined => {
-    if (!typesol) return undefined;
+    if (!brand) return undefined;
     const d = defs.get(n);
     const f = d?.type.kind === "struct" ? (d.type.fields ?? []).filter(isField) : [];
     if (f.length !== 2) return undefined;
@@ -1050,8 +1051,8 @@ function generate(idl: ClientIdl, opts: { address?: string }): ClientGenResult {
           `export function get${T}Codec(): Codec<${T}Args, ${T}> {\n  return unitEnum<${T}>(${vs.length});\n}\n`,
       );
     } else if (d.type.kind === "enum") {
-      // Data enum: a discriminated union on `kind` (TypeSOL's own field name) or `__kind` (other IDLs, as Codama does).
-      const k = typesol ? "kind" : "__kind";
+      // Data enum: a discriminated union on `kind` (TypeHelm's own field name) or `__kind` (other IDLs, as Codama does).
+      const k = brand ? "kind" : "__kind";
       const variant = (v: { name: string; fields?: (IdlField | IdlType)[] }, dir: "in" | "out") => {
         const fs = v.fields ?? [];
         if (!fs.length) return `{ ${k}: ${JSON.stringify(v.name)} }`;
@@ -1151,7 +1152,7 @@ function generate(idl: ClientIdl, opts: { address?: string }): ClientGenResult {
 
   // ---- Errors -----------------------------------------------------------------------------------------------
   const errors = new Map<number, { name: string; msg?: string }>();
-  if (typesol) for (const [code, n] of Object.entries(TYPESOL_ERRORS)) errors.set(Number(code), { name: n });
+  if (brand) for (const [code, n] of Object.entries(TYPESOL_ERRORS)) errors.set(Number(code), { name: n });
   for (const e of idl.errors ?? []) errors.set(e.code, { name: e.name, ...(e.msg ? { msg: e.msg } : {}) });
   use("isSolanaError", "SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM");
 
@@ -1672,7 +1673,7 @@ function generate(idl: ClientIdl, opts: { address?: string }): ClientGenResult {
     helperDefs.push({
       name: "fixedString",
       lines: [
-        `/** TypeSOL FixedString<N> in account data: u32 length, then N bytes (UTF-8, zero-padded). */`,
+        `/** ${brand} FixedString<N> in account data: u32 length, then N bytes (UTF-8, zero-padded). */`,
         `const fixedString = (cap: number): Codec<string, string> =>`,
         `  transformCodec(`,
         `    getStructCodec([["len", getU32Codec()], ["bytes", fixCodecSize(getBytesCodec(), cap)]]),`,
@@ -1691,7 +1692,7 @@ function generate(idl: ClientIdl, opts: { address?: string }): ClientGenResult {
     helperDefs.push({
       name: "fixedOption",
       lines: [
-        `/** An Option of fixed size: a tag, then the value (all zero when empty). TypeSOL account data uses a u8 tag, COption a u32. */`,
+        `/** An Option of fixed size: a tag, then the value (all zero when empty). ${brand ?? "FixedOption"} account data uses a u8 tag, COption a u32. */`,
         `const fixedOption = <From, To extends From>(inner: Codec<From, To>, size: number, tag: Codec<number, number>, tagSize: number): Codec<From | null, To | null> =>`,
         `  createCodec<From | null, To | null>({`,
         `    fixedSize: tagSize + size,`,
@@ -1709,7 +1710,7 @@ function generate(idl: ClientIdl, opts: { address?: string }): ClientGenResult {
     helperDefs.push({
       name: "fixedVec",
       lines: [
-        `/** TypeSOL FixedVec<T, N> in account data: u32 length, then room for N elements (unused ones zero). */`,
+        `/** ${brand} FixedVec<T, N> in account data: u32 length, then room for N elements (unused ones zero). */`,
         `const fixedVec = <From, To extends From>(item: Codec<From, To>, size: number, cap: number): Codec<From[], To[]> =>`,
         `  createCodec<From[], To[]>({`,
         `    fixedSize: 4 + size * cap,`,

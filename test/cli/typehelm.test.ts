@@ -34,6 +34,7 @@ it("creates a local TypeHelm project without a registry dependency on the fork",
   expect(pkg.scripts.build).toBe("typehelm build");
   expect(pkg.devDependencies.typehelm).toMatch(/^file:/);
   expect(path.resolve(dir, pkg.devDependencies.typehelm.slice(5))).toBe(path.resolve(root));
+  expect(existsSync(path.join(dir, ".npmrc"))).toBe(false);
   expect(read("programs/shop.ts")).toContain('from "typehelm"');
   expect(read("tests/shop.test.ts")).toContain('from "typehelm/testing"');
   expect(read("typehelm.json")).toContain("programs/shop.ts");
@@ -41,6 +42,38 @@ it("creates a local TypeHelm project without a registry dependency on the fork",
   const entry = path.join(dir, "programs/shop.ts");
   writeFileSync(entry, 'import { type u64 } from "typehelm"; export function checkAmount(n: u64): void { log("ok"); }');
   expect(run("check").stderr).toContain('import { log } from "typehelm"');
+});
+
+it.each([
+  ["typehelm", "TypeHelm"],
+  ["typesol", "TypeSOL"],
+])("uses the %s import for diagnostics without renaming user identifiers", (module, brand) => {
+  const { dir } = project();
+  const entry = path.join(dir, "check.ts");
+  const imports = `import { type u64 } from "${module}";`;
+  writeFileSync(entry, `${imports} function helper(n: u64): u64 { return n; }`);
+  expect(() => generate(entry)).toThrow(`a ${brand} program needs at least one exported function`);
+  writeFileSync(entry, `${imports} export function run(n: u64): u64 { let TypeSOL = n; const old = TypeSOL++; return old; }`);
+  expect(() => generate(entry)).toThrow(`TypeSOL++ is a statement in ${brand}`);
+});
+
+it("keeps the same fixed layouts and client code under both IDL labels", () => {
+  const { dir } = project();
+  const entry = path.join(dir, "ledgerbook.ts");
+  const source = readFileSync(path.join(root, "examples/ledgerbook.ts"), "utf8");
+  const outputs = (program: string) => {
+    writeFileSync(entry, program);
+    const idl = buildIdl(generate(entry).model, "11111111111111111111111111111112");
+    return { idl: JSON.stringify(idl), client: generateClient(idl as unknown as ClientIdl).source };
+  };
+  const current = outputs(source);
+  const legacy = outputs(source.replaceAll('from "typehelm"', 'from "typesol"'));
+  expect(current.idl).toContain("TypeHelm FixedString");
+  expect(legacy.idl).toContain("TypeSOL FixedString");
+  expect(current.client).toContain("TypeHelm FixedString");
+  expect(legacy.client).toContain("TypeSOL FixedString");
+  expect(current.idl).toBe(legacy.idl.replaceAll("TypeSOL", "TypeHelm"));
+  expect(current.client).toBe(legacy.client.replaceAll("TypeSOL", "TypeHelm"));
 });
 
 it.each(["counter", "vault", "escrow"] as const)("preserves the %s program across import names apart from the two origin labels", (name) => {

@@ -67,7 +67,7 @@ function compileErrors(file: string): string[] {
  */
 const FRAGMENTS: Record<string, string> = {};
 
-const tmp = mkdtempSync(path.join(os.tmpdir(), "typesol-docs-"));
+const tmp = mkdtempSync(path.join(os.tmpdir(), "typehelm-docs-"));
 
 describe("the language guide's examples compile", () => {
   it("has pages, each with examples", () => {
@@ -144,7 +144,7 @@ describe("what the guide's examples claim, holds", () => {
 
 // The "What is refused" table: each row's example (the code in its Example cell) compiled in a program around it,
 // and the stable part of the message expected from the compiler and quoted in the row.
-const H = `import { type Mut, type Signer, type Pubkey, type u64, type u8, type Vec, type FixedArray, log, require, fixedVec } from "typesol";
+const H = `import { type Mut, type Signer, type Pubkey, type u64, type u8, type Vec, type FixedArray, log, require, fixedVec } from "typehelm";
 export interface Point { x: u64; y: u64; }
 export interface Box { owner: Pubkey; value: u64; xs: FixedArray<u64, 4>; home: Point; }
 `;
@@ -170,7 +170,7 @@ const REFUSED: [example: string, program: string, stable: string][] = [
   ["var y = n;", body("var y = n;"), "use const or let, not var"],
   ["let x: u64;", body("let z: u64;"), "declare one plain name with an initializer"],
   ["let total = 0n;", top("let total = 0n;"), "top-level variables must be const literals"],
-  ['log("start");', top('log("start");'), "is not supported at the top level of a TypeSOL file"],
+  ['log("start");', top('log("start");'), "is not supported at the top level of a TypeHelm file"],
   ["n = 3n;", body("n = 3n;"), "cannot be reassigned"],
   ["p.x = 3n;", `${H}export function f(p: Point): void { p.x = 3n; }`, "instruction arguments are read-only"],
   ["for (const k in b) {}", body("for (const k in b) {}"), "for … in is not supported"],
@@ -184,7 +184,7 @@ const REFUSED: [example: string, program: string, stable: string][] = [
   ["const m = new Map<u64, u64>();", body("const m = new Map<u64, u64>();"), "new is not supported: a program has no Map or Set"],
   ["const t = typeof n;", body("const tt = typeof n;"), "typeof is not supported at run time"],
   ["const k = delete b.value;", body("const k = delete b.value;"), "The operand of a 'delete' operator must be optional"],
-  // An operand TypeScript accepts reaches TypeSOL's own refusal, which the row quotes too.
+  // An operand TypeScript accepts reaches TypeHelm's own refusal, which the row quotes too.
   ["const k = delete b.value;", body("const k = delete (b as never as { value?: u64 }).value;"), "delete is not supported"],
   ["const v = void n;", body("const v = void n;"), "void is not supported"],
   ["if (b instanceof Object) {}", body("if (b instanceof Object) {}"), "operator instanceof is not supported"],
@@ -205,7 +205,7 @@ const REFUSED: [example: string, program: string, stable: string][] = [
     "function declarations inside a function are not supported: write const inner = (…): T => { … } (a closure), or declare inner at the top level",
   ],
   ["b.value = ((v: u64): u64 => v)(n);", body("b.value = ((v: u64): u64 => v)(n);"), "a function called where it is written is not supported"],
-  ["const y = m++;", body("let m = n;\nconst y = m++;\nb.value = y;"), "m++ is a statement in TypeSOL, not a value"],
+  ["const y = m++;", body("let m = n;\nconst y = m++;\nb.value = y;"), "m++ is a statement in TypeHelm, not a value"],
   [
     "export function f(x: u64 | boolean): void {}",
     `${H}export function f(x: u64 | boolean): void {}`,
@@ -217,12 +217,12 @@ const REFUSED: [example: string, program: string, stable: string][] = [
   [
     "const c: Line = { ...l, n };",
     `${H}export interface Line { a: Point; n: u64; }\nexport function f(l: Mut<Line>, n: u64): void { const c: Line = { ...l, n }; l.n = c.n; }`,
-    "...l would copy a, a Point: JavaScript shares that object between the two values, TypeSOL copies it; give a after the spread",
+    "...l would copy a, a Point: JavaScript shares that object between the two values, TypeHelm copies it; give a after the spread",
   ],
   [
     "c.base = c.child;",
     `${H}export interface Base { a: u64; }\nexport interface Child extends Base { b: u64; }\nexport interface H { base: Base; child: Child; }\nexport function f(c: Mut<H>): void { c.base = c.child; }`,
-    "a Child is not used as its parent Base (TypeSOL copies structs where JavaScript shares the object)",
+    "a Child is not used as its parent Base (TypeHelm copies structs where JavaScript shares the object)",
   ],
   [
     "function a(x: u64): u64 { return x === 0n ? 0n : a(x - 1n); }",
@@ -305,22 +305,22 @@ const REFUSED: [example: string, program: string, stable: string][] = [
   ["const v: Vec<u64> = fixedVec([]);", body("const v: Vec<u64> = fixedVec([]);"), "local type must be an integer, boolean, Pubkey, enum, option or string"],
   [
     "merkleVerify(leaf, proof, root);",
-    `import { type Hash, type Vec, merkleVerify } from "typesol";\nexport function f(leaf: Hash, proof: Vec<Hash>, root: Hash): void {\n  merkleVerify(leaf, proof, root);\n}\n`,
+    `import { type Hash, type Vec, merkleVerify } from "typehelm";\nexport function f(leaf: Hash, proof: Vec<Hash>, root: Hash): void {\n  merkleVerify(leaf, proof, root);\n}\n`,
     "the result of merkleVerify is discarded, so nothing is checked",
   ],
   [
     "if (merkleVerify(leaf, proof, root)) {}",
-    `import { type Hash, type Vec, merkleVerify } from "typesol";\nexport function f(leaf: Hash, proof: Vec<Hash>, root: Hash): void {\n  if (merkleVerify(leaf, proof, root)) {}\n}\n`,
+    `import { type Hash, type Vec, merkleVerify } from "typehelm";\nexport function f(leaf: Hash, proof: Vec<Hash>, root: Hash): void {\n  if (merkleVerify(leaf, proof, root)) {}\n}\n`,
     "the result of merkleVerify is not acted on: the if around it has an empty body",
   ],
   [
     "const ok = merkleVerify(leaf, proof, root);",
-    `import { type Hash, type Vec, merkleVerify } from "typesol";\nexport function f(leaf: Hash, proof: Vec<Hash>, root: Hash): void {\n  const ok = merkleVerify(leaf, proof, root);\n}\n`,
+    `import { type Hash, type Vec, merkleVerify } from "typehelm";\nexport function f(leaf: Hash, proof: Vec<Hash>, root: Hash): void {\n  const ok = merkleVerify(leaf, proof, root);\n}\n`,
     "the result of merkleVerify is never read (ok is not used), so nothing is checked",
   ],
   [
     "checkProof(leaf, proof, root);",
-    `import { type Hash, type Vec, merkleVerify } from "typesol";\nfunction checkProof(leaf: Hash, proof: Vec<Hash>, root: Hash): boolean {\n  return merkleVerify(leaf, proof, root);\n}\nexport function f(leaf: Hash, proof: Vec<Hash>, root: Hash): void {\n  checkProof(leaf, proof, root);\n}\n`,
+    `import { type Hash, type Vec, merkleVerify } from "typehelm";\nfunction checkProof(leaf: Hash, proof: Vec<Hash>, root: Hash): boolean {\n  return merkleVerify(leaf, proof, root);\n}\nexport function f(leaf: Hash, proof: Vec<Hash>, root: Hash): void {\n  checkProof(leaf, proof, root);\n}\n`,
     "the result of checkProof is discarded, so nothing is checked: it returns the result of merkleVerify; write require(checkProof(…), error)",
   ],
   ["declare function ext(x: u64): u64;", top("declare function ext(x: u64): u64;"), "declare function has no body to compile"],

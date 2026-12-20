@@ -559,7 +559,7 @@ export abstract class StorageEmitter extends AliasEmitter {
     }
     if (from?.kind !== "struct" || want.kind !== "struct") return "";
     if (!this.model.structs.get(from.name)?.ancestors?.includes(want.name)) return "";
-    return `; a ${from.name} is not used as its parent ${want.name} (TypeSOL copies structs where JavaScript shares the object): build a ${want.name} from its fields with { ...value } or { field: value.field, … }`;
+    return `; a ${from.name} is not used as its parent ${want.name} (${this.brand} copies structs where JavaScript shares the object): build a ${want.name} from its fields with { ...value } or { field: value.field, … }`;
   }
 
   protected storageValueType(t: FieldType): ValueType | undefined {
@@ -858,7 +858,7 @@ export abstract class StorageEmitter extends AliasEmitter {
         if (shared && !entries.slice(i + 1).some((later) => "name" in later && later.name === name))
           this.fail(
             en.spread,
-            `...${en.spread.getText()} would copy ${name}, a ${typeName(t)}: JavaScript shares that object between the two values, TypeSOL copies it; give ${name} after the spread${t.kind === "struct" ? ` (${name}: { ...${en.spread.getText()}.${name} } copies it in JavaScript too)` : ""}`,
+            `...${en.spread.getText()} would copy ${name}, a ${typeName(t)}: JavaScript shares that object between the two values, ${this.brand} copies it; give ${name} after the spread${t.kind === "struct" ? ` (${name}: { ...${en.spread.getText()}.${name} } copies it in JavaScript too)` : ""}`,
           );
       }
     });

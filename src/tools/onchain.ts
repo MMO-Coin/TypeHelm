@@ -1,5 +1,5 @@
 /**
- * A deployed program read straight from a cluster, for `typesol verify --address`: its ELF bytes and who can still
+ * A deployed program read straight from a cluster, for `typehelm verify --address`: its ELF bytes and who can still
  * change them. Handles the three loaders a program can live under:
  *
  * - upgradeable (loader v3, what `solana program deploy` uses): the program account points at a ProgramData account

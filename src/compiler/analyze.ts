@@ -6,7 +6,7 @@ import { CompileError, Reporter, type Diagnostic, markAliasUse } from "./diagnos
 import { decodeAddress } from "../keys.js";
 import { borshIdentical } from "./emit/borsh.js";
 import { MAX_SEEDS } from "./emit/shared.js";
-import { ASYNC_HINT, fieldTypeHint, hintForTypeScript, messageForTypeScript, unsupportedSyntax } from "./hints.js";
+import { ASYNC_HINT, fieldTypeHint, hintForTypeScript, messageForTypeScript, sourceBrand, unsupportedSyntax } from "./hints.js";
 import {
   type OptionInner,
   optionKey,
@@ -438,7 +438,8 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
   const fileImports = new Map<ts.SourceFile, Map<string, string>>();
   /** Program-wide names (structs, enums, helpers) -> declaring file, for collision errors. */
   const declared = new Map<string, string>();
-  let usesTypeHelm = false;
+  const sources = programFiles(program, entryPath);
+  const brand = sources.some((file) => sourceBrand(file) === "TypeHelm") ? "TypeHelm" : "TypeSOL";
   let entryImports = new Map<string, string>();
   /** The names of every interface and type alias, to tell which declarations failed (see brokenTypes). */
   const typeDecls = new Set<string>();
@@ -447,13 +448,13 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
   const declare = (name: ts.Identifier, file: ts.SourceFile) => {
     // These prefixes name the IDL types TypeSOL generates for FixedString<N>, Option and data enums in account data.
     if (/^(FixedString\d|FixedVec\d|FixedOption_|FixedEnum_)/.test(name.text))
-      reporter.fail(name, `"${name.text}" is reserved for IDL types TypeSOL generates; pick another name`);
+      reporter.fail(name, `"${name.text}" is reserved for IDL types ${brand} generates; pick another name`);
     const prev = declared.get(name.text);
     if (prev) reporter.fail(name, `"${name.text}" is already declared in ${path.basename(prev)}; names are program-wide`);
     declared.set(name.text, file.fileName);
   };
 
-  for (const file of programFiles(program, entryPath)) {
+  for (const file of sources) {
     const isEntry = file === sourceFile;
     const imports = new Map<string, string>();
     fileImports.set(file, imports);
@@ -465,12 +466,11 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
           const bindings = stmt.importClause?.namedBindings;
           if (!bindings || !ts.isNamedImports(bindings) || stmt.importClause?.name) reporter.fail(stmt, `use named imports: import { ... } from "${spec}"`);
           if (spec === "typehelm" || spec === "typesol") {
-            if (spec === "typehelm") usesTypeHelm = true;
             for (const el of bindings.elements) imports.set(el.name.text, (el.propertyName ?? el.name).text);
           } else {
             // Structs, enums and helpers share one program-wide namespace in the generated C, so keep names.
             for (const el of bindings.elements)
-              if (el.propertyName) reporter.fail(el, `renaming imports from TypeSOL files is not supported; import ${el.propertyName.text} as is`);
+              if (el.propertyName) reporter.fail(el, `renaming imports from ${brand} files is not supported; import ${el.propertyName.text} as is`);
           }
         } else if (ts.isInterfaceDeclaration(stmt)) {
           typeDecls.add(stmt.name.text);
@@ -631,7 +631,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
               reporter.fail(
                 stmt,
                 declared
-                  ? "declare function has no body to compile: a program calls only the helpers it defines and TypeSOL's built-ins (another program is called with a CPI)"
+                  ? `declare function has no body to compile: a program calls only the helpers it defines and ${brand}'s built-ins (another program is called with a CPI)`
                   : "overload signatures are not supported: write one function, with an Option<T> parameter for an argument that may be left out",
               );
             }
@@ -687,7 +687,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
             if (d.type || (typeof value === "bigint" && isConstantExpression(init))) pendingConstTypes.push({ def, type: d.type, imports, init });
           }
         } else {
-          reporter.fail(stmt, unsupportedSyntax(stmt.kind, "top level", stmt));
+          reporter.fail(stmt, unsupportedSyntax(stmt.kind, "top level", stmt, brand));
         }
       });
     }
@@ -739,7 +739,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
   const checker = program.getTypeChecker();
   // `{ ...p, x: 1n }` is a struct literal's: one whose type is a struct of the program (a typed local, a field, a helper
   // parameter, a result). Elsewhere (a built-in's object argument) the entries are read by name, which a spread hides.
-  for (const file of programFiles(program, entryPath)) {
+  for (const file of sources) {
     const visit = (n: ts.Node): void => {
       if (ts.isSpreadAssignment(n)) {
         let t = checker.getContextualType(n.parent);
@@ -1106,7 +1106,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
         );
     }
   if (instructions.length === 0 && reporter.diagnostics.length === 0)
-    reporter.error(sourceFile, "a TypeSOL program needs at least one exported function (instruction) in its entry file");
+    reporter.error(sourceFile, `a ${brand} program needs at least one exported function (instruction) in its entry file`);
 
   const name = path.basename(sourceFile.fileName).replace(/\.ts$/, "");
   const events = collectEvents([...functions, ...helperNodes], structs);
@@ -1122,7 +1122,7 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
   checkLocalStructs(structs, dataEnums, accountStructs, surface, events, reporter);
   return {
     model: {
-      brand: usesTypeHelm ? "TypeHelm" : "TypeSOL",
+      brand,
       name: snakeCase(name).replace(/[^a-z0-9_]/g, "_"),
       structs,
       instructions,
@@ -1148,8 +1148,8 @@ export function analyze(entry: string, files?: SourceOverrides): Analysis {
       rbTrees: new Map(),
     },
     sourceFile,
-    files: programFiles(program, entryPath).map((f) => f.fileName),
-    texts: new Map(programFiles(program, entryPath).map((f) => [f.fileName, f.text])),
+    files: sources.map((f) => f.fileName),
+    texts: new Map(sources.map((f) => [f.fileName, f.text])),
     imports: entryImports,
     reporter,
     checker,
@@ -1541,7 +1541,10 @@ function substituteAliases(
           if (meant === undefined) continue;
           const here = into.get(name);
           if (here !== undefined && here !== meant)
-            reporter.fail(ref, `type ${decl.name.text} uses ${name} (${meant} from "typesol"), which names ${here} in this file; rename one import`);
+            reporter.fail(
+              ref,
+              `type ${decl.name.text} uses ${name} (${meant} from "${sourceBrand(decl.getSourceFile()).toLowerCase()}"), which names ${here} in this file; rename one import`,
+            );
           into.set(name, meant);
         }
       });

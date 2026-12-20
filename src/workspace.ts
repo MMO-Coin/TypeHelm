@@ -202,7 +202,7 @@ export interface BuiltProgram {
 }
 
 /**
- * The program built for a test: the existing build when it is up to date (same sources, runtime header, TypeSOL,
+ * The program built for a test: the existing build when it is up to date (same sources, runtime header, TypeHelm,
  * TypeScript, clang and platform-tools versions, host, SBPF version and address, not a --profile build, and the .so the manifest records;
  * for a `build --docker` build, the same sources, SBPF version and address and the .so it records, on any host),
  * else a fresh one. Concurrent callers (parallel test workers) wait for each other instead of building over each other.
@@ -254,7 +254,7 @@ function upToDateBuild(paths: ProgramPaths, address: string, sbpf: Sbpf): Omit<B
   if (manifest.sbpf !== sbpf || manifest.profile) return undefined;
   if ((idl as { address?: string }).address !== address || !manifest.sources || typeof manifest.sources !== "object") return undefined;
   if (sha256(readFileSync(files.so)) !== manifest.binary) return undefined;
-  // A `build --docker` build was made by the container's TypeSOL, TypeScript and toolchain, on its linux/x64: none of
+  // A `build --docker` build was made by the container's TypeHelm, TypeScript and toolchain, on its linux/x64: none of
   // those is this machine's, so they are not compared. It is up to date while the program's sources are the ones it
   // records (and its binary the one it records, above); a test never replaces it with a local build because of the
   // host. Its runtime files are the container's TypeSOL version's: compared only when that is this version.
@@ -397,7 +397,12 @@ export function scaffold(dir: string, name: string, template: TemplateName = "co
   if (existsSync(path.join(dir, LEGACY_CONFIG))) throw new Error(`refusing to overwrite: ${LEGACY_CONFIG}`);
   const packageRoot = fileURLToPath(new URL("../", import.meta.url));
   const localPath = path.relative(dir, packageRoot).split(path.sep).join("/") || ".";
+  const checkout = existsSync(path.join(packageRoot, "src", "workspace.ts"));
+  const pkg = JSON.parse(readFileSync(path.join(packageRoot, "package.json"), "utf8")) as { name: string; private?: boolean };
   const files: Record<string, string> = {
+    // A private tarball has no registry version. Install a copy so typehelm/testing can resolve
+    // the starter's LiteSVM peer dependency. A checkout stays linked for compiler development.
+    ...(!checkout && pkg.private ? { ".npmrc": "install-links=true\n" } : {}),
     [CONFIG]: JSON.stringify({ programs: { [name]: { path: `programs/${name}.ts` } }, out: "target", sbpf: "v0" }, null, 2) + "\n",
     [`programs/${name}.ts`]: t.program,
     "programs/tsconfig.json":
@@ -437,8 +442,7 @@ export function scaffold(dir: string, name: string, template: TemplateName = "co
           },
           engines: { node: ">=22.12" },
           devDependencies: {
-            // Use the local compiler until MMO publishes a TypeHelm package.
-            typehelm: `file:${localPath}`,
+            typehelm: checkout || pkg.private ? `file:${localPath}` : `npm:${pkg.name}@${COMPILER_VERSION}`,
             "@types/node": "^22.0.0",
             typescript: "^6.0.3",
             "@solana/kit": "^8.5.0",

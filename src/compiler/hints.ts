@@ -50,12 +50,18 @@ export function messageForTypeScript(d: ts.Diagnostic, message: string): string 
   return message;
 }
 
+export function sourceBrand(file: ts.SourceFile): "TypeHelm" | "TypeSOL" {
+  return file.statements.some((stmt) => ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text === "typehelm")
+    ? "TypeHelm"
+    : "TypeSOL";
+}
+
 /** A hint for a struct field whose type cannot be account data. */
 export function fieldTypeHint(node: ts.Node): string | undefined {
   if (node.kind === ts.SyntaxKind.NumberKeyword)
-    return 'integers are bigint types from "typesol": u64 for amounts and counts, or u8, u16, u32, i64 … (write 1n, not 1)';
+    return `integers are bigint types from "${sourceBrand(node.getSourceFile()).toLowerCase()}": u64 for amounts and counts, or u8, u16, u32, i64 … (write 1n, not 1)`;
   if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName) && node.typeName.text === "Date")
-    return 'store a time as an i64 of Unix seconds; now() from "typesol" gives the cluster\'s clock';
+    return `store a time as an i64 of Unix seconds; now() from "${sourceBrand(node.getSourceFile()).toLowerCase()}" gives the cluster's clock`;
   return undefined;
 }
 
@@ -64,10 +70,7 @@ export function hintForTypeScript(d: ts.Diagnostic, message: string, libPath: st
   const hint = diagnosticHint(d, message, libPath);
   if (!hint || !d.file) return hint;
   // Suggest the same module that the program already uses, including in the editor.
-  const usesTypeHelm = d.file.statements.some(
-    (stmt) => ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text === "typehelm",
-  );
-  return usesTypeHelm ? hint.replaceAll('"typesol"', '"typehelm"').replaceAll("TypeSOL", "TypeHelm") : hint;
+  return sourceBrand(d.file) === "TypeHelm" ? hint.replaceAll('"typesol"', '"typehelm"').replaceAll("TypeSOL", "TypeHelm") : hint;
 }
 
 function diagnosticHint(d: ts.Diagnostic, message: string, libPath: string): string | undefined {
@@ -149,15 +152,15 @@ const SYNTAX: Partial<Record<ts.SyntaxKind, string>> = {
 };
 
 /** "ClassDeclaration is not supported …" in words a TypeScript developer recognizes. */
-export function unsupportedSyntax(kind: ts.SyntaxKind, where: "top level" | "expression", node?: ts.Node): string {
+export function unsupportedSyntax(kind: ts.SyntaxKind, where: "top level" | "expression", node: ts.Node, brand: string): string {
   const known = SYNTAX[kind];
   if (known) return known;
-  if (node && ts.isExportDeclaration(node))
+  if (ts.isExportDeclaration(node))
     return node.moduleSpecifier
       ? `re-exports (${node.getText().replace(/;$/, "")}) are not supported: import the name from the file that declares it`
       : "export lists (export { a, b }) are not supported: write export on each declaration (export function a(…))";
-  if (node && ts.isExportAssignment(node)) return "export default is not supported: write export on the declaration (export function name(…))";
+  if (ts.isExportAssignment(node)) return "export default is not supported: write export on the declaration (export function name(…))";
   return where === "top level"
-    ? `this kind of statement (${ts.SyntaxKind[kind]}) is not supported at the top level of a TypeSOL file`
-    : `this syntax (${ts.SyntaxKind[kind]}) is not supported in TypeSOL expressions`;
+    ? `this kind of statement (${ts.SyntaxKind[kind]}) is not supported at the top level of a ${brand} file`
+    : `this syntax (${ts.SyntaxKind[kind]}) is not supported in ${brand} expressions`;
 }
