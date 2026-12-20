@@ -189,8 +189,14 @@ against platform-tools' compiler-builtins on edge cases and a seeded random set 
 SBF in LiteSVM for SBPF v0, v1 and v2, with each call's compute units compared to compiler-builtins' (never more).
 With the default seed that is 84,741 to 91,289 calls per multiplication or division function and 59,506 per shift on
 v0, and 41,506 to 73,289 on v1 and v2. Run `TYPEHELM_DOCKER_TESTS=1 pnpm vitest run test/cli/docker.test.ts`
-to test native builds, historical TypeSOL releases and binary verification. The legacy
+to test native builds, historical TypeSOL releases and binary verification. The Docker tests rebuild the
+devnet XP program with both import names and compare it to the saved SHA-256. They also check that
+verification detects v3 automatically and rejects a changed binary. The legacy
 `TYPESOL_DOCKER_TESTS=1` setting still works. Without Docker, the same file checks compiler inputs, cached image labels and the legacy tarball and dependency checks.
+
+The release preflight also rebuilds the XP binary in Docker. Set `TYPEHELM_V3_LLVM` to run the
+[local v3 compiler](cli.md#with-a-local-sdk) alongside Docker. The preflight then compares each
+reference program byte for byte and loads the matching binary in LiteSVM.
 
 ### The npm tarball
 

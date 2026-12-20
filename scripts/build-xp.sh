@@ -2,7 +2,33 @@
 # Reproduce the XP demo only. Leave the user's default compiler and Solana installation alone.
 set -euo pipefail
 cd "$(dirname "$0")/../demo"
-node ../dist/bin.js build --sbpf v3 --toolchain-strict
+if [[ $# == 0 ]]; then
+  node ../dist/bin.js build --sbpf v3 --toolchain-strict
+elif [[ $# == 1 && $1 == --docker ]]; then
+  # The demo entry lives outside demo/. Give Docker a read-only copy of just
+  # the program and its public configuration instead of mounting the repository.
+  node --input-type=module - <<'JS'
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+const dir = mkdtempSync(join(tmpdir(), "typehelm-xp-"));
+try {
+  const config = JSON.parse(readFileSync("typehelm.json", "utf8"));
+  const reward = config.programs.reward;
+  copyFileSync(reward.path, join(dir, "reward.ts"));
+  reward.path = "reward.ts";
+  config.out = resolve("target");
+  writeFileSync(join(dir, "typehelm.json"), JSON.stringify(config));
+  execFileSync(process.execPath, [resolve("../dist/bin.js"), "build", "--sbpf", "v3", "--docker"], { cwd: dir, stdio: "inherit" });
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+JS
+else
+  echo "Usage: bash scripts/build-xp.sh [--docker]" >&2
+  exit 2
+fi
 cmp target/reward/reward.json evidence/reward.json
 # Preserve the original demo output path for existing scripts.
 cp target/reward/reward.so target/reward-v3.so

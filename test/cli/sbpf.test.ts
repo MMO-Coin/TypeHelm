@@ -25,7 +25,7 @@ describe("SBPF versions", () => {
     expect(SBPF_VERSIONS.filter((target) => sbfCflags(target).includes("+static-syscalls"))).toEqual(["v3"]);
   });
 
-  it("refuses a missing v3 toolchain and rejects v3 in the pinned Docker images", () => {
+  it("refuses missing native tools and historical TypeSOL images for v3", () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-no-llvm-"));
     try {
       const run = (args: string[]) =>
@@ -35,7 +35,12 @@ describe("SBPF versions", () => {
           env: { ...process.env, TYPEHELM_V3_LLVM: dir },
         });
       expect(() => run([])).toThrow(/TYPEHELM_V3_LLVM/);
-      expect(() => run(["--docker"])).toThrow(/Docker images do not support SBPF v3/);
+      for (const legacy of [
+        ["--typesol-version", "0.51.0"],
+        ["--release-record", "unused.json"],
+      ]) {
+        expect(() => run(["--docker", ...legacy])).toThrow(/Historical TypeSOL images do not support SBPF v3/);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

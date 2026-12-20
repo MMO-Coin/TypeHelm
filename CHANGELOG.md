@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Build SBPF v3 programs in Docker without installing Agave or LLVM on the host. `verify --docker` selects
+  the toolchain from the binary. The v0, v1 and v2 builds keep their existing toolchain.
 - Build and verify native SBPF v3 programs with `--sbpf v3`. The default stays at v0.
 - Check the selected toolchain with `typehelm doctor --sbpf v3`. See the [setup guide](docs/cli.md#sbpf-v3).
 - Reproduce the MMO XP devnet binary with the compiler and run the v3 checks against the local npm archive.

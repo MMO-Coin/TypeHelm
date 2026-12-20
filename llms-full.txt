@@ -5348,8 +5348,25 @@ process on stderr. `TYPEHELM_TOOLCHAIN=strict` makes it an error everywhere, `wa
 
 ## SBPF v3
 
-Native v3 is available in this checkout. The published 0.52.0 CLI and pinned Docker images support
-v0 through v2. Build the checkout with `pnpm install --frozen-lockfile` and `pnpm build`.
+This checkout supports v3 locally and in Docker. The published 0.52.0 CLI supports v0 through v2.
+Build the checkout with `pnpm install --frozen-lockfile` and `pnpm build`.
+
+### With Docker
+
+With Docker running, try the counter from the repository root. The container supplies the Agave SDK
+and LLVM. The first command creates a local program keypair in the output directory. Keep it private.
+
+```sh
+node dist/bin.js build examples/counter.ts --out out/v3 --sbpf v3 --docker
+node dist/bin.js verify examples/counter.ts out/v3/counter.so --docker
+```
+
+For a project, use `"sbpf": "v3"` in `typehelm.json` or `typesol.json`, then run `typehelm build --docker`.
+The flag takes precedence over the config. Both import names use TypeHelm. Historical TypeSOL images
+selected by `--typesol-version` or `--release-record` cannot build v3.
+
+### With a local SDK
+
 Keep the existing Agave 3.1.10 C SDK and platform-tools v1.52 for older targets.
 
 On Linux x64 or WSL2, install [Anza platform-tools v1.56](https://github.com/anza-xyz/platform-tools/releases/tag/v1.56)
@@ -5438,9 +5455,10 @@ typehelm verify counter.ts target/counter.so --docker --manifest target/counter.
 
 The CLI builds a local `typehelm-build` image from `docker/Dockerfile`. The image contains the compiled
 TypeHelm modules, declarations, runtime and the TypeScript version pinned in `docker/typehelm.lock.json`.
-It uses Node 24 and Agave 3.1.10 with platform-tools v1.52 on linux/amd64. The first build downloads
-the base images, toolchain and TypeScript. Later builds reuse the image when its labels match the compiler,
-Dockerfile and dependency lock. Programs compile offline with read-only sources and a writable output directory.
+Both targets use Node 24 and the Agave 3.1.10 SDK on linux/amd64. BuildKit downloads platform-tools
+v1.52 for v0 through v2 or LLVM from v1.56 for v3. Each target has a separate cache tag.
+Later builds reuse an image when its labels match the target, compiler, Dockerfile and dependency lock.
+Programs compile offline with read-only sources and a writable output directory.
 Imports must stay within the mounted project root or the entry file's directory for a standalone build.
 
 Keep the compiler checkout, program source and `<name>.build.json` together. The manifest records

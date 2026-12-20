@@ -109,6 +109,7 @@ const TOOLCHAIN_STRICT =
   "--toolchain-strict   refuse to build with platform-tools other than the tested ones (default: one warning); also TYPEHELM_TOOLCHAIN=strict (legacy TYPESOL_TOOLCHAIN=strict)";
 const DOCKER_HELP = [
   '--docker             run this TypeHelm compiler in Docker with "typehelm" or "typesol" imports',
+  "                     SBPF v3 uses a separate image with the v1.56 LLVM toolchain",
   "--typesol-version <v>  reproduce a historical build with the specified upstream TypeSOL compiler",
   "--release-record <file>  use a legacy TypeSOL release record to check the upstream tarball",
 ].join("\n  ");
@@ -247,7 +248,6 @@ const COMMANDS: Record<string, Command> = {
       // A .ts that is one of the project's programs builds as that program (same keypair, output and settings).
       const inProject = ws && (file ? programForEntry(ws, file) : undefined);
       dockerOptions(v);
-      if (v.docker) checkDockerTarget(sbpf ?? (ws && (!file || inProject) ? ws.sbpf : "v0"));
       if (ws && (!file || inProject)) {
         if (v.out || v["program-id"])
           throw new UsageError(
@@ -255,7 +255,7 @@ const COMMANDS: Record<string, Command> = {
           );
         if (!v.quiet && process.stdout.isTTY) log(banner());
         if (v.docker) {
-          const image = await buildImage(v, ws.root);
+          const image = await buildImage(v, ws.root, sbpf ?? ws.sbpf);
           const progs = (inProject ? [inProject] : names(ws, args)).map((name) => programPaths(ws, name));
           // The same locks as a local build: another process building one of these programs would write the same files.
           const { jobs, built } = withBuildLocks(
@@ -304,7 +304,7 @@ const COMMANDS: Record<string, Command> = {
       if (given !== undefined && !existsSync(given))
         throw new UsageError(`--program-id ${given} does not exist (leave --program-id out to create a keypair next to the output)`);
       const keyFile = given ?? path.join(outDir, `${name}-keypair.json`);
-      const image = v.docker ? await buildImage(v, ws?.root) : undefined;
+      const image = v.docker ? await buildImage(v, ws?.root, sbpf ?? "v0") : undefined;
       mkdirSync(path.dirname(keyFile), { recursive: true });
       const { address, created } = loadOrCreateKeypair(keyFile);
       let res: Pick<BuildResult, "soPath" | "idlPath" | "manifestPath" | "manifest">;
@@ -645,7 +645,6 @@ const COMMANDS: Record<string, Command> = {
       // ELF e_flags (offset 0x30) hold the SBPF version: 0 for v0, 1 for v1, 2 for v2, 3 for v3.
       const flags = deployed.length > 0x34 && deployed.readUInt32BE(0) === 0x7f454c46 ? deployed.readUInt32LE(0x30) : 0;
       const sbpf = sbpfOf(v) ?? SBPF_VERSIONS[flags] ?? "v0";
-      if (v.docker) checkDockerTarget(sbpf);
       const programName = path.basename(entry).replace(/\.ts$/, "");
       // The rebuild's own output directory is temporary; the local build's manifest sits in the usual place.
       const local = ws && name ? programPaths(ws, name).outDir : path.join(path.dirname(entry), "target");
@@ -662,7 +661,7 @@ const COMMANDS: Record<string, Command> = {
       let root: string | undefined;
       try {
         if (v.docker) {
-          image = await buildImage(v, ws?.root, known.deployed);
+          image = await buildImage(v, ws?.root, sbpf, known.deployed);
           root = ws && name ? ws.root : path.dirname(path.resolve(entry));
           const [r] = containerBuild(image, root, [{ entry, outDir: dir, address, sbpf }]);
           rebuilt = r!.manifest;
@@ -948,10 +947,6 @@ function recordLine(r: RecordSource | undefined): string | undefined {
 }
 
 /** --typesol-version and --release-record only mean something with --docker. */
-function checkDockerTarget(sbpf: Sbpf): void {
-  if (sbpf === "v3") throw new UsageError("The pinned Docker images do not support SBPF v3. Run without --docker and set TYPEHELM_V3_LLVM.");
-}
-
 function dockerOptions(v: Record<string, unknown>): void {
   for (const o of ["typesol-version", "release-record"])
     if (v[o] !== undefined && !v.docker) throw new UsageError(`--${o} applies to container builds: add --docker`);
@@ -961,16 +956,18 @@ function dockerOptions(v: Record<string, unknown>): void {
 async function buildImage(
   v: Record<string, unknown>,
   projectRoot: string | undefined,
+  sbpf: Sbpf,
   deployed?: { manifest: BuildManifest; file: string },
 ): Promise<BuildImage> {
   const manifest = deployed?.manifest;
   const legacy =
     manifest && (manifest.container?.typesol || (!manifest.container?.typehelm && !manifest.compilerPackage) || manifest.compilerPackage === "@typesol/cli");
   if (!legacy && v["typesol-version"] === undefined && v["release-record"] === undefined) {
-    const image = ensureTypeHelmImage(manifest);
+    const image = ensureTypeHelmImage(manifest, console.error, sbpf);
     console.error(`  container ${image.tag}: TypeHelm ${COMPILER_VERSION}, ${image.identity.platform}`);
     return image;
   }
+  if (sbpf === "v3") throw new UsageError("Historical TypeSOL images do not support SBPF v3. Use the native TypeHelm image with --docker.");
   const { version, why } = chooseTypesolVersion({
     given: v["typesol-version"] as string | undefined,
     recordFile: v["release-record"] as string | undefined,

@@ -11,18 +11,16 @@ ADD --checksum=sha256:8b3861e93daf085ec12b65c4fac374d9bec4587a3de16871da6b08ab0c
     https://github.com/anza-xyz/platform-tools/releases/download/v1.52/platform-tools-linux-x86_64.tar.bz2 /dl/platform-tools.tar.bz2
 RUN mkdir -p /out/platform-tools && tar -xjf /dl/platform-tools.tar.bz2 -C /out/platform-tools && rm /dl/platform-tools.tar.bz2
 
-# Node 24 (a supported line, engines >=22.12) on Debian bookworm.
-FROM node:24.22.2-bookworm-slim@sha256:c0a93797ee78814ae6d32fcca2561fdbbe423149c3f5389aad32d86e9fd85bd4
+FROM busybox:1.37.0-glibc@sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4 AS llvm-v3
+ADD --checksum=sha256:afdad6e0672942b00d69fc51ebde0d182c9b9ed21e078357fcedb50f921dae2d \
+    https://github.com/anza-xyz/platform-tools/releases/download/v1.56/platform-tools-linux-x86_64.tar.bz2 /dl/v3.tar.bz2
+RUN mkdir /out && tar -xjf /dl/v3.tar.bz2 -C /out ./llvm && test -x /out/llvm/bin/clang
 
-# The layout cargo-build-sbf makes (platform-tools-sdk/sbf, its dependencies/platform-tools link into the versioned
-# cache and the empty platform-tools-v1.52.md marker), so the compiler finds the SDK and reports the version.
+# BuildKit downloads only the tools referenced by the selected final stage.
+FROM node:24.22.2-bookworm-slim@sha256:c0a93797ee78814ae6d32fcca2561fdbbe423149c3f5389aad32d86e9fd85bd4 AS compiler
+
 COPY --from=sdk /out/solana-release/bin/platform-tools-sdk/sbf/c /opt/solana/platform-tools-sdk/sbf/c
-COPY --from=platform-tools /out/platform-tools /opt/solana/v1.52/platform-tools
-RUN test "$(uname -m)" = x86_64 || { echo "this image is linux/amd64 only (docker build --platform linux/amd64)" >&2; exit 1; } \
-    && mkdir -p /opt/solana/platform-tools-sdk/sbf/dependencies \
-    && ln -s /opt/solana/v1.52/platform-tools /opt/solana/platform-tools-sdk/sbf/dependencies/platform-tools \
-    && touch /opt/solana/platform-tools-sdk/sbf/dependencies/platform-tools-v1.52.md \
-    && /opt/solana/v1.52/platform-tools/llvm/bin/clang --version | head -1
+RUN test "$(uname -m)" = x86_64 || { echo "this image is linux/amd64 only (docker build --platform linux/amd64)" >&2; exit 1; }
 ENV TYPEHELM_SBF_SDK=/opt/solana/platform-tools-sdk/sbf
 
 WORKDIR /opt/typehelm
@@ -59,6 +57,19 @@ EOF
 
 LABEL org.opencontainers.image.title="typehelm-build" \
       org.opencontainers.image.source="https://github.com/MMO-Coin/TypeHelm"
-USER node
 ENV HOME=/tmp
 WORKDIR /src
+
+FROM compiler AS sbpf-v3
+COPY --from=llvm-v3 /out/llvm /opt/solana/v1.56/llvm
+ENV TYPEHELM_V3_LLVM=/opt/solana/v1.56/llvm
+USER node
+RUN "$TYPEHELM_V3_LLVM/bin/clang" --version && "$TYPEHELM_V3_LLVM/bin/ld.lld" --version
+
+FROM compiler AS sbpf-default
+COPY --from=platform-tools /out/platform-tools /opt/solana/v1.52/platform-tools
+RUN mkdir -p /opt/solana/platform-tools-sdk/sbf/dependencies \
+    && ln -s /opt/solana/v1.52/platform-tools /opt/solana/platform-tools-sdk/sbf/dependencies/platform-tools \
+    && touch /opt/solana/platform-tools-sdk/sbf/dependencies/platform-tools-v1.52.md \
+    && /opt/solana/v1.52/platform-tools/llvm/bin/clang --version
+USER node

@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import type { BuildManifest, ContainerIdentity, Sbpf } from "../compiler/index.js";
+import { TESTED_TOOLCHAIN, V3_TOOLCHAIN } from "../compiler/toolchain.js";
 
 export const DOCKER_PLATFORM = "linux/amd64";
 const PACKAGE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -359,7 +360,16 @@ export function nativeInputs(root = PACKAGE_ROOT) {
       else if (!fileName.startsWith("node:") && fileName !== "typescript") throw new DockerError(`Unpinned compiler dependency: ${fileName}`);
     }
   }
-  for (const file of ["lib/typesol.d.ts", "runtime/typesol_rt.h", "runtime/typesol_builtins.c", "runtime/LICENSE-compiler-builtins.txt", "LICENSE", "NOTICE"])
+  for (const file of [
+    "lib/typesol.d.ts",
+    "runtime/typesol_rt.h",
+    "runtime/typesol_builtins.c",
+    "runtime/sbpf-v3.c",
+    "runtime/sbpf-v3.ld",
+    "runtime/LICENSE-compiler-builtins.txt",
+    "LICENSE",
+    "NOTICE",
+  ])
     load(file);
   const descriptor = { name: pkg.name, version, type: "module", private: true, dependencies: { typescript: locked.version } };
   files.set("package.json", Buffer.from(JSON.stringify(descriptor) + "\n"));
@@ -377,11 +387,18 @@ export function nativeInputs(root = PACKAGE_ROOT) {
 }
 
 /** The digest includes the exact compiler files as well as the recipe and dependency lock. */
-export function ensureTypeHelmImage(expected?: BuildManifest, log: (s: string) => void = console.error): BuildImage {
+export function ensureTypeHelmImage(expected?: BuildManifest, log: (s: string) => void = console.error, sbpf: Sbpf = expected?.sbpf ?? "v0"): BuildImage {
   needDocker();
   const { files, checksums, compiler, lock, deps } = nativeInputs();
   const recipe = readFileSync(DOCKERFILE, "utf8");
   const dockerfile = sha256(recipe);
+  const target = sbpf === "v3" ? "sbpf-v3" : "sbpf-default";
+  // BuildKit skips the unused LLVM stage. Record the SDK and the selected download.
+  const { platformTools } = sbpf === "v3" ? V3_TOOLCHAIN : TESTED_TOOLCHAIN;
+  const { base, downloads } = dockerfileInputs(recipe);
+  const tools = downloads.filter(({ url }) => url.includes(`/platform-tools/releases/download/${platformTools}/`));
+  if (tools.length !== 1) throw new DockerError(`Expected one pinned platform-tools ${platformTools} download in the Dockerfile.`);
+  const used = [...downloads.filter(({ url }) => !url.includes("/platform-tools/")), ...tools];
   const previous = expected?.container;
   if (
     expected &&
@@ -395,21 +412,30 @@ export function ensureTypeHelmImage(expected?: BuildManifest, log: (s: string) =
     throw new DockerError("This TypeHelm compiler or Docker environment differs from the deployed manifest. Use the checkout that produced the build.");
   }
   const labels = {
+    "org.typehelm.target": target,
     "org.typehelm.compiler.sha256": compiler.sha256,
     "org.typehelm.deps.sha256": deps.sha256,
     "org.typehelm.dockerfile.sha256": dockerfile,
   };
   const tag = `typehelm-build:${compiler.version}-${sha256(JSON.stringify(labels)).slice(0, 16)}`;
-  const id = pinnedImage(tag, recipe, labels, { COMPILER_SHA256: compiler.sha256, LOCK_SHA256: deps.sha256 }, log, (ctx) => {
-    writeFileSync(path.join(ctx, "package-lock.json"), lock);
-    writeFileSync(path.join(ctx, "compiler.sha256"), checksums);
-    for (const [file, bytes] of files) {
-      const dest = path.join(ctx, "compiler", file);
-      mkdirSync(path.dirname(dest), { recursive: true });
-      writeFileSync(dest, bytes);
-    }
-  });
-  return { tag, identity: { platform: DOCKER_PLATFORM, image: id, dockerfile, ...dockerfileInputs(recipe), typehelm: compiler, deps } };
+  const id = pinnedImage(
+    tag,
+    recipe,
+    labels,
+    { COMPILER_SHA256: compiler.sha256, LOCK_SHA256: deps.sha256 },
+    log,
+    (ctx) => {
+      writeFileSync(path.join(ctx, "package-lock.json"), lock);
+      writeFileSync(path.join(ctx, "compiler.sha256"), checksums);
+      for (const [file, bytes] of files) {
+        const dest = path.join(ctx, "compiler", file);
+        mkdirSync(path.dirname(dest), { recursive: true });
+        writeFileSync(dest, bytes);
+      }
+    },
+    target,
+  );
+  return { tag, identity: { platform: DOCKER_PLATFORM, image: id, dockerfile, base, downloads: used, typehelm: compiler, deps } };
 }
 
 function pinnedImage(
@@ -419,6 +445,7 @@ function pinnedImage(
   args: Record<string, string>,
   log: (s: string) => void,
   populate: (ctx: string) => void,
+  target?: "sbpf-default" | "sbpf-v3",
 ): string {
   const cached = imageId(tag, labels);
   if (cached) return cached;
@@ -431,6 +458,7 @@ function pinnedImage(
       "docker",
       [
         "build",
+        ...(target ? ["--target", target] : []),
         "--platform",
         DOCKER_PLATFORM,
         ...Object.entries(args).flatMap(([k, v]) => ["--build-arg", `${k}=${v}`]),
@@ -591,6 +619,7 @@ export function containerBuild(image: BuildImage, root: string, jobs: ContainerJ
     const job = jobs[i]!;
     const manifestPath = path.join(job.outDir, `${b.name}.build.json`);
     const manifest = { ...(JSON.parse(readFileSync(manifestPath, "utf8")) as BuildManifest), container: image.identity };
+    if (image.identity.typehelm && manifest.sbpf !== job.sbpf) throw new DockerError("The container returned a different SBPF target.");
     if (image.identity.typehelm && (manifest.compilerPackage !== "@typehelm/cli" || manifest.compiler !== image.identity.typehelm.version))
       throw new DockerError("The build manifest does not match the TypeHelm compiler in this image.");
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");

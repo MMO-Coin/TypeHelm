@@ -40,7 +40,11 @@ The files `reward-v3.c` and `sbpf-v3.ld` document that original build. The nativ
 produces the same bytes with `--sbpf v3`. The [saved manifest](evidence/manifest.json) still describes
 the original deployment. The new build writes its own manifest to `demo/target/reward/reward.build.json`.
 
-Follow the [v3 setup guide](../docs/cli.md#sbpf-v3) to build the checkout and set
+With [Docker](../docs/cli.md#with-docker), build the checkout and run `bash scripts/build-xp.sh --docker`
+from the repository root. The script stages the program and public config together because the original
+entry is outside the demo directory. It checks the generated IDL and the deployed binary hash.
+
+For a local build, follow the [v3 setup guide](../docs/cli.md#with-a-local-sdk) to build the checkout and set
 `TYPEHELM_V3_LLVM`. From the repository root, run the following commands.
 
 ```sh

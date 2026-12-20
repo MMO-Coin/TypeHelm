@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { COMPILER_VERSION, TESTED_TOOLCHAIN } from "../../src/compiler/index.ts";
+import { COMPILER_VERSION, TESTED_TOOLCHAIN, V3_TOOLCHAIN } from "../../src/compiler/index.ts";
 import { setting } from "../../src/environment.ts";
 import { dockerCheck } from "../../src/tools/doctor.ts";
 import {
@@ -80,20 +80,38 @@ describe("the build container's recipe", () => {
     expect(compiler.version).toBe(COMPILER_VERSION);
     expect(compiler.sha256).toBe(createHash("sha256").update(checksums).digest("hex"));
     expect([...files.keys()]).toEqual(
-      expect.arrayContaining(["dist/compiler/index.js", "dist/tools/clientgen.js", "lib/typesol.d.ts", "runtime/typesol_rt.h"]),
+      expect.arrayContaining([
+        "dist/compiler/index.js",
+        "dist/tools/clientgen.js",
+        "lib/typesol.d.ts",
+        "runtime/typesol_rt.h",
+        "runtime/sbpf-v3.c",
+        "runtime/sbpf-v3.ld",
+      ]),
     );
     for (const file of files.keys()) expect(file).toMatch(/^(dist\/.*\.js|runtime\/[^/]+|lib\/typesol\.d\.ts|package\.json|LICENSE|NOTICE)$/);
     expect(JSON.parse(files.get("package.json")!.toString()).name).toBe("@typehelm/cli");
     expect(lockProblems(lock.toString(), { typescript: ts.version }), "native dependency lock").toEqual([]);
-    expect(dockerfileInputs(NATIVE)).toEqual(dockerfileInputs(DOCKERFILE));
+    const legacy = dockerfileInputs(DOCKERFILE);
+    expect(dockerfileInputs(NATIVE)).toEqual({
+      base: legacy.base,
+      downloads: [
+        ...legacy.downloads,
+        {
+          url: `https://github.com/anza-xyz/platform-tools/releases/download/${V3_TOOLCHAIN.platformTools}/platform-tools-linux-x86_64.tar.bz2`,
+          sha256: "afdad6e0672942b00d69fc51ebde0d182c9b9ed21e078357fcedb50f921dae2d",
+        },
+      ],
+    });
     expect(NATIVE).toContain("sha256sum -c compiler.sha256");
     expect(NATIVE).toContain("npm ci --ignore-scripts");
     expect(NATIVE).not.toMatch(/@typesol\/cli|npm pack|imports\.mjs/);
   });
 
-  it("refuses a cached native image with a different compiler, recipe or lock", () => {
+  it("refuses a cached native image with a different target, compiler, recipe or lock", () => {
     const { compiler, deps } = nativeInputs();
     const labels = {
+      "org.typehelm.target": "sbpf-default",
       "org.typehelm.compiler.sha256": compiler.sha256,
       "org.typehelm.deps.sha256": deps.sha256,
       "org.typehelm.dockerfile.sha256": createHash("sha256").update(NATIVE).digest("hex"),
@@ -461,8 +479,73 @@ const version = recordedVersions().includes(COMPILER_VERSION) ? COMPILER_VERSION
 describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`, () => {
   beforeAll(() => {
     ensureTypeHelmImage();
+    ensureTypeHelmImage(undefined, console.error, "v3");
     ensureImage(version); // built once (minutes), reused after
   }, 3_600_000);
+
+  it.each(["typehelm", "typesol"] as const)("builds and verifies the deployed XP bytes on v3 with %s imports and no host SDK", (module) => {
+    const dir = tmp();
+    const source = readFileSync(path.join(ROOT, "playground/reward.ts"), "utf8").replace('"typehelm"', JSON.stringify(module));
+    writeFileSync(path.join(dir, "reward.ts"), source);
+    const proof = JSON.parse(readFileSync(path.join(ROOT, "demo/evidence/manifest.json"), "utf8"));
+    const config = { programs: { reward: { path: "reward.ts", address: proof.address } }, sbpf: "v3" };
+    writeFileSync(path.join(dir, module + ".json"), JSON.stringify(config));
+    const env = { TYPEHELM_V3_LLVM: "/missing", TYPEHELM_SBF_SDK: "/missing" };
+    const built = run(["build", "--docker"], dir, env);
+    expect(built.status, built.stderr).toBe(0);
+    const output = "target/reward/reward";
+    const elf = readFileSync(path.join(dir, output + ".so"));
+    expect(elf.readUInt32LE(48)).toBe(3);
+    expect(createHash("sha256").update(elf).digest("hex")).toBe(proof.sha256);
+    const manifest = JSON.parse(readFileSync(path.join(dir, output + ".build.json"), "utf8"));
+    expect(manifest).toMatchObject({ sbpf: "v3", platformTools: V3_TOOLCHAIN.platformTools, clang: V3_TOOLCHAIN.clang, binary: proof.sha256 });
+    expect(manifest.container.typehelm).toEqual(nativeInputs().compiler);
+    expect(manifest.container.downloads.map((d: { url: string }) => d.url)).toEqual([expect.stringContaining("/agave/"), expect.stringContaining("/v1.56/")]);
+    expect(readFileSync(path.join(dir, "reward.ts"), "utf8")).toBe(source);
+    const verify = run(["verify", "reward", output + ".so", "--docker"], dir, env);
+    expect(verify.status, verify.stderr).toBe(0);
+    expect(verify.stdout).toContain("(sbpf v3)");
+    expect(verify.stdout).not.toContain("--typesol-version");
+    elf[0x200] ^= 1;
+    writeFileSync(path.join(dir, "changed.so"), elf);
+    const mismatch = run(["verify", "reward", "changed.so", "--docker"], dir, env);
+    expect(mismatch.status, mismatch.stderr).toBe(3);
+  });
+
+  it("selects a separate cached v3 target for standalone builds and infers it from the ELF", () => {
+    const dir = counter();
+    const standard = ensureTypeHelmImage();
+    const v3 = ensureTypeHelmImage(undefined, console.error, "v3");
+    expect(standard.tag).not.toBe(v3.tag);
+    expect(standard.identity.downloads).toEqual(dockerfileInputs(DOCKERFILE).downloads);
+    const built = run(["build", "counter.ts", "--sbpf", "v3", "--docker"], dir);
+    expect(built.status, built.stderr).toBe(0);
+    expect(built.stdout).toContain(v3.tag);
+    copyFileSync(path.join(dir, "target/counter.so"), path.join(dir, "counter.so"));
+    const result = run(["verify", "counter.ts", "counter.so", "--docker"], dir);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("(sbpf v3)");
+    expect(result.stderr).toContain(v3.tag);
+  });
+
+  it.each(["v0", "v1", "v2"] as const)("honors a %s override in a v3 project without changing its config", (target) => {
+    const dir = counter("typesol");
+    const file = path.join(dir, "typesol.json");
+    const config = JSON.stringify({ programs: { counter: "counter.ts" }, sbpf: "v3" });
+    writeFileSync(file, config);
+    const local = run(["build", "--sbpf", target], dir);
+    expect(local.status, local.stderr).toBe(0);
+    const afterLocal = readFileSync(file, "utf8");
+    const so = path.join(dir, "target/counter/counter.so");
+    const digest = sha256(so);
+    const built = run(["build", "--docker", "--sbpf", target], dir);
+    expect(built.status, built.stderr).toBe(0);
+    expect(built.stdout).toContain(ensureTypeHelmImage().tag);
+    expect(sha256(so)).toBe(digest);
+    expect(readFileSync(so).readUInt32LE(48)).toBe(Number(target.slice(1)));
+    expect(readFileSync(file, "utf8")).toBe(afterLocal);
+    expect(JSON.parse(afterLocal).sbpf).toBe("v3");
+  });
 
   it.each(["typehelm", "typesol"] as const)("uses native TypeHelm by default for %s imports, including verification", (module) => {
     const dir = counter(module);

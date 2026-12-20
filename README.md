@@ -147,7 +147,8 @@ counter.ts ─▶ tsc typecheck ─▶ subset check ─▶ C + typesol_rt.h ─�
 3. **Lower.** Instruction bodies become C. Account validation, checked arithmetic, Borsh encoding and CPI plumbing
    come from [`runtime/typesol_rt.h`](runtime/typesol_rt.h).
 4. **Build.** Agave platform-tools compile and link the `.so`. The default is SBPF v0. Select v1 or v2 with
-   `--sbpf`. This checkout also supports [native SBPF v3](docs/cli.md#sbpf-v3) with a separate LLVM toolchain.
+   `--sbpf`. This checkout also supports [SBPF v3](docs/cli.md#sbpf-v3) locally and in Docker.
+   Run `node dist/bin.js build examples/counter.ts --out out/v3 --docker --sbpf v3` after building the checkout.
 
 Runtime failures point back to your source: `Error 6000 Unauthorized (counter.ts:25)`, or
 `TypeSOL: arithmetic overflow (vault.ts:44)`.

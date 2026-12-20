@@ -68,6 +68,7 @@ async function preflight() {
     script("playground", "--check");
     run("pnpm", "demo:build");
     if (process.env.TYPEHELM_V3_LLVM) run("bash", "scripts/build-xp.sh");
+    run("bash", "scripts/build-xp.sh", "--docker");
     script("release-check", version, "--candidate", "--out", dir);
     const archive = "typehelm-cli-" + version + ".tgz";
     const file = path.join(dir, archive);
@@ -95,17 +96,31 @@ async function preflight() {
     let v3Programs = 0;
     if (process.env.TYPEHELM_V3_LLVM) {
       const { build } = await import("../dist/compiler/index.js");
+      const { containerBuild, ensureTypeHelmImage } = await import("../dist/tools/docker.js");
       const { LiteSVM } = await import("litesvm");
       const id = read("demo/typehelm.json").programs.reward.address;
-      for (const entry of Object.keys(baseline.programs)) {
+      // Mount only the tracked fixtures from this checkout, including their relative imports.
+      const fixtures = path.join(work, "v3-sources");
+      mkdirSync(fixtures);
+      run("git", "archive", "--output", tar, commit, "examples", "showcase/mainnet", "showcase/program-examples");
+      run("tar", "-xf", tar, "-C", fixtures);
+      const entries = Object.keys(baseline.programs);
+      const image = ensureTypeHelmImage(undefined, console.error, "v3");
+      const docker = containerBuild(
+        image,
+        fixtures,
+        entries.map((file, i) => ({ entry: path.join(fixtures, file), outDir: path.join(work, "docker-v3", String(i)), address: id, sbpf: "v3" })),
+      );
+      for (const [i, entry] of entries.entries()) {
         const result = build(entry, path.join(work, "v3"), id, { sbpf: "v3" });
         assert.equal(readFileSync(result.soPath).readUInt32LE(48), 3, entry);
+        assert.equal(hash(docker[i]!.soPath), result.manifest.binary, `Docker v3 binary differs for ${entry}`);
         const svm = new LiteSVM();
         svm.addProgramFromFile(id, result.soPath);
         assert(svm.getAccount(id).exists, entry);
         v3Programs++;
       }
-      console.log(`Built and loaded ${v3Programs} reference programs on SBPF v3`);
+      console.log(`Matched Docker and local builds for ${v3Programs} SBPF v3 programs and loaded them in LiteSVM`);
     }
     const tests = git("ls-files", "test/*.test.ts", "showcase/*.test.ts").split("\n");
     const group = (name: string) => (name.startsWith("test/") ? "core" : name.startsWith("showcase/test/percolator-v16-") ? "percolatorV16" : "showcase");
@@ -143,7 +158,7 @@ async function preflight() {
       seed,
       dockerTests,
       testedToolchain: TESTED_TOOLCHAIN,
-      ...(v3Programs ? { v3: { programs: v3Programs, toolchain: V3_TOOLCHAIN } } : {}),
+      ...(v3Programs ? { v3: { programs: v3Programs, dockerMatched: v3Programs, toolchain: V3_TOOLCHAIN } } : {}),
       archive: { file: archive, sha256 },
       manifest: { file: path.basename(manifest), sha256: hash(manifest) },
       comparison: { file: path.basename(diff), sha256: hash(diff) },
