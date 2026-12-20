@@ -21,7 +21,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkToolchain,
   findToolchain,
@@ -70,7 +70,7 @@ function fakeSdk(version = "v9.99"): string {
 }
 
 const run = (args: string[], cwd: string, env: Record<string, string> = {}) =>
-  spawnSync("node", [CLI, ...args], { cwd, encoding: "utf8", env: { ...process.env, TYPESOL_TOOLCHAIN: "", ...env } });
+  spawnSync("node", [CLI, ...args], { cwd, encoding: "utf8", env: { ...process.env, ...env } });
 const counter = () => {
   const dir = tmp();
   copyFileSync(path.join(ROOT, "examples/counter.ts"), path.join(dir, "counter.ts"));
@@ -85,6 +85,15 @@ const realIsTested = (() => {
 })();
 
 describe("the tested toolchain", () => {
+  // The fake SDK exercises both default warnings and strict errors, regardless of the runner's settings.
+  beforeEach(() => {
+    vi.stubEnv("TYPEHELM_TOOLCHAIN", undefined);
+    vi.stubEnv("TYPESOL_TOOLCHAIN", undefined);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("is declared once, and an untested one gets one warning a process", () => {
     expect(TESTED_TOOLCHAIN).toEqual({ agave: "3.1.10", platformTools: "v1.52", clang: expect.stringMatching(/^clang version 20\.1\.7-rust-dev /) });
     expect(shortClang(TESTED_TOOLCHAIN.clang)).toBe("clang 20.1.7-rust-dev (anza-xyz/llvm-project 78496716)");
@@ -103,24 +112,27 @@ describe("the tested toolchain", () => {
 
   it("is required in strict mode: --toolchain-strict (setToolchainStrict) or TYPESOL_TOOLCHAIN=strict", () => {
     const other = { clang: FAKE_CLANG, tested: false };
-    const before = process.env.TYPESOL_TOOLCHAIN;
     try {
-      process.env.TYPESOL_TOOLCHAIN = "strict";
+      vi.stubEnv("TYPESOL_TOOLCHAIN", "strict");
       // The command on a line of its own, nothing glued to it.
       expect(() => checkToolchain(other)).toThrow(
         /^refusing to build with clang 99\.1\.0 .* is an error with --toolchain-strict or TYPEHELM_TOOLCHAIN=strict \(legacy TYPESOL_TOOLCHAIN=strict\)\. Install the tested one:\n {4}cargo-build-sbf --install-only --force-tools-install --tools-version v1\.52$/,
       );
       expect(checkToolchain({ clang: TESTED_TOOLCHAIN.clang, tested: true }).tested).toBe(true);
-      process.env.TYPESOL_TOOLCHAIN = "loose";
+      vi.stubEnv("TYPESOL_TOOLCHAIN", "loose");
       expect(() => checkToolchain(other)).toThrow('TYPESOL_TOOLCHAIN=loose: expected "strict" or "warn"');
-      process.env.TYPESOL_TOOLCHAIN = "warn";
+      vi.stubEnv("TYPESOL_TOOLCHAIN", "warn");
       setToolchainStrict();
       expect(() => checkToolchain(other)).toThrow(/^refusing to build/);
     } finally {
       setToolchainStrict(false);
-      if (before === undefined) delete process.env.TYPESOL_TOOLCHAIN;
-      else process.env.TYPESOL_TOOLCHAIN = before;
     }
+  });
+
+  it("uses TypeHelm's strict policy when the legacy setting asks for a warning", () => {
+    vi.stubEnv("TYPESOL_TOOLCHAIN", "warn");
+    vi.stubEnv("TYPEHELM_TOOLCHAIN", "strict");
+    expect(() => checkToolchain({ clang: FAKE_CLANG, tested: false })).toThrow(/^refusing to build/);
   });
 
   it("reads the platform-tools version from the SDK's marker file and link, and only when they agree", () => {
