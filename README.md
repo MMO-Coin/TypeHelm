@@ -5,22 +5,39 @@
 **Write Solana programs in TypeScript.** TypeHelm compiles a subset of TypeScript to native Solana bytecode (SBF).
 Each build includes an Anchor-compatible IDL and a typed client for your app.
 
-[Quick start](#quick-start) · [Language guide](docs/language.md) · [CLI](docs/cli.md) · [Examples](examples) · [Benchmarks](#numbers) · [Security](SECURITY.md)
+[Install with npm](#install-with-npm) · [Quick start](#quick-start) · [Language guide](docs/language.md) · [CLI](docs/cli.md) · [Examples](examples) · [Benchmarks](#numbers) · [Security](SECURITY.md)
 
 [MMO](https://github.com/MMO-Coin) maintains this independent fork of [TypeSOL](https://github.com/typesol-lang/typesol).
 The starting point is [TypeSOL 0.51.0](https://github.com/typesol-lang/typesol/releases/tag/v0.51.0).
-Use [@typehelm/cli](https://www.npmjs.com/package/@typehelm/cli) for the npm beta. The first [GitHub beta](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.1) remains available as a standalone archive.
 The compiler and runtime have not had an independent audit. Start with local tests.
+
+## Install with npm
+
+[TypeHelm 0.52.0-beta.2 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.52.0-beta.2) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.2)
+
+For a **new project**, follow the [quick start](#quick-start). The starter includes the compiler and a LiteSVM test.
+If your project already imports `typesol`, use the [TypeSOL instructions](#existing-typesol-projects).
+
+For an **existing TypeHelm project**, run these commands in the directory that contains `package.json`.
+The CLI requires Node.js 22.12 or later.
+
+```sh
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.52.0-beta.2
+npx --no-install typehelm --version
+```
+
+The npm package is `@typehelm/cli`. The alias lets your code import from `"typehelm"` and `"typehelm/testing"`.
+For local program tests, install the optional peer dependency with `npm install -D litesvm@1.6.1`.
 
 ## Try the compiler
 
-Use Node.js 22.18 or later. To try the npm beta without a global install, run
+To check the CLI version without adding it to a project, run
 
 ```sh
 npm exec --yes --package=@typehelm/cli@0.52.0-beta.2 -- typehelm --version
 ```
 
-For compiler development, build the source with pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
+For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
 
 ```sh
 git clone --branch v0.52.0-beta.2 --single-branch https://github.com/MMO-Coin/TypeHelm.git
@@ -75,11 +92,16 @@ Add `--no-agent-files` to skip the editor agent rules and MCP configuration.
 
 ## Existing TypeSOL projects
 
-See the [migration guide](docs/migration.md) for the exact changes to artifacts and environment variables.
+To keep `typesol.json`, the `typesol` command and imports such as `"typesol/testing"`, install the same CLI under the legacy name.
+Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
-New projects use `typehelm.json` and import from `"typehelm"`. The CLI also accepts `typesol.json`,
-`"typesol"` imports and the `typesol` command. Keep one config file per project. You can check an existing
-program with `node dist/bin.js check path/to/program.ts` without changing its dependencies.
+```sh
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.52.0-beta.2
+npx --no-install typesol check
+```
+
+New projects use `typehelm.json` and import from `"typehelm"`. Keep one config file per project.
+See the [migration guide](docs/migration.md) for changes to generated files and environment variables.
 
 The runtime, IDL marker, environment variables and release records keep their upstream names for compatibility.
 Docker runs this checkout's native TypeHelm compiler. Both `typehelm build --docker` and
