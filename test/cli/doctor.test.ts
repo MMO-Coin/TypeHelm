@@ -228,7 +228,8 @@ describe("first minutes: doctor, init, deploy preflight", () => {
   // stubbed (they echo what they were given, on stderr, which a pipe does not take): zsh without interactive_comments (the macOS default), bash, and fish
   // when installed. Every command runs with exactly its arguments, and no line fails to parse.
   const shells: [name: string, args: string[], define: (cmd: string) => string][] = [
-    ["zsh", ["-f", "-i"], (c) => `${c}() { echo "RAN ${c} $*" >&2; return 0; }`],
+    // Disable the line editor so interactive zsh reads stdin even when the runner has a controlling terminal.
+    ["zsh", ["-f", "-i", "+Z"], (c) => `${c}() { echo "RAN ${c} $*" >&2; return 0; }`],
     ["bash", ["--norc", "--noprofile", "-i"], (c) => `${c}() { echo "RAN ${c} $*" >&2; return 0; }`],
     ["fish", ["--no-config", "-i"], (c) => `function ${c}; echo "RAN ${c} $argv" >&2; return 0; end`],
   ];
@@ -243,13 +244,16 @@ describe("first minutes: doctor, init, deploy preflight", () => {
       ])
         for (const from of ["agave", "platform-tools"] as const) {
           const lines = installSteps(from, host);
-          const input = [...stubs.map(define), ...lines, 'echo "PATH $PATH"', 'echo "END $TYPESOL_SBF_SDK"', "exit"].join("\n") + "\n";
+          const input = [...stubs.map(define), ...lines, 'echo "PATH $PATH"', 'echo "END $TYPEHELM_SBF_SDK"', "exit"].join("\n") + "\n";
           const home = tmp();
-          const r = spawnSync(bin!, args, {
+          // Node supplies a socket for stdin. Fish 3 requires a file or pipe, so feed the commands through cat.
+          const r = spawnSync("/bin/sh", ["-c", 'cat | "$@"', "sh", bin!, ...args], {
             input,
+            timeout: 10_000,
             encoding: "utf8",
             env: { HOME: home, PATH: "/usr/bin:/bin", TERM: "dumb", BASH_SILENCE_DEPRECATION_WARNING: "1" },
           });
+          if (r.error) throw r.error;
           const out = `${r.stdout}${r.stderr}`;
           expect(out, `${shell} ${host.platform} ${from}`).toContain("END");
           // Each command ran, with the arguments as written (the PATH and SDK exports are checked by their effect).

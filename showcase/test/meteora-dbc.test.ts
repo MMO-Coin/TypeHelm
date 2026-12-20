@@ -5,7 +5,7 @@
 // same outcome, account bytes, events (inner instructions) and return data.
 import { type Address, type KeyPairSigner, generateKeyPairSigner } from "@solana/kit";
 import { beforeAll, describe, expect, it } from "vitest";
-import { BN, pda } from "../../test/harness.js";
+import { BN, pda, send } from "../../test/harness.js";
 import { present } from "../../test/binaries.js";
 import {
   type Ext,
@@ -26,6 +26,7 @@ import {
   disc,
   key,
   mint,
+  outcome,
   pair,
 } from "./meteora-dbc-helpers.js";
 
@@ -189,11 +190,9 @@ describe.skipIf(!present(ORIGINAL))("showcase/mainnet/meteora-dbc against Meteor
     expect(await p.both("admin signs", payer, [p.ix("create_operator_account", { permission: new BN(1) }, accounts(true, true))], [operator])).toBe("ok");
   });
 
-  // KNOWN DIFFERENCE (not resolved): a read-only `payer`. Anchor creates the `init` account inside its account checks,
-  // before it checks the later `mut` constraints, so the original fails in the System Program's create_account with
-  // PrivilegeEscalation; TypeSOL checks that a Mut<…> parameter is writable when it loads the accounts, before the
-  // create, and fails with ConstraintMut (2000). Both refuse the transaction; the error differs.
-  it.skip("create_operator_account: a read-only payer (known difference: original PrivilegeEscalation, port 2000)", async () => {
+  // Anchor reaches the System Program's create_account before checking the payer. TypeHelm checks Mut<Signer>
+  // when loading the accounts. Check the documented errors separately until the two programs agree.
+  it("create_operator_account: both programs reject a read-only payer without creating the operator", async () => {
     const payer = await p.funded();
     const feePayer = await p.funded();
     const who = (await generateKeyPairSigner()).address;
@@ -206,9 +205,10 @@ describe.skipIf(!present(ORIGINAL))("showcase/mainnet/meteora-dbc against Meteor
       sys,
       ...ev(),
     ];
-    expect(await p.both("payer read-only", feePayer, [p.ix("create_operator_account", { permission: new BN(1) }, accounts)], [operator])).toBe(
-      builtin("PrivilegeEscalation"),
-    );
+    const ix = p.ix("create_operator_account", { permission: new BN(1) }, accounts);
+    expect(outcome(await send(p.original, feePayer, [ix]))).toBe(builtin("PrivilegeEscalation"));
+    expect(outcome(await send(p.d.svm, feePayer, [ix]))).toBe(custom(2000));
+    for (const vm of p.vms()) expect(vm.getAccount(operator).exists).toBe(false);
   });
 
   it("close_operator_account: admins close operators, the rent to the receiver; others are refused", async () => {

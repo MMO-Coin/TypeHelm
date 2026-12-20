@@ -87,7 +87,11 @@ describe("multi-file programs", () => {
       },
       /"pay" is already declared in lib\.ts/,
     ],
-    ["package imports", { "main.ts": `${T}\nimport { x } from "lodash";\nexport function f(): void {}` }, /relative TypeSOL files/],
+    [
+      "package imports",
+      { "main.ts": `${T}\nimport { x } from "lodash";\nexport function f(): void {}` },
+      /only imports from "typehelm", "typesol" and relative program files .*got "lodash"/,
+    ],
     [
       "instructions in library files are helpers and must follow helper rules",
       {
