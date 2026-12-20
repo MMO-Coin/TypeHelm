@@ -169,8 +169,9 @@ describe("the build container's recipe", () => {
       expect(lockProblems(text, deps), v).toEqual([]);
     }
     const own = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")) as { version: string; dependencies: Record<string, string> };
-    if (lockedVersions().includes(own.version))
-      expect(lockProblems(readFileSync(path.join(ROOT, `docker/deps/${own.version}.lock.json`), "utf8"), own.dependencies)).toEqual([]);
+    const currentLock = readFileSync(path.join(ROOT, `docker/deps/typehelm/${own.version}.lock.json`), "utf8");
+    expect(lockProblems(currentLock, own.dependencies)).toEqual([]);
+    expect(JSON.parse(currentLock).packages[""].version).toBe(own.version);
     // A record needs its commit, as every field the image is labelled with.
     const noCommit = path.join(tmp(), "nocommit.json");
     const { commit: _c, ...rest } = JSON.parse(readFileSync(path.join(ROOT, "releases/0.44.0.json"), "utf8"));
@@ -395,6 +396,9 @@ describe("the build container's recipe", () => {
     expect(() => chooseTypesolVersion({ projectRoot: project, cliVersion: "0.44.0" })).toThrow(
       /installs typesol 0\.43\.0 \(node_modules\/typesol\), but this is typesol 0\.44\.0.*--typesol-version 0\.43\.0/,
     );
+    const recordFile = path.join(ROOT, "releases/0.51.0.json");
+    expect(chooseTypesolVersion({ recordFile, cliVersion: COMPILER_VERSION })).toEqual({ version: "0.51.0", why: "--release-record" });
+    expect(chooseTypesolVersion({ recordFile, given: "0.44.0", cliVersion: COMPILER_VERSION }).version).toBe("0.44.0");
     expect(chooseTypesolVersion({ projectRoot: project, given: "0.44.0", cliVersion: "0.44.0" }).version).toBe("0.44.0");
   });
 });
@@ -502,7 +506,8 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
   it.each(["typehelm", "typesol"] as const)("builds the %s counter to the same bytes locally and in Docker", (module) => {
     const dir = counter(module);
     const original = sha256(path.join(dir, "counter.ts"));
-    const r = run(["build", "counter.ts", "--docker", "--typesol-version", version, "--out", "docker", "--quiet"], dir);
+    const legacy = module === "typesol" ? ["--release-record", path.join(ROOT, "releases", version + ".json")] : ["--typesol-version", version];
+    const r = run(["build", "counter.ts", "--docker", ...legacy, "--out", "docker", "--quiet"], dir);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stderr).not.toMatch(/error/i);
     expect(r.stdout).toMatch(/built in {2}linux\/amd64 container typesol-build:/);
@@ -526,7 +531,6 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
     } else expect(manifest.typehelmImports).toBeUndefined();
     expect(manifest.binary).toBe(sha256(path.join(dir, "docker/counter.so")));
     for (const f of ["counter.c", "counter.json", "counter.client.ts"]) expect(existsSync(path.join(dir, "docker", f)), f).toBe(true);
-    if (version !== COMPILER_VERSION) return;
     // Counter links nothing host-specific (docs/stability.md): the local toolchain gives the same bytes, C and IDL.
     expect(run(["build", "counter.ts", "--out", "local", "--program-id", "docker/counter-keypair.json", "--quiet"], dir).status).toBe(0);
     for (const f of ["counter.so", "counter.c", "counter.json"]) expect(sha256(path.join(dir, "local", f)), f).toBe(sha256(path.join(dir, "docker", f)));

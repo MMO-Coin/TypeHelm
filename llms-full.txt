@@ -5411,7 +5411,7 @@ imports in a temporary copy. Only those builds record the mapped hashes in `type
 | Legacy option | Effect |
 | --- | --- |
 | `--typesol-version <v>` | Select an upstream compiler with a release record, starting at 0.43.0. This overrides automatic compiler selection. |
-| `--release-record <file>` | Check the legacy tarball against a specific release record. Otherwise the CLI uses its bundled record or fetches the missing record from the upstream repository. |
+| `--release-record <file>` | Check the legacy tarball against a specific release record. The record selects the version unless a flag or matching deployment manifest specifies one. If you omit this option, the CLI uses a bundled record or fetches it from the upstream repository. |
 
 Without Docker, with its daemon stopped or when the image build fails, `--docker` is an error and nothing is built;
 it never falls back to the local toolchain. `TYPEHELM_DOCKER_CPUS` and `TYPEHELM_DOCKER_MEMORY` (e.g. `2`, `4g`) limit

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.52.0-rc.1 - 2026-12-20
+
+This is the first local TypeHelm release candidate, based on TypeSOL 0.51.0. It has not been published to npm.
+
 - Added the `typehelm` command and `typehelm.json` projects. The compiler accepts both `typehelm` and `typesol` imports.
 - New projects use the local TypeHelm checkout, including the editor plugin and MCP server.
 - Docker builds and verifies programs with the local TypeHelm compiler by default. Historical TypeSOL builds can still use their original compiler.

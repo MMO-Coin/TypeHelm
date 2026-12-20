@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
+  checkPackage,
   releasePackage,
   changelogDate,
   compareFiles,
@@ -62,6 +63,23 @@ describe("release check", () => {
     }
   });
 
+  it("prepares the candidate without confusing it with a TypeSOL release", () => {
+    const text = readFileSync(path.join(ROOT, "package.json"), "utf8");
+    const pkg = JSON.parse(text);
+    expect(releasePackage(pkg.version)).toBe("@typehelm/cli");
+    expect(changelogDate(readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8"), pkg.version)).toMatch(/^\d{4}-/);
+    expect(() => changelogDate("## 0.1.0 - 2026-02-30", "0.1.0")).toThrow(/Invalid changelog date/);
+    checkPackage(text, pkg.version, true);
+    const manifest = (overrides: object) => JSON.stringify({ ...pkg, private: false, ...overrides });
+    checkPackage(manifest({}), pkg.version, false);
+    expect(() => checkPackage(manifest({ private: true }), pkg.version, false)).toThrow(/private package/);
+    expect(() => checkPackage(manifest({ bin: { typehelm: "dist/bin.js" } }), pkg.version, true)).toThrow(/Both CLI/);
+    expect(() => checkPackage(text, pkg.version, true, [])).toThrow(/Missing package file/);
+    const mixed = spawnSync(process.execPath, [SCRIPT, "0.51.0", "--verify", "--lock"], { encoding: "utf8" });
+    expect(mixed.status).toBe(1);
+    expect(mixed.stderr).toMatch(/only one/);
+  });
+
   it("checks package.json's version against the tag", () => {
     expect(versionProblem('{"version":"0.44.0"}', "0.44.0")).toBeUndefined();
     expect(versionProblem('{"version":"0.43.0"}', "0.44.0")).toBe('package.json has version "0.43.0", the tag is v0.44.0');
@@ -69,11 +87,11 @@ describe("release check", () => {
   });
 
   it("finds the version's CHANGELOG section and its date", () => {
-    const log = "# Changelog\n\n## Unreleased\n\n## 0.44.0 — 2026-11-20\n\n- x\n\n## 0.4.0 — 2026-01-01\n";
+    const log = "# Changelog\n\n## Unreleased\n\n## 0.44.0 \u2014 2026-11-20\n\n- x\n\n## 0.4.0 \u2014 2026-01-01\n";
     expect(changelogDate(log, "0.44.0")).toBe("2026-11-20");
     expect(changelogDate(log, "0.4.0")).toBe("2026-01-01");
     // "0.4.0" must not match inside "0.44.0", and a section without a date is not a release.
-    expect(() => changelogDate("## 0.44.0 — 2026-11-20\n", "0.4.0")).toThrow(/no "## 0.4.0 — <YYYY-MM-DD>" section/);
+    expect(() => changelogDate("## 0.44.0 \u2014 2026-11-20\n", "0.4.0")).toThrow(/no "## 0.4.0 - <YYYY-MM-DD>" section/);
     expect(() => changelogDate("## 0.45.0\n", "0.45.0")).toThrow(/section/);
     expect(changelogDate(readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8"), "0.43.0")).toBe("2026-11-11");
   });

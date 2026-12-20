@@ -2,6 +2,7 @@
  * The release check: builds the npm tarball of a tagged release from a clean copy of the tag, and records what it
  * holds, so the tarball that is published is the one that was checked and anyone can compare it with the registry.
  *
+ *   node scripts/release-check.ts <version> --candidate           check HEAD without a tag, publication or release record
  *   node scripts/release-check.ts <version>                       check v<version> and pack it → releases/typehelm/<version>.json
  *   node scripts/release-check.ts <version> --tests               the same, with the test suite (long; off by default)
  *   node scripts/release-check.ts <version> --verify --registry   compare the record with `npm view … dist`
@@ -9,8 +10,8 @@
  *   node scripts/release-check.ts <version> --verify --tarball <file.tgz> [--write]
  *   node scripts/release-check.ts <version> --lock                     write docker/deps/typehelm/<version>.lock.json
  *
- * --lock writes the dependency lock of a version for the build container (docker/Dockerfile.typesol installs a version's npm
- * dependencies with `npm ci` from it, every package checked against its integrity): an npm lockfile (v3) of the
+ * --lock records the CLI dependencies separately from the native Docker compiler's TypeScript-only lock.
+ * The release check installs the dependencies with `npm ci` from an npm lockfile (v3) of the
  * package's runtime dependencies only, resolved from the npm registry now. The dependencies are package.json's when it
  * has that version (the release being prepared: run it before the release commit, which includes the file), else the
  * published package's (`npm view`). The lock of version N ships in package N, as it does not contain N's own tarball.
@@ -19,7 +20,7 @@
  *
  * The check exports the tag with `git archive` into a temporary directory (never the working tree, so nothing
  * uncommitted or ignored can reach the package), runs `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm lint`
- * there, checks that package.json's version is the tag's and that CHANGELOG.md has its `## <version> — <date>`
+ * there, checks that package.json's version is the tag's and that CHANGELOG.md has its `## <version> - <date>`
  * section, then runs `npm pack`. It prints the tarball's path, size, sha1 shasum and sha512 integrity (what the
  * registry reports as dist.shasum and dist.integrity) and writes releases/typehelm/<version>.json: those values, the tag's
  * commit, every file of the package with its sha256, and the Node, pnpm and npm versions used. The tests are not run
@@ -36,7 +37,7 @@
  */
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -105,12 +106,15 @@ export function versionProblem(packageJson: string, version: string): string | u
   return found === version ? undefined : `package.json has version ${JSON.stringify(found)}, the tag is v${version}`;
 }
 
-/** The date of CHANGELOG.md's `## <version> — <YYYY-MM-DD>` heading; throws when there is none. */
+/** The date of CHANGELOG.md's `## <version> - <YYYY-MM-DD>` heading; throws when there is none. */
 export function changelogDate(changelog: string, version: string): string {
   const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const m = new RegExp(`^## ${escaped} — (\\d{4}-\\d{2}-\\d{2})\\s*$`, "m").exec(changelog);
-  if (!m) throw new Error(`CHANGELOG.md has no "## ${version} — <YYYY-MM-DD>" section`);
-  return m[1]!;
+  const m = new RegExp(`^## ${escaped} (?:-|\\u2014|•) (\\d{4}-\\d{2}-\\d{2})\\s*$`, "m").exec(changelog);
+  if (!m) throw new Error(`CHANGELOG.md has no "## ${version} - <YYYY-MM-DD>" section`);
+  const date = m[1]!;
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.valueOf()) || parsed.toISOString().slice(0, 10) !== date) throw new Error(`Invalid changelog date: ${date}`);
+  return date;
 }
 
 /** The files of a tar archive (regular files only), with pax and GNU long names applied. */
@@ -243,7 +247,7 @@ export function lockProblems(text: string, dependencies: Record<string, string>)
 
 /** The dependency lock of `dependencies`, resolved from the npm registry now (`npm install --package-lock-only`). */
 export function generateLock(version: string, dependencies: Record<string, string>): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), `typesol-lock-${version}-`));
+  const dir = mkdtempSync(path.join(os.tmpdir(), `typehelm-lock-${version}-`));
   try {
     writeFileSync(path.join(dir, "package.json"), `${JSON.stringify({ name: LOCK_ROOT, version, private: true, dependencies }, null, 2)}\n`);
     run("npm", ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", "--registry=https://registry.npmjs.org/"], dir);
@@ -283,9 +287,14 @@ function checkLock(src: string, version: string): void {
   const text = readFileSync(file, "utf8");
   const deps = (JSON.parse(readFileSync(path.join(src, "package.json"), "utf8")) as { dependencies?: Record<string, string> }).dependencies ?? {};
   const problems = lockProblems(text, deps);
+  if (!problems.length) {
+    const lock = JSON.parse(text);
+    if (lock.name !== LOCK_ROOT || lock.packages[""]?.name !== LOCK_ROOT || lock.version !== version || lock.packages[""].version !== version)
+      problems.push("CLI lock name or version does not match this release");
+  }
   if (problems.length) throw new Error(`docker/deps/typehelm/${version}.lock.json: ${problems.join("; ")}`);
   // What the container does: npm ci from the lock, which checks every package against its integrity.
-  const dir = mkdtempSync(path.join(os.tmpdir(), `typesol-lock-check-${version}-`));
+  const dir = mkdtempSync(path.join(os.tmpdir(), `typehelm-lock-check-${version}-`));
   try {
     const root = (JSON.parse(text) as { packages: Record<string, { name?: string; version?: string }> }).packages[""]!;
     writeFileSync(path.join(dir, "package-lock.json"), text);
@@ -306,8 +315,50 @@ const run = (cmd: string, args: string[], cwd: string) => {
 };
 const output = (cmd: string, args: string[], cwd = ROOT) => execFileSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).trim();
 
-function check(version: string, opts: { tests: boolean; out?: string }): void {
-  const tag = `v${version}`;
+/** Validate the package that users install, including both CLI entry points and every exported path. */
+export function checkPackage(text: string, version: string, candidate: boolean, files?: PackedFile[]): void {
+  const problem = versionProblem(text, version);
+  if (problem) throw new Error(problem);
+  const pkg = JSON.parse(text);
+  if (pkg.name !== PACKAGE) throw new Error("Expected the TypeHelm CLI package");
+  if (!candidate && pkg.private) throw new Error("Cannot release a private package. Use --candidate for a local build.");
+  if (pkg.publishConfig?.access !== "public" || pkg.publishConfig.registry !== "https://registry.npmjs.org/")
+    throw new Error("Check the public npm registry and access settings");
+  if ((pkg.publishConfig.tag ?? "latest") !== (version.includes("-") ? "next" : "latest")) throw new Error("Incorrect npm distribution tag");
+  if (pkg.bin?.typehelm !== "dist/bin.js" || pkg.bin.typesol !== pkg.bin.typehelm) throw new Error("Both CLI commands must use dist/bin.js");
+  if (!files) return;
+  const packed = new Set(files.map((f) => f.path));
+  const required = [
+    "package.json",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    pkg.bin.typehelm,
+    pkg.types,
+    "runtime/typesol_rt.h",
+    "runtime/typesol_builtins.c",
+    "docker/Dockerfile",
+    "docker/Dockerfile.typesol",
+    "docker/typehelm.lock.json",
+    `docker/deps/typehelm/${version}.lock.json`,
+    "dist/testing.js",
+    "ts-plugin/index.js",
+    "llms.txt",
+    "llms-full.txt",
+  ];
+  for (const value of Object.values(pkg.exports as Record<string, string | Record<string, string>>))
+    required.push(...(typeof value === "string" ? [value] : Object.values(value)));
+  for (const file of required) if (!packed.has(file.replace(/^\.\//, ""))) throw new Error(`Missing package file: ${file}`);
+  for (const file of packed) {
+    if (/(^|\/)(\.env(?:\..*)?|\.npmrc|\.git|node_modules|wallet\.json|id\.json|.*(?:keypair\.json|\.pem|\.key|\.tgz))($|\/)/i.test(file))
+      throw new Error(`Unexpected private or local file in package: ${file}`);
+  }
+}
+
+function check(version: string, opts: { tests: boolean; out?: string; candidate: boolean }): void {
+  const tag = opts.candidate ? "HEAD" : `v${version}`;
   const commit = output("git", ["rev-parse", "--verify", `${tag}^{commit}`]);
   const work = mkdtempSync(path.join(os.tmpdir(), `typehelm-release-${version}-`));
   const src = path.join(work, "src");
@@ -318,9 +369,7 @@ function check(version: string, opts: { tests: boolean; out?: string }): void {
     const untar = spawnSync("tar", ["-x", "-C", src], { input: archive });
     if (untar.status !== 0) throw new Error(`could not unpack the archive of ${tag}: ${untar.stderr?.toString()}`);
     const packageText = readFileSync(path.join(src, "package.json"), "utf8");
-    if (JSON.parse(packageText).name !== PACKAGE) throw new Error("The tag does not contain the TypeHelm CLI");
-    const problem = versionProblem(packageText, version);
-    if (problem) throw new Error(problem);
+    checkPackage(packageText, version, opts.candidate);
     const released = changelogDate(readFileSync(path.join(src, "CHANGELOG.md"), "utf8"), version);
     run("pnpm", ["install", "--frozen-lockfile"], src);
     run("pnpm", ["build"], src);
@@ -331,11 +380,19 @@ function check(version: string, opts: { tests: boolean; out?: string }): void {
     // prepack would only run `pnpm build` again (and print into the --json output); dist/ was just built from the tag.
     const packed = JSON.parse(output("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", work], src)) as { filename: string }[];
     const name = path.basename(packed[0]!.filename);
-    const outDir = path.resolve(opts.out ?? path.join(os.tmpdir(), `typehelm-release-${version}`));
+    const outDir = path.resolve(opts.out ?? path.join(os.tmpdir(), `typehelm-${opts.candidate ? "candidate" : "release"}-${version}`));
     mkdirSync(outDir, { recursive: true });
     const tgzPath = path.join(outDir, name);
-    renameSync(path.join(work, name), tgzPath);
-    const { tarball, files } = describeTarball(readFileSync(tgzPath), name);
+    const tgz = readFileSync(path.join(work, name));
+    const { tarball, files } = describeTarball(tgz, name);
+    const manifest = readTar(gunzipSync(tgz)).find((file) => file.path === "package/package.json");
+    if (!manifest) throw new Error("Missing packed package.json");
+    checkPackage(manifest.data.toString("utf8"), version, opts.candidate, files);
+    writeFileSync(tgzPath, tgz);
+    if (opts.candidate) {
+      console.log(`Local candidate from ${commit}: ${tgzPath}\n${files.length} files, ${tarball.size} bytes\n${tarball.integrity}\nNo release record written.`);
+      return;
+    }
     const record: ReleaseRecord = {
       version,
       tag,
@@ -349,7 +406,10 @@ function check(version: string, opts: { tests: boolean; out?: string }): void {
     };
     // A record already verified against the registry keeps that comparison when the check runs again.
     const previous = existsSync(recordPath(version)) ? (JSON.parse(readFileSync(recordPath(version), "utf8")) as ReleaseRecord) : undefined;
-    if (previous?.published) record.published = previous.published;
+    if (previous?.published) {
+      if (previous.commit !== commit || previous.tarball.integrity !== tarball.integrity) throw new Error("Refusing to replace a published release record");
+      record.published = previous.published;
+    }
     mkdirSync(path.dirname(recordPath(version)), { recursive: true });
     writeFileSync(recordPath(version), `${JSON.stringify(record, null, 1)}\n`);
     console.log(
@@ -362,7 +422,7 @@ function check(version: string, opts: { tests: boolean; out?: string }): void {
         `commit     ${commit} (${tag})`,
         `record     ${path.relative(process.cwd(), recordPath(version))}`,
         "",
-        `publish exactly this file:  npm publish ${tgzPath} --access public`,
+        `publish exactly this file:  npm publish "${tgzPath}" --access public --tag ${version.includes("-") ? "next" : "latest"}`,
         `then:                       node scripts/release-check.ts ${version} --verify --registry`,
       ].join("\n"),
     );
@@ -430,8 +490,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     if (!version || !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version))
       throw new Error(
-        "usage: node scripts/release-check.ts <version> [--tests] [--out <dir>] | <version> --verify (--registry | --shasum … | --tarball …) | <version> --lock",
+        "usage: node scripts/release-check.ts <version> [--candidate] [--tests] [--out <dir>] | <version> --verify (--registry | --shasum … | --tarball …) | <version> --lock",
       );
+    const allowed = new Set(["--candidate", "--lock", "--verify", "--registry", "--tests", "--write", "--shasum", "--integrity", "--tarball", "--out"]);
+    for (const arg of args.slice(1)) if (arg.startsWith("--") && !allowed.has(arg)) throw new Error(`Unknown option: ${arg}`);
+    const modes = ["--candidate", "--lock", "--verify"].filter((flag) => args.includes(flag));
+    if (modes.length > 1) throw new Error("Choose only one of --candidate, --lock or --verify");
+    if (args.includes("--write") && !args.includes("--verify")) throw new Error("--write requires --verify");
     if (releasePackage(version) !== PACKAGE && !args.includes("--verify"))
       throw new Error("Reserved TypeSOL version. Use --verify to check its record or choose a new TypeHelm version.");
     if (args.includes("--lock")) writeLock(version);
@@ -443,7 +508,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         tarball: opt("--tarball"),
         write: args.includes("--write"),
       });
-    else check(version, { tests: args.includes("--tests"), out: opt("--out") });
+    else check(version, { candidate: args.includes("--candidate"), tests: args.includes("--tests"), out: opt("--out") });
   } catch (e) {
     console.error(`error: ${(e as Error).message}`);
     process.exitCode = 1;

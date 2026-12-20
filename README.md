@@ -9,7 +9,7 @@ Each build includes an Anchor-compatible IDL and a typed client for your app.
 
 [MMO](https://github.com/MMO-Coin) maintains this independent fork of [TypeSOL](https://github.com/typesol-lang/typesol).
 The starting point is [TypeSOL 0.51.0](https://github.com/typesol-lang/typesol/releases/tag/v0.51.0).
-TypeHelm runs from this checkout while we prepare the first release.
+The first TypeHelm release candidate is `0.52.0-rc.1`. Use this checkout while we prepare the npm package.
 
 ## Try the compiler
 

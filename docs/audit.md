@@ -8,7 +8,7 @@ and the [security model](security-model.md). Application authors remain responsi
 
 ## Scope
 
-In order of priority. Line counts at 0.51.0 (December 2026).
+In order of priority. Line counts at 0.52.0-rc.1 (December 2026).
 
 | Priority | Component | Files | Lines | Why |
 | --- | --- | --- | ---: | --- |

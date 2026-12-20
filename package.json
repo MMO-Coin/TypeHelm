@@ -1,7 +1,7 @@
 {
   "name": "@typehelm/cli",
   "private": true,
-  "version": "0.51.0",
+  "version": "0.52.0-rc.1",
   "description": "TypeHelm compiles a subset of TypeScript to native Solana programs with Anchor-compatible IDLs. Maintained by MMO.",
   "type": "module",
   "license": "MIT",
@@ -59,6 +59,7 @@
     "README.md",
     "CHANGELOG.md",
     "SECURITY.md",
+    "CONTRIBUTING.md",
     "docs",
     "docker",
     "releases",
@@ -74,6 +75,7 @@
     "smoke": "node scripts/smoke.ts",
     "fuzz": "FUZZ_RUNS=2000 FUZZ_STEPS=600 FUZZ_VERBOSE=1 vitest run test/verification/fuzz-arith.test.ts test/verification/fuzz-state.test.ts test/verification/fuzz-layout.test.ts test/verification/differential.test.ts showcase/test/fuzz-jito.test.ts showcase/test/fuzz-marginfi.test.ts showcase/test/phoenix-fuzz.test.ts showcase/test/percolator-fuzz.test.ts --silent=false",
     "build:twins": "cd test/anchor-twins && cargo-build-sbf",
+    "release:check": "node scripts/release-check.ts",
     "prepack": "npm run build",
     "fetch:programs": "bash scripts/fetch-programs.sh",
     "format": "prettier --write \"src/**/*.ts\" \"test/*.ts\" \"test/*/*.test.ts\" \"showcase/test/*.ts\" \"showcase/test/*/*.test.ts\" \"scripts/**/*.ts\" \"lib/**/*.ts\"",
@@ -124,8 +126,11 @@
     "type": "git",
     "url": "git+https://github.com/MMO-Coin/TypeHelm.git"
   },
+  "bugs": { "url": "https://github.com/MMO-Coin/TypeHelm/issues" },
   "homepage": "https://github.com/MMO-Coin/TypeHelm#readme",
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "registry": "https://registry.npmjs.org/",
+    "tag": "next"
   }
 }

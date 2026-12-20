@@ -220,10 +220,16 @@ export async function findReleaseRecord(
 
 /**
  * The TypeSOL version a container build uses: `--typesol-version`, else the version of the deployed build's manifest
- * (verify), else this CLI's. A project that installs another typesol than the CLI that runs is an error rather than a
+ * (verify), else the supplied record, then the legacy CLI version. A project that installs another typesol than the CLI that runs is an error rather than a
  * guess: the project's own (`npx --no-install typesol`) is the one its builds were made with.
  */
-export function chooseTypesolVersion(opts: { given?: string; deployed?: { version: string; from: string }; projectRoot?: string; cliVersion: string }): {
+export function chooseTypesolVersion(opts: {
+  given?: string;
+  recordFile?: string;
+  deployed?: { version: string; from: string };
+  projectRoot?: string;
+  cliVersion: string;
+}): {
   version: string;
   why: string;
 } {
@@ -232,6 +238,18 @@ export function chooseTypesolVersion(opts: { given?: string; deployed?: { versio
     return { version: opts.given, why: "--typesol-version" };
   }
   if (opts.deployed) return { version: opts.deployed.version, why: `the deployed build's manifest, ${opts.deployed.from}` };
+  // TypeHelm and upstream TypeSOL now have independent versions. A record alone must still work.
+  if (opts.recordFile) {
+    if (!existsSync(opts.recordFile)) throw new DockerError(`--release-record ${opts.recordFile} does not exist`);
+    let version: unknown;
+    try {
+      version = JSON.parse(readFileSync(opts.recordFile, "utf8"))?.version;
+    } catch {
+      throw new DockerError(`Cannot read --release-record ${opts.recordFile} as JSON`);
+    }
+    if (typeof version !== "string" || !VERSION.test(version)) throw new DockerError("Invalid TypeSOL version in --release-record");
+    return { version, why: "--release-record" };
+  }
   const installed = opts.projectRoot ? path.join(opts.projectRoot, "node_modules/typesol/package.json") : undefined;
   if (installed && existsSync(installed)) {
     let version: unknown;
@@ -310,8 +328,17 @@ export function nativeInputs(root = PACKAGE_ROOT) {
   const version: string = pkg.version;
   const lockPath = "docker/typehelm.lock.json";
   const lock = readFileSync(path.join(root, lockPath));
-  const locked = JSON.parse(lock.toString("utf8")).packages["node_modules/typescript"];
-  if (pkg.name !== "@typehelm/cli" || !VERSION.test(version) || locked?.version !== pkg.dependencies.typescript || !locked?.integrity?.startsWith("sha512-"))
+  const native = JSON.parse(lock.toString("utf8"));
+  const locked = native.packages["node_modules/typescript"];
+  if (
+    pkg.name !== "@typehelm/cli" ||
+    !VERSION.test(version) ||
+    native.name !== pkg.name ||
+    native.version !== version ||
+    native.packages[""]?.version !== version ||
+    locked?.version !== pkg.dependencies.typescript ||
+    !locked?.integrity?.startsWith("sha512-")
+  )
     throw new DockerError("TypeHelm compiler package and docker/typehelm.lock.json disagree. Check the compiler version and TypeScript dependency.");
   const files = new Map<string, Buffer>();
   const pkgRoot = realpathSync(root);

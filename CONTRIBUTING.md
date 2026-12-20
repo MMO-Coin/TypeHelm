@@ -39,9 +39,25 @@ Docker dependency locks describe TypeSOL packages. Keep those files intact so ol
 
 ## Preparing a TypeHelm release
 
-Use a new version that does not collide with a recorded TypeSOL release. Keep the package private until the
-maintainers confirm the npm scope and approve publication. Generate the lock with
-`node scripts/release-check.ts <version> --lock` and commit it with the release changes. Run the full Linux
-suite before tagging. From the tag, run `node scripts/release-check.ts <version> --tests` to pack the CLI
-and write its record under `releases/typehelm/`. Check the tarball with `--verify --tarball <path>`.
-The script does not publish packages. Upstream records can still be verified with `--verify`.
+The first candidate is `@typehelm/cli@0.52.0-rc.1`. Run the checks on Linux or WSL with the Node and pnpm
+versions listed in [Setup](#setup). The checker reads a clean copy of the commit, so commit changes before testing a candidate.
+
+```sh
+pnpm release:check 0.52.0-rc.1 --candidate
+```
+
+The command builds and lints `HEAD`, installs the locked CLI dependencies in a temporary directory and
+checks the files inside the npm tarball. It prints the path and integrity hash. It leaves Git tags,
+release records and npm untouched. Use `--out <directory>` to choose where the tarball goes.
+
+For a new version, update `package.json`, both version fields in `docker/typehelm.lock.json` and the
+`## <version> - YYYY-MM-DD` heading in `CHANGELOG.md`. Run `pnpm release:check <version> --lock` to
+generate `docker/deps/typehelm/<version>.lock.json`. This lock covers the full CLI. The native Docker
+compiler uses the smaller TypeScript lock. Keep upstream versions and records separate.
+
+Keep the package private until the maintainers confirm npm scope access and approve publication.
+For a prerelease, keep the npm tag set to `next`. For a stable release, set it to `latest`.
+After approval, remove the private flag and run the full Linux suite before tagging the release commit
+as `v<version>`. Run `pnpm release:check <version>` to build from the tag and write the record under
+`releases/typehelm/`. Check the archive with `pnpm release:check <version> --verify --tarball <path>`.
+After publication, use `--verify --registry` to compare the registry hashes. The checker never publishes.

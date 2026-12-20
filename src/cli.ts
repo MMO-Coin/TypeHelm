@@ -967,6 +967,7 @@ async function buildImage(
   }
   const { version, why } = chooseTypesolVersion({
     given: v["typesol-version"] as string | undefined,
+    recordFile: v["release-record"] as string | undefined,
     deployed: deployed && legacy ? { version: deployed.manifest.compiler, from: relPath(deployed.file) } : undefined,
     projectRoot,
     cliVersion: COMPILER_VERSION,
