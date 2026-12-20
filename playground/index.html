@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-mode="offline">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TypeHelm Playground</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="36" height="36" viewBox="-70 -65 140 130" aria-hidden="true"><path fill="#66edcd" d="M-63 -56H59L43 -30H10L-22 23H-53L-21 -30H-63Z"/><path fill="#7e98ff" d="M26 -18H54L28 25H0Z"/><path fill="currentColor" d="M-61 37H47L20 56H-39Z"/></svg>TypeHelm <span>/</span> <h1>Playground</h1></div>
+  <nav><a href="https://github.com/MMO-Coin/TypeHelm/blob/main/docs/language.md" target="_blank" rel="noreferrer">Language guide ↗</a>
+  <button id="download"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download ZIP</button></nav>
+</header>
+<main>
+  <div class="toolbar">
+    <div class="tabs"><button id="counter" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/></svg>Counter</button>
+    <button id="reward" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 12h16v9H4zm-2-5h20v5H2zm10 0v14M12 7C-2 7 8-4 12 7c14 0 4-11 0 0"/></svg>MMO reward</button></div>
+    <span id="mode"></span>
+  </div>
+  <p id="intro"></p>
+  <div class="columns">
+    <section aria-label="Program editor">
+      <div class="bar"><strong><b>TS</b><span id="file"></span></strong>
+        <div><button id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset</button>
+        <button id="run"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z"/></svg><span>Run tests</span></button></div>
+      </div>
+      <div class="editor">
+        <pre id="lines" aria-hidden="true"></pre>
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="source" aria-label="Program source" wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      </div>
+      <div class="presets"><span>Try a value</span><div id="values"></div></div>
+    </section>
+    <section aria-label="Results">
+      <div class="bar"><div class="tabs"><button id="output" aria-pressed="true">Test results</button><button id="idl" aria-pressed="false">IDL</button></div><code id="version"></code></div>
+      <div id="results" role="status"></div>
+      <pre id="json" tabindex="0" hidden></pre>
+    </section>
+  </div>
+  <footer><span id="help"></span><span>Local only · No wallet required</span></footer>
+</main>
+<script src="runs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

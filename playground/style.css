@@ -1,0 +1,422 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --fg: #eff4fc;
+  --soft: #a5b4c9;
+  --mint: #65e5c3;
+  --edge: #283547;
+  --pane: #111b29;
+  --code: 13px/1.62 "Cascadia Code", Consolas, monospace;
+}
+body {
+  background: #0a111d;
+  color: var(--fg);
+  margin: 0;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+header,
+main {
+  width: min(1440px, 94%);
+  margin: auto;
+}
+header,
+.toolbar,
+.bar,
+footer,
+.state,
+.row,
+.brand,
+nav,
+button,
+.tabs,
+.bar div,
+strong,
+.presets,
+#values {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+.toolbar,
+.bar,
+footer,
+.row {
+  justify-content: space-between;
+}
+header {
+  height: 82px;
+  border-bottom: 1px solid var(--edge);
+}
+.brand {
+  font-size: 21px;
+  font-weight: 720;
+  letter-spacing: -0.7px;
+}
+.brand span {
+  color: #51647f;
+  font-weight: 400;
+  margin: 0 3px;
+}
+h1 {
+  font: 500 18px system-ui;
+  letter-spacing: -0.4px;
+  color: #bccbdf;
+}
+nav {
+  gap: 22px;
+}
+button,
+a,
+#mode,
+footer,
+.presets {
+  color: var(--soft);
+  font: 500 14px system-ui;
+  text-decoration: none;
+}
+button {
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 9px 13px;
+  border-radius: 8px;
+  gap: 7px;
+  white-space: nowrap;
+}
+button:hover:not(:disabled),
+a:hover {
+  color: white;
+  background: #223044;
+}
+button[aria-pressed="true"] {
+  color: var(--fg);
+  background: #26354b;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#download {
+  border-color: #42516a;
+  color: var(--fg);
+}
+#run {
+  background: var(--mint);
+  color: #09241d;
+  font-weight: 680;
+}
+#run:hover:not(:disabled) {
+  background: #90f8dc;
+}
+#run svg {
+  width: 14px;
+}
+.toolbar {
+  margin-top: 26px;
+}
+.tabs {
+  gap: 4px;
+}
+.toolbar .tabs {
+  padding: 4px;
+  background: var(--pane);
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+}
+#mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#mode:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: #91aaff;
+}
+html[data-mode="live"] #mode:before {
+  background: var(--mint);
+}
+p {
+  margin: 14px 0 20px;
+  color: #becde1;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.46fr) minmax(350px, 1fr);
+  gap: 18px;
+}
+section {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--pane);
+  display: flex;
+  flex-direction: column;
+}
+.bar {
+  padding: 0 16px;
+  height: 62px;
+  border-bottom: 1px solid var(--edge);
+}
+strong {
+  font: var(--code);
+  font-weight: 600;
+}
+b {
+  color: #92c7ff;
+  font: 700 13px system-ui;
+}
+code,
+.presets button {
+  font: var(--code);
+  color: var(--soft);
+}
+.editor {
+  position: relative;
+  height: clamp(410px, 58vh, 660px);
+  background: #0c1522;
+  flex: 1 0 auto;
+}
+.editor > * {
+  font: var(--code);
+  position: absolute;
+  inset: 0 0 0 45px;
+  padding: 16px 8px;
+  white-space: pre;
+  overflow: hidden;
+  tab-size: 2;
+  margin: 0;
+  border: none;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+}
+#lines {
+  left: 0;
+  width: 45px;
+  text-align: right;
+  color: #687e9b;
+  user-select: none;
+}
+#source {
+  background: transparent;
+  resize: none;
+  overflow: auto;
+  color: transparent;
+  caret-color: white;
+  outline-offset: -2px;
+}
+#source::selection {
+  background: #467cd966;
+}
+#highlight {
+  color: #d3e1fa;
+  pointer-events: none;
+}
+.kw {
+  color: #c8a3ff;
+}
+.val {
+  color: #ffbe89;
+}
+.type {
+  color: #6ae4ce;
+}
+.func {
+  color: #93baff;
+}
+.str {
+  color: #b3df91;
+}
+.note {
+  color: var(--soft);
+}
+.presets {
+  padding: 12px 18px;
+  border-top: 1px solid var(--edge);
+  flex-wrap: wrap;
+}
+.presets button {
+  padding: 4px 10px;
+  border-color: #34465e;
+  color: #dfedff;
+}
+.presets button:last-child {
+  color: #ffb9a1;
+}
+#results {
+  padding: 24px;
+  overflow: auto;
+}
+#results h2 {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+  margin: 0 0 20px;
+}
+.pass {
+  color: var(--mint);
+}
+.fail {
+  color: #ffb9a1;
+}
+.state {
+  background: #0c1624;
+  border-radius: 12px;
+  padding: 20px 8%;
+  justify-content: space-between;
+}
+.state div {
+  min-width: 30%;
+}
+small {
+  color: var(--soft);
+  font-size: 13px;
+}
+.state strong {
+  font: 600 32px/1.45 system-ui;
+  letter-spacing: -1px;
+}
+.state span {
+  color: #6f829d;
+  font-size: 24px;
+}
+h3 {
+  font-size: 14px;
+  font-weight: 550;
+  margin: 24px 0 8px;
+  color: #c0cee2;
+}
+.row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+}
+.row span:before {
+  content: "✓";
+  color: var(--mint);
+  margin-right: 10px;
+}
+#results p {
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#json {
+  margin: 0;
+  overflow: auto;
+  padding: 20px;
+  font: var(--code);
+  color: #b4d9ff;
+  flex: 1;
+  height: 0;
+}
+footer {
+  padding: 17px 1px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: 100%;
+  }
+  .editor {
+    height: 430px;
+  }
+  #json {
+    height: 400px;
+    flex: auto;
+  }
+  nav a,
+  footer span + span {
+    display: none;
+  }
+  #results {
+    min-height: 240px;
+  }
+}
+@media (max-width: 600px) {
+  .brand {
+    gap: 6px;
+    font-size: 17px;
+  }
+  .brand svg {
+    width: 26px;
+  }
+  h1 {
+    font-size: 15px;
+  }
+  .brand span {
+    margin: 0;
+  }
+  header {
+    height: 66px;
+  }
+  #download {
+    padding: 8px;
+    font-size: 12px;
+  }
+  #download svg {
+    display: none;
+  }
+  .toolbar {
+    align-items: start;
+    flex-direction: column;
+    margin-top: 18px;
+  }
+  button {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .bar {
+    padding: 0 10px;
+  }
+  .bar div {
+    gap: 4px;
+  }
+  .presets {
+    padding: 12px;
+  }
+  #values {
+    gap: 5px;
+  }
+  .presets button {
+    padding: 4px 7px;
+  }
+  #results {
+    padding: 16px;
+  }
+  #reset svg {
+    display: none;
+  }
+  .editor > * {
+    left: 34px;
+    font-size: 12px;
+  }
+  #lines {
+    width: 34px;
+  }
+}
+@media (forced-colors: active) {
+  #source {
+    color: CanvasText;
+    background: Canvas;
+  }
+  #highlight {
+    display: none;
+  }
+}

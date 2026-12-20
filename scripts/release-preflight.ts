@@ -65,6 +65,7 @@ async function preflight() {
     run("pnpm", "build");
     const { TESTED_TOOLCHAIN } = await import("../dist/compiler/toolchain.js");
     for (const doc of ["llms", "language-builtins", "audit-stats", "readme-bench"]) script(doc, "--check");
+    script("playground", "--check");
     script("release-check", version, "--candidate", "--out", dir);
     const archive = "typehelm-cli-" + version + ".tgz";
     const file = path.join(dir, archive);
@@ -81,7 +82,14 @@ async function preflight() {
     run("git", "archive", "--output", tar, baseline.sources.commit, "examples", "showcase/mainnet", "showcase/program-examples");
     run("tar", "-xf", tar, "-C", sources);
     script("release-manifest", "--check", current);
-    script("release-manifest", "--check", legacy, "--sources", sources);
+    const comparison = execFileSync(process.execPath, ["scripts/release-manifest.ts", "--check", legacy, "--sources", sources], { encoding: "utf8", env });
+    console.log(comparison);
+    const diff = path.join(dir, "binary-diff.txt");
+    writeFileSync(diff, `TypeSOL ${baseline.compiler} to TypeHelm ${version} (${commit})\nSources: ${baseline.sources.commit}\n${comparison}`);
+    const manifest = path.join(dir, "manifest.json");
+    script("release-manifest", "--out", manifest);
+    assert.equal(read(manifest).sources.commit, commit);
+    assert.equal(read(manifest).compiler, version);
     const tests = git("ls-files", "test/*.test.ts", "showcase/*.test.ts").split("\n");
     const group = (name: string) => (name.startsWith("test/") ? "core" : name.startsWith("showcase/test/percolator-v16-") ? "percolatorV16" : "showcase");
     let dockerTests = 0;
@@ -119,6 +127,8 @@ async function preflight() {
       dockerTests,
       testedToolchain: TESTED_TOOLCHAIN,
       archive: { file: archive, sha256 },
+      manifest: { file: path.basename(manifest), sha256: hash(manifest) },
+      comparison: { file: path.basename(diff), sha256: hash(diff) },
       groups,
       passed: Object.values(groups).reduce((n, g) => n + g.passed, 0),
       files: tests.length,

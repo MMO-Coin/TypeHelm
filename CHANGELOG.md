@@ -1,5 +1,11 @@
 # TypeHelm changelog
 
+## 0.52.0 - 2026-12-20
+
+- Try a counter and a one-time XP claim in the [browser playground](https://github.com/MMO-Coin/TypeHelm/tree/main/playground). Inspect the IDL, compare account values and download a project with a LiteSVM test.
+- Include a build manifest and the TypeSOL 0.51.0 comparison in each local release check.
+- Keep the compiler and runtime from beta.3. Existing projects can keep both the `typesol` command and their original imports and config.
+
 ## 0.52.0-beta.3 - 2026-12-20
 
 - Test the exact npm archive in all three starters, including projects that still import `typesol`.

@@ -162,7 +162,7 @@ to test native builds, historical TypeSOL releases and binary verification. The 
 
 ### The npm tarball
 
-Run `pnpm test:package /path/to/typehelm-cli-0.52.0-beta.3.tgz` on Linux or WSL with a trusted local archive.
+Run `pnpm test:package /path/to/typehelm-cli-0.52.0.tgz` on Linux or WSL with a trusted local archive.
 It installs the CLI in a temporary directory, creates counter, vault and escrow projects and runs their
 typechecks and LiteSVM tests. Each project also runs with `typesol.json`, the legacy imports and the
 `typesol` command. The test compares the binaries at the same program address and checks a clean

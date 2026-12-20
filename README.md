@@ -11,11 +11,18 @@ Each build includes an Anchor-compatible IDL and a typed client for your app.
 The starting point is [TypeSOL 0.51.0](https://github.com/typesol-lang/typesol/releases/tag/v0.51.0).
 The compiler and runtime have not had an independent audit. Start with local tests.
 
+## Try it in your browser
+
+Open [the playground](https://github.com/MMO-Coin/TypeHelm/tree/main/playground) to change a counter or claim XP for a player. Compare the account before
+and after the transaction, inspect the IDL and download the project with its test.
+The offline page replays recorded LiteSVM runs. For your own edits, run `pnpm playground` after
+[building the checkout](#try-the-compiler) with the [native tools](#quick-start) installed.
+
 ## Install with npm
 
 [TypeHelm 0.52.0-beta.3 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.52.0-beta.3) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.3)
 
-Beta.3 adds a [local release check](CONTRIBUTING.md#preparing-a-typehelm-release) that tests the npm archive in the counter, vault and escrow starters. The compiler and runtime are unchanged from beta.2.
+The source on `main` is at 0.52.0. The commands below pin the published package. Both use the same compiler and runtime.
 
 For a **new project**, follow the [quick start](#quick-start). The starter includes the compiler and a LiteSVM test.
 If your project already imports `typesol`, use the [TypeSOL instructions](#existing-typesol-projects).
@@ -42,7 +49,7 @@ npm exec --yes --package=@typehelm/cli@0.52.0-beta.3 -- typehelm --version
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
 
 ```sh
-git clone --branch v0.52.0-beta.3 --single-branch https://github.com/MMO-Coin/TypeHelm.git
+git clone https://github.com/MMO-Coin/TypeHelm.git
 cd TypeHelm
 pnpm install --frozen-lockfile
 pnpm build

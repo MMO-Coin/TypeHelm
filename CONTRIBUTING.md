@@ -34,7 +34,7 @@ a constraint or an error code.
 
 ## Releases
 
-TypeHelm is in beta. GitHub prereleases and npm publication are separate steps.
+GitHub releases and npm publication are separate steps.
 Use the [local setup](README.md#try-the-compiler) to test changes. Keep the historical TypeSOL records
 in `releases/` and locks in `docker/deps/` intact so older builds remain reproducible.
 
@@ -50,7 +50,8 @@ both CLI names, compares golden builds and runs every tracked test file. Missing
 and high or critical dependency findings fail the run. Set `FUZZ_SEED` to repeat a specific run.
 Percolator v16 runs one file at a time by default. On larger machines set `TYPEHELM_V16_WORKERS` to 2, 3 or 4.
 Each run uses a new directory under `out/candidate/`. Only a successful run writes `verification.json`.
-Attach that summary and the verified archive and checksum to the release. Keep raw logs and keys private.
+Review the output for private data. Attach the summary, verified archive, checksum, `manifest.json`
+and `binary-diff.txt` to the release. Keep raw logs and keys private.
 
 For an archive-only check during development, use the version in the committed package manifest.
 
@@ -65,8 +66,8 @@ The command builds and lints `HEAD`, installs the locked CLI dependencies in a t
 checks the files inside the npm tarball. It prints the path and integrity hash. It leaves Git tags,
 release records and npm untouched. Use `--out <directory>` to choose where the tarball goes.
 
-For a GitHub prerelease, tag the tested commit as `v<version>`. Check that the tag resolves to the commit
-printed by the checker. Attach the tested archive and its SHA-256 checksum to the prerelease. If the
+For a GitHub release, tag the tested commit as `v<version>`. Check that the tag resolves to the commit
+printed by the checker. Attach the tested archive and its SHA-256 checksum to the release. If the
 archive has `private: true`, install it from disk and keep the installation available to starter projects.
 
 For a new version, update `package.json`, both version fields in `docker/typehelm.lock.json` and the
@@ -81,3 +82,12 @@ Run the full Linux preflight before tagging the release commit
 as `v<version>`. Run `pnpm release:check <version>` to build from the tag and write the record under
 `releases/typehelm/`. Check the archive with `pnpm release:check <version> --verify --tarball <path>`.
 After publication, use `--verify --registry` to compare the registry hashes. The checker never publishes.
+
+Check `npm view @typehelm/cli dist-tags` before and after publication. Record the previous version of the
+tag you change. If a rollback is needed, first verify the old release record and get maintainer approval.
+Run `npm dist-tag add @typehelm/cli@<previous-version> latest` for the stable channel or use `next` for
+prereleases. Check the tags again. Users who pinned a version need to restore their previous lockfile.
+Keep the old artifacts and Git tags available.
+
+After npm verification, update the version pins in the README, migration guide, troubleshooting guide and
+`scripts/playground.ts`. Run `pnpm playground:build` and `node scripts/llms.ts` to refresh the downloads and docs.
