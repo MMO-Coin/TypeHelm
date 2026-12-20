@@ -91,7 +91,7 @@ The median and 95th percentile matched for each instruction across 20 fresh Lite
 The [raw samples](program-comparison.json) include source and binary hashes. The harness checks
 instruction data, account roles, logs, fees, errors and final state. It checks that rejection leaves the
 program account unchanged. Each measured transaction cost 5,000 lamports in LiteSVM. Rent estimates
-cover only the local program data account with 45 bytes of overhead. The [devnet demo](../demo/README.md)
+cover only the local program data account with 45 bytes of overhead. The [devnet demo](https://github.com/MMO-Coin/TypeHelm/tree/main/demo)
 uses SBPF v3 and combines initialization and the first claim in one transaction.
 
 From this checkout on Linux x64, use Node 24, Agave 3.1.10 and platform-tools v1.52.

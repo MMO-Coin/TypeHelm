@@ -17,7 +17,7 @@ The compiler and runtime have not had an independent audit. Start with local tes
 Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
 the project with its test. The offline playground keeps all changes local.
 
-The [MMO XP web demo](demo/README.md) reads a public player on Solana devnet.
+The [MMO XP web demo](https://github.com/MMO-Coin/TypeHelm/tree/main/demo) reads a public player on Solana devnet.
 Inspect the [100 XP claim](https://explorer.solana.com/tx/2nKBYbxnPF1mc87WCMvY7drJ9c5coFjgRqjiSZXejB7vzbzLm7rsVwxEZ39kB2NE8Q9bHP8xsuBV9vVDEKAaMxBu?cluster=devnet)
 or simulate a second claim with the generated TypeScript client. You need no wallet. XP has no token value.
 
