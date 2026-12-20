@@ -504,10 +504,10 @@ export function sourceRevision(dir: string): { commit: string; clean: boolean } 
 }
 
 /** The `typesol verify` command that repeats a container verify: the arguments and every option that changes the result. */
-export function repeatCommand(args: string[], v: Record<string, unknown>, version: string): string {
+export function repeatCommand(args: string[], v: Record<string, unknown>, version: string, cli: "typehelm" | "typesol" = "typesol"): string {
   const opt = (name: string) => (typeof v[name] === "string" ? [`--${name}`, shellQuote(v[name] as string)] : []);
   return [
-    "typesol verify",
+    `${cli} verify`,
     ...args.map(shellQuote),
     ...opt("address"),
     ...opt("url"),

@@ -419,7 +419,7 @@ export function set(gauge: Mut<Gauge>, value: u64): void {
 }
 ```
 
-- `"typehelm"` provides the built-in types and functions. Legacy programs may still import `"typehelm"`. Import types with `type`, and functions and constants without it.
+- `"typehelm"` provides the built-in types and functions. Legacy programs may still import `"typesol"`. Import types with `type`, and functions and constants without it.
 - A cast is a function as well as a type: `u8(x)` converts, `x: u8` declares. Import `u8` without `type` when the
   code calls it; one import serves as both.
 - `import { … } from "./math"` imports another TypeHelm file of the program ([multiple files](#multiple-files)).
@@ -5283,8 +5283,9 @@ Regenerate clients with TypeHelm before using the new IDLs. Older generators may
 `Built with TypeSOL` when decoding fixed layouts. The build manifest identifies the compiler package separately from its version.
 
 The runtime keeps the `TypeSOL:` log prefix and the original runtime filenames so the rename alone does not
-change deployed bytecode. The pinned Docker image reproduces upstream TypeSOL builds. Use it only with
-legacy imports and the original release record. See the [CLI reference](cli.md).
+change deployed bytecode. The pinned Docker image accepts both import names, including mixed projects.
+For an existing deployment, keep the original source and release record.
+The [CLI reference](cli.md#build---docker-and-verify---docker) explains how to check the source hashes.
 
 ## Environment variables
 
@@ -5372,8 +5373,14 @@ commands that set up the platform-tools' `linux-aarch64` package).
 
 ## build --docker and verify --docker
 
-These commands use the upstream compiler for historical TypeSOL builds. Use `"typehelm"` imports
-with those versions. For programs importing `"typehelm"`, build locally without `--docker`.
+Both commands accept `"typehelm"` and `"typesol"` imports. You can migrate a multi-file program one file
+at a time. The container parses each source and maps `"typehelm"` module names to `"typesol"` in a temporary
+copy for the pinned upstream compiler. It leaves comments, string values and your working files alone.
+Programs that use only legacy imports go directly to the upstream compiler.
+
+In `<name>.build.json`, `sources` records the SHA-256 hashes of your original files. When Docker maps an
+import, `typehelmImports` records the hash of each changed file as the compiler read it. The Dockerfile
+hash covers the mapping code. Keep the source commit and build manifest together to reproduce a build.
 
 `--docker` builds in a container made on your machine from `docker/Dockerfile` (shipped in the package): linux/amd64
 on every machine (emulated on arm64), Node 24, the platform-tools v1.52 of Agave 3.1.10, and a TypeSOL version from
@@ -5990,7 +5997,7 @@ other bytes on each host package; the container is linux/amd64 and gives the Lin
 # Deploy to mainnet
 
 This guide documents the original TypeSOL deployment workflow. The TypeHelm fork has no independent
-audit. Test locally first. Use the local build for `typehelm` imports. Docker runs upstream TypeSOL.
+audit. Test locally first. Local and Docker builds accept both `"typehelm"` and `"typesol"` imports.
 
 From an empty directory to a program on Solana mainnet-beta: create, test, deploy, publish the IDL, then check that
 the deployed binary is the one your source builds. The program here is the counter that `typehelm init` creates
@@ -6044,9 +6051,10 @@ program's address, and records the address in `typehelm.json`.
 **Back up `target/deploy/my_app-keypair.json` now.** It is not committed (`.gitignore`), and without it you cannot
 redeploy to that address.
 
-### Reproducing a legacy TypeSOL build
+### Reproducing a build with Docker
 
-The pinned container only supports sources that import `"typesol"`. For TypeHelm sources, use the local build above and share the source commit and build manifest.
+The container maps TypeHelm imports for the pinned TypeSOL compiler. To reproduce an existing deployment,
+use the original source commit and compiler version. See the [Docker options](cli.md#build---docker-and-verify---docker).
 
 ```sh
 npx --no-install typehelm build --docker

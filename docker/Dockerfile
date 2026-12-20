@@ -75,22 +75,115 @@ if (files.size !== r.files.length) fail(`the tarball has ${files.size} files, th
 console.log(`typesol tarball check: @typesol/cli@${version} ${shasum}, ${files.size} files as recorded (the record names commit ${r.commit})`);
 EOF
 
+# Adapt only module specifiers in the entry's dependency graph. The caller mounts /src read-only.
+# Keep the adapter in this recipe so the Dockerfile digest also pins the import mapping.
+COPY <<'EOF' /opt/typesol/imports.mjs
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+
+export function prepare(ts, root, entry) {
+  const files = new Map();
+  const visit = file => {
+    if (files.has(file)) return;
+    if (!file.startsWith(root + path.sep) || !realpathSync(file).startsWith(root + path.sep))
+      throw new Error(`Import outside the mounted source directory: ${file}`);
+    const bytes = readFileSync(file);
+    const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" :
+      bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+    const text = new TextDecoder(encoding).decode(bytes);
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
+    const source = { bytes, original: hash(bytes) };
+    files.set(file, source);
+    const edits = [];
+    for (const stmt of sf.statements) {
+      if (!ts.isImportDeclaration(stmt) && !ts.isExportDeclaration(stmt)) continue;
+      const spec = stmt.moduleSpecifier;
+      if (!spec || !ts.isStringLiteral(spec)) continue;
+      if (spec.text === "typehelm") {
+        edits.push(spec);
+      } else if (spec.text.startsWith("./") || spec.text.startsWith("../")) {
+        // Match resolveRelative in src/compiler/analyze.ts, including .js imports of TypeScript files.
+        const base = path.resolve(path.dirname(file), spec.text.replace(/\.js$/, ""));
+        const target = [base, base + ".ts", path.join(base, "index.ts")].find(f => f.endsWith(".ts") && ts.sys.fileExists(f));
+        if (target) visit(target);
+      }
+    }
+    if (edits.length) {
+      let mapped = text;
+      for (const spec of edits.reverse())
+        mapped = mapped.slice(0, spec.getStart(sf) + 1) + "typesol" + mapped.slice(spec.end - 1);
+      source.bytes = Buffer.from(mapped);
+      source.compiled = hash(source.bytes);
+    }
+  };
+  visit(entry);
+  if (![...files.values()].some(f => f.compiled)) return { entry };
+
+  const dir = mkdtempSync(path.join(tmpdir(), "typehelm-"));
+  const staged = file => path.join(dir, path.relative(root, file));
+  for (const [file, source] of files) {
+    mkdirSync(path.dirname(staged(file)), { recursive: true });
+    writeFileSync(staged(file), source.bytes);
+  }
+  return {
+    entry: staged(entry),
+    dir,
+    record(manifest) {
+      manifest.typehelmImports = {};
+      for (const [file, source] of files) {
+        const key = path.relative(path.dirname(entry), file);
+        if (hash(readFileSync(file)) !== source.original || manifest.sources[key] !== (source.compiled ?? source.original))
+          throw new Error(`${key} changed during the container build. Run the build again.`);
+        if (source.compiled) {
+          manifest.typehelmImports[key] = source.compiled;
+          manifest.sources[key] = source.original;
+        }
+      }
+    },
+  };
+}
+EOF
+
 # The script a container build runs: the given programs built with this image's TypeSOL, through its public API
 # (typesol/compiler and typesol/client, there since before 0.43.0), so one recipe serves every recorded version.
 COPY <<'EOF' /opt/typesol/container-build.mjs
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import ts from "typescript";
+import { prepare } from "./imports.mjs";
 const root = "/opt/typesol/node_modules/@typesol/cli";
 const { build } = await import(`${root}/dist/compiler/index.js`);
 const { writeClient } = await import(`${root}/dist/tools/clientgen.js`);
 const path = await import("node:path");
 const results = [];
 for (const j of JSON.parse(process.argv[2])) {
+  let input;
   try {
-    const res = build(j.entry, j.out, j.address, { sbpf: j.sbpf, profile: j.profile });
-    writeClient(res.idl, path.join(j.out, `${res.model.name}.client.ts`));
+    input = prepare(ts, "/src", j.entry);
+    const res = build(input.entry, j.out, j.address, { sbpf: j.sbpf, profile: j.profile });
+    const client = path.join(j.out, `${res.model.name}.client.ts`);
+    // Upstream client generators recognize fixed layouts by the original IDL description.
+    writeClient(res.idl, client);
+    if (input.record) {
+      rmSync(res.manifestPath);
+      input.record(res.manifest);
+      res.idl.metadata.description = "Built with TypeHelm";
+      writeFileSync(res.idlPath, JSON.stringify(res.idl, null, 2) + "\n");
+      writeFileSync(res.cPath, readFileSync(res.cPath, "utf8").replace(/^\/\* Generated by TypeSOL /, "/* Generated by TypeHelm "));
+      writeFileSync(client, readFileSync(client, "utf8").replace(/^\/\/ Client for [^\n]*/,
+        line => line.replace("generated by TypeSOL", "generated by TypeHelm").replaceAll("`typesol ", "`typehelm ")));
+      writeFileSync(res.manifestPath, JSON.stringify(res.manifest, null, 2) + "\n");
+    }
     results.push({ name: res.model.name, so: res.soPath, manifest: res.manifestPath });
   } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
+    const message = e instanceof Error ? e.message : String(e);
+    console.error(input?.dir ? message.replaceAll(input.dir + "/", "/src/") : message);
     process.exit(1);
+  } finally {
+    if (input?.dir) rmSync(input.dir, { recursive: true, force: true });
   }
 }
 console.log(`TYPESOL_RESULT ${JSON.stringify(results)}`);

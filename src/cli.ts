@@ -912,6 +912,7 @@ function verifiedLines(o: {
   return [
     `  verified  ${o.what} is what ${relPath(path.resolve(o.entry))} builds to in the pinned build container:`,
     `    source     ${o.root}${rev ? ` (git ${rev.commit}${rev.clean ? "" : ", with uncommitted changes"})` : " (not a git checkout)"}`,
+    ...(o.rebuilt.typehelmImports ? ['    imports    Docker mapped "typehelm" to "typesol" for the pinned compiler.'] : []),
     `    TypeSOL    ${id.typesol.version}, npm tarball shasum ${id.typesol.shasum}, as releases/${id.typesol.version}.json records it (the record names commit ${id.typesol.commit})`,
     `    record     ${recordLine(id.typesol.record) ?? `releases/${id.typesol.version}.json`}`,
     ...(id.deps
@@ -923,7 +924,7 @@ function verifiedLines(o: {
     `    container  ${id.platform}, Dockerfile sha256 ${id.dockerfile}, local image ${id.image}`,
     ...id.base.map((b) => `    base       ${b}`),
     ...id.downloads.map((d) => `    download   ${d.url.split("/").pop()} sha256 ${d.sha256}`),
-    `    repeat     ${repeatCommand(o.args, o.v, id.typesol.version)}`,
+    `    repeat     ${repeatCommand(o.args, o.v, id.typesol.version, o.rebuilt.typehelmImports ? "typehelm" : "typesol")}`,
   ];
 }
 

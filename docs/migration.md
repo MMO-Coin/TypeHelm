@@ -30,8 +30,9 @@ Regenerate clients with TypeHelm before using the new IDLs. Older generators may
 `Built with TypeSOL` when decoding fixed layouts. The build manifest identifies the compiler package separately from its version.
 
 The runtime keeps the `TypeSOL:` log prefix and the original runtime filenames so the rename alone does not
-change deployed bytecode. The pinned Docker image reproduces upstream TypeSOL builds. Use it only with
-legacy imports and the original release record. See the [CLI reference](cli.md).
+change deployed bytecode. The pinned Docker image accepts both import names, including mixed projects.
+For an existing deployment, keep the original source and release record.
+The [CLI reference](cli.md#build---docker-and-verify---docker) explains how to check the source hashes.
 
 ## Environment variables
 

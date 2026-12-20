@@ -68,6 +68,8 @@ export interface BuildManifest {
   profile: boolean;
   /** sha256 of each source file of the program (relative to the entry's directory) and of the runtime header. */
   sources: Record<string, string>;
+  /** For Docker builds, SHA-256 of each file after mapping TypeHelm imports. sources keeps the original hashes. */
+  typehelmImports?: Record<string, string>;
   /** sha256 of the .so. */
   binary: string;
   /** Set when the build ran in the pinned container (`typesol build --docker`, after 0.44.0): what that environment is. */

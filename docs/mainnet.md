@@ -1,7 +1,7 @@
 # Deploy to mainnet
 
 This guide documents the original TypeSOL deployment workflow. The TypeHelm fork has no independent
-audit. Test locally first. Use the local build for `typehelm` imports. Docker runs upstream TypeSOL.
+audit. Test locally first. Local and Docker builds accept both `"typehelm"` and `"typesol"` imports.
 
 From an empty directory to a program on Solana mainnet-beta: create, test, deploy, publish the IDL, then check that
 the deployed binary is the one your source builds. The program here is the counter that `typehelm init` creates
@@ -55,9 +55,10 @@ program's address, and records the address in `typehelm.json`.
 **Back up `target/deploy/my_app-keypair.json` now.** It is not committed (`.gitignore`), and without it you cannot
 redeploy to that address.
 
-### Reproducing a legacy TypeSOL build
+### Reproducing a build with Docker
 
-The pinned container only supports sources that import `"typesol"`. For TypeHelm sources, use the local build above and share the source commit and build manifest.
+The container maps TypeHelm imports for the pinned TypeSOL compiler. To reproduce an existing deployment,
+use the original source commit and compiler version. See the [Docker options](cli.md#build---docker-and-verify---docker).
 
 ```sh
 npx --no-install typehelm build --docker

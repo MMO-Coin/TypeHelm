@@ -155,7 +155,7 @@ export function set(gauge: Mut<Gauge>, value: u64): void {
 }
 ```
 
-- `"typehelm"` provides the built-in types and functions. Legacy programs may still import `"typehelm"`. Import types with `type`, and functions and constants without it.
+- `"typehelm"` provides the built-in types and functions. Legacy programs may still import `"typesol"`. Import types with `type`, and functions and constants without it.
 - A cast is a function as well as a type: `u8(x)` converts, `x: u8` declares. Import `u8` without `type` when the
   code calls it; one import serves as both.
 - `import { … } from "./math"` imports another TypeHelm file of the program ([multiple files](#multiple-files)).

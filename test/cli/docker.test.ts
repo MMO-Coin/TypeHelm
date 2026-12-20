@@ -9,7 +9,8 @@ import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { COMPILER_VERSION, TESTED_TOOLCHAIN } from "../../src/compiler/index.ts";
 import { dockerCheck } from "../../src/tools/doctor.ts";
@@ -45,11 +46,12 @@ afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
 const sha256 = (f: string) => createHash("sha256").update(readFileSync(f)).digest("hex");
 const run = (args: string[], cwd: string, env: Record<string, string> = {}) =>
   spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", env: { ...process.env, ...env } });
-const counter = () => {
+const counter = (module: "typehelm" | "typesol" = "typehelm") => {
   const dir = tmp();
-  // The pinned TypeSOL compiler predates TypeHelm. Both builds must read the same legacy source.
-  const source = readFileSync(path.join(ROOT, "examples/counter.ts"), "utf8");
-  writeFileSync(path.join(dir, "counter.ts"), source.replace('from "typehelm"', 'from "typesol"'));
+  const source = path.join(ROOT, "examples/counter.ts");
+  const target = path.join(dir, "counter.ts");
+  if (module === "typehelm") copyFileSync(source, target);
+  else writeFileSync(target, readFileSync(source, "utf8").replace('from "typehelm"', 'from "typesol"'));
   return dir;
 };
 
@@ -61,7 +63,33 @@ function fakeDocker(body: string): string {
   return dir;
 }
 
+function script(name: string) {
+  const m = new RegExp(`COPY <<'EOF' /opt/typesol/${name.replace(".", "\\.")}\\n([\\s\\S]*?)\\nEOF\\n`).exec(DOCKERFILE);
+  const file = path.join(tmp(), name);
+  writeFileSync(file, m![1]!);
+  return file;
+}
+
 describe("the build container's recipe", () => {
+  it("maps imports without editing program data and detects a source changed during a build", async () => {
+    const { prepare } = await import(pathToFileURL(script("imports.mjs")).href);
+    const root = tmp();
+    const entry = path.join(root, "app.ts");
+    const legacy = `import { type u64 } from "typesol";\nconst message = 'from "typehelm"';\n`;
+    writeFileSync(entry, legacy);
+    expect(prepare(ts, root, entry)).toEqual({ entry });
+
+    const source = `import { type u8 } from "typehelm";\n${legacy}`;
+    writeFileSync(entry, source);
+    const input = prepare(ts, root, entry);
+    dirs.push(input.dir);
+    expect(readFileSync(input.entry, "utf8")).toBe(`import { type u8 } from "typesol";\n${legacy}`);
+    expect(readFileSync(entry, "utf8")).toBe(source);
+    const manifest = { sources: { "app.ts": sha256(input.entry) } };
+    writeFileSync(entry, legacy);
+    expect(() => input.record(manifest)).toThrow(/app.ts changed during the container build/);
+  });
+
   it("pins every input: base images by linux/amd64 digest, release files by sha256, the tested toolchain", () => {
     const froms = [...DOCKERFILE.matchAll(/^FROM\s+(\S+)/gm)].map((m) => m[1]!);
     const stages = new Set([...DOCKERFILE.matchAll(/^FROM\s+\S+\s+AS\s+(\S+)/gm)].map((m) => m[1]!));
@@ -211,12 +239,6 @@ describe("the build container's recipe", () => {
   });
 
   it("checks the TypeSOL tarball and the dependency lock as the image build does (its scripts, without Docker)", () => {
-    const script = (name: string) => {
-      const m = new RegExp(`COPY <<'EOF' /opt/typesol/${name.replace(".", "\\.")}\\n([\\s\\S]*?)\\nEOF\\n`).exec(DOCKERFILE);
-      const file = path.join(tmp(), name);
-      writeFileSync(file, m![1]!);
-      return file;
-    };
     const check = script("check-tarball.mjs");
     const install = script("install-deps.mjs");
     const node = (file: string, args: string[]) => spawnSync(process.execPath, [file, ...args], { encoding: "utf8" });
@@ -394,8 +416,9 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
     ensureImage(version); // built once (minutes), reused after
   }, 3_600_000);
 
-  it("builds counter in the container to the bytes a local build gives, and records the container", () => {
-    const dir = counter();
+  it.each(["typehelm", "typesol"] as const)("builds the %s counter to the same bytes locally and in Docker", (module) => {
+    const dir = counter(module);
+    const original = sha256(path.join(dir, "counter.ts"));
     const r = run(["build", "counter.ts", "--docker", "--typesol-version", version, "--out", "docker", "--quiet"], dir);
     expect(r.status, r.stderr).toBe(0);
     expect(r.stderr).not.toMatch(/error/i);
@@ -413,16 +436,38 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
       },
     });
     expect(manifest.container.dockerfile).toBe(createHash("sha256").update(DOCKERFILE).digest("hex"));
+    expect(sha256(path.join(dir, "counter.ts"))).toBe(original);
+    expect(manifest.sources["counter.ts"]).toBe(original);
+    if (module === "typehelm") {
+      expect(manifest.typehelmImports).toEqual({ "counter.ts": sha256(path.join(counter("typesol"), "counter.ts")) });
+    } else expect(manifest.typehelmImports).toBeUndefined();
     expect(manifest.binary).toBe(sha256(path.join(dir, "docker/counter.so")));
     for (const f of ["counter.c", "counter.json", "counter.client.ts"]) expect(existsSync(path.join(dir, "docker", f)), f).toBe(true);
     if (version !== COMPILER_VERSION) return;
     // Counter links nothing host-specific (docs/stability.md): the local toolchain gives the same bytes, C and IDL.
     expect(run(["build", "counter.ts", "--out", "local", "--program-id", "docker/counter-keypair.json", "--quiet"], dir).status).toBe(0);
     for (const f of ["counter.so", "counter.c", "counter.json"]) expect(sha256(path.join(dir, "local", f)), f).toBe(sha256(path.join(dir, "docker", f)));
+    if (module === "typehelm") expect(sha256(path.join(dir, "docker/counter.client.ts"))).toBe(sha256(path.join(dir, "local/counter.client.ts")));
   });
 
-  it("verify --docker matches a .so, says what was verified, and rejects a changed one", () => {
-    const dir = counter();
+  it("maps only module specifiers in a mixed program and records both sets of hashes", () => {
+    const dir = tmp();
+    const entry = path.join(dir, "counter.ts");
+    const helper = path.join(dir, "math.ts");
+    writeFileSync(entry, `import { type u64 } from "typesol";\nimport { twice } from "./math.js";\nexport function double(n: u64): u64 { return twice(n); }\n`);
+    const text = `// from "typehelm"\nimport { type u64 } from 'typehelm';\nexport function twice(n: u64): u64 { return n + n; }\n`;
+    writeFileSync(helper, text);
+    const result = run(["build", "counter.ts", "--docker", "--quiet"], dir);
+    expect(result.status, result.stderr).toBe(0);
+    const manifest = JSON.parse(readFileSync(path.join(dir, "target/counter.build.json"), "utf8"));
+    expect(manifest.sources).toMatchObject({ "counter.ts": sha256(entry), "math.ts": sha256(helper) });
+    expect(manifest.typehelmImports).toEqual({ "math.ts": createHash("sha256").update(text.replace("'typehelm'", "'typesol'")).digest("hex") });
+    expect(readFileSync(helper, "utf8")).toBe(text);
+    expect(JSON.parse(readFileSync(path.join(dir, "target/counter.json"), "utf8")).metadata.description).toBe("Built with TypeHelm");
+  });
+
+  it.each(["typehelm", "typesol"] as const)("verify --docker matches a %s binary and rejects a changed one", (module) => {
+    const dir = counter(module);
     const build = run(["build", "counter.ts", "--docker", "--typesol-version", version, "--quiet"], dir);
     expect(build.status, build.stderr).toBe(0);
     copyFileSync(path.join(dir, "target/counter.so"), path.join(dir, "deployed.so"));
@@ -439,9 +484,11 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
       `    deps       docker/deps/${version}.lock.json sha256 ${sha256(path.join(ROOT, `docker/deps/${version}.lock.json`))} (this package's), installed with npm ci`,
     );
     expect(ok.stdout).toContain(`(the record names commit ${releaseRecord(version).record.commit})`);
-    expect(ok.stdout).toContain(`    repeat     typesol verify counter.ts deployed.so --docker --typesol-version ${version}`);
+    expect(ok.stdout).toContain(`    repeat     ${module} verify counter.ts deployed.so --docker --typesol-version ${version}`);
     const named = run(["verify", "counter.ts", "deployed.so", "--docker", "--manifest", "deployed.build.json"], dir);
-    expect(named.stdout).toContain(`    repeat     typesol verify counter.ts deployed.so --manifest deployed.build.json --docker --typesol-version ${version}`);
+    expect(named.stdout).toContain(
+      `    repeat     ${module} verify counter.ts deployed.so --manifest deployed.build.json --docker --typesol-version ${version}`,
+    );
 
     const so = readFileSync(path.join(dir, "deployed.so"));
     so[0x200] ^= 0xff;

@@ -73,8 +73,9 @@ New projects use `typehelm.json` and import from `"typehelm"`. The CLI also acce
 program with `node dist/bin.js check path/to/program.ts` without changing its dependencies.
 
 The runtime, IDL marker, environment variables and release records keep their upstream names for compatibility.
-Pinned Docker builds use the original TypeSOL compiler and require `"typesol"` imports.
-Use the local toolchain for new TypeHelm projects. Some inherited reference pages still use the older names.
+Both `typehelm build --docker` and `typehelm verify --docker` accept `"typehelm"` and `"typesol"` imports,
+even in the same program. The [pinned container](docs/cli.md#build---docker-and-verify---docker)
+maps TypeHelm imports in a temporary copy and leaves your files untouched.
 
 ## Status
 

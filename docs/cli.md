@@ -77,8 +77,14 @@ commands that set up the platform-tools' `linux-aarch64` package).
 
 ## build --docker and verify --docker
 
-These commands use the upstream compiler for historical TypeSOL builds. Use `"typehelm"` imports
-with those versions. For programs importing `"typehelm"`, build locally without `--docker`.
+Both commands accept `"typehelm"` and `"typesol"` imports. You can migrate a multi-file program one file
+at a time. The container parses each source and maps `"typehelm"` module names to `"typesol"` in a temporary
+copy for the pinned upstream compiler. It leaves comments, string values and your working files alone.
+Programs that use only legacy imports go directly to the upstream compiler.
+
+In `<name>.build.json`, `sources` records the SHA-256 hashes of your original files. When Docker maps an
+import, `typehelmImports` records the hash of each changed file as the compiler read it. The Dockerfile
+hash covers the mapping code. Keep the source commit and build manifest together to reproduce a build.
 
 `--docker` builds in a container made on your machine from `docker/Dockerfile` (shipped in the package): linux/amd64
 on every machine (emulated on arm64), Node 24, the platform-tools v1.52 of Agave 3.1.10, and a TypeSOL version from
