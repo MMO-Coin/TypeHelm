@@ -1,6 +1,22 @@
 # Stability and the road to 1.0
 
-TypeHelm is pre-1.0. The policies and measurements below come from TypeSOL. Treat them as design goals for the fork until MMO publishes a release policy.
+## MMO release policy
+
+TypeHelm is pre-1.0. Pin the exact npm version and keep the lockfile and build manifest for each deployment.
+During the 0.52 series we support both CLI names, both import paths, either project file and legacy
+`TYPESOL_*` settings. Use just one project file. A TypeHelm setting takes precedence over its legacy equivalent.
+Historical Docker builds retain their original locks. We document any required migration in the changelog
+before releasing a breaking change. If an upgrade fails, restore the previous package and lockfile and
+repeat the build checks before deploying.
+
+For a candidate, run the [full local preflight](../CONTRIBUTING.md#preparing-a-typehelm-release).
+We compare generated C, IDLs and SBF for the TypeSOL 0.51.0 regression set and check the current golden builds.
+Any difference needs an explanation and a reviewed reference update. Keep release tags immutable.
+The host measurements below come from TypeSOL. The verification summary identifies the platform tested for each MMO candidate.
+The compiler and runtime still need an independent security audit.
+
+A struct containing a FixedVec cannot be both an instruction argument and fixed-layout account data.
+Use separate structs so that each IDL type has one layout.
 
 ## What 1.0 will promise
 
@@ -164,7 +180,6 @@ Useful today, but may still change before 1.0 (each change listed in the CHANGEL
 
 - **An external audit** of the compiler and runtime ([audit package](audit.md)), its findings fixed and published.
 - **Settle the open edges**, each either supported or refused with a clear error:
-  - a struct holding a FixedVec as both an argument and account data (two layouts, one IDL type);
   - `require` with an error code computed at run time that is 0: fails as an overflow (5100) today, where a native
     program returns CUSTOM_ZERO;
   - which experimental parts above become stable, and which stay outside the 1.0 promise.

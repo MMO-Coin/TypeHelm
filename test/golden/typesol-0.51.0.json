@@ -1,0 +1,504 @@
+{
+ "compiler": "0.51.0",
+ "toolchain": {
+  "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
+  "platformTools": "v1.52",
+  "node": "v24.24.0",
+  "typescript": "6.0.3",
+  "runtime": "f46576f4f59df15c5f41a212ead145bd66409be77bb951684f7b265ae6350a92",
+  "builtins": "db3fb616e9f43406470ad8ae311e1873838630d370cca31f79b92cc415bca1a5",
+  "host": "linux-x64"
+ },
+ "sources": {
+  "root": "upstream",
+  "commit": "c1649b6f459398145bb333f05e861ff32dd2d37c"
+ },
+ "programs": {
+  "examples/airdrop.ts": {
+   "so": "9c30a71301028afc9ae41347594f237cf0bc74ace5ba065efac4a289c8c003c6",
+   "idl": "8948948d9d1075bb3a0a7d91d21bb516fa024be3f664331baf2f93e1358ac299",
+   "c": "d7fec7e1e11d36f6b6f6cda3c44a2f54591f7db6a22e6772c280aa2bcdaa4108",
+   "bytes": 17840
+  },
+  "examples/caller.ts": {
+   "so": "cfdbae0246dad401b01149ec907a28147506809d96f964ae4ddac397359ea9f1",
+   "idl": "c4eb9ec81b1fbf2a00cc2e4c8fbb2c018d3cb98691f00bb40030cfff74d7666f",
+   "c": "4e79c397ed9ed8a6cb5f3fe5bb081d3c36763262fdf12becddea1c0a8525d806",
+   "bytes": 5096
+  },
+  "examples/counter.ts": {
+   "so": "2dbace747bdd813929443ed91b958a6ec46bd48cbf66b1613cb3de7e6a2b55cf",
+   "idl": "01ff0274389c04c6fdfefec84f25ab36d000a9b0a6ff658ce7cb5b0c115f35b7",
+   "c": "35b1cfb33bba585eacfb77d868061a13b9f0bcb6b733a508e8651f7b6148b800",
+   "bytes": 11304
+  },
+  "examples/escrow.ts": {
+   "so": "7df50d769a11a92bd61463d17cd03a51e41248a765d6e8de03813699f80d73d9",
+   "idl": "ac76534440e3e742451ba8af0194cf72b945f290d3fad245a1be27526d7860d2",
+   "c": "22b2b4617b4090a88f770ec070972db7fa015b22ddff35581345e5ecae169756",
+   "bytes": 21904
+  },
+  "examples/ledgerbook.ts": {
+   "so": "dbec70ac5200f4fa52e04c77f6f63f1d2b63faf004ef5038c450ae2d54fdfab3",
+   "idl": "854f26288948fb0d3ecda7356c40cd5a5791d139b908ca3c99e3959bb26dacf1",
+   "c": "10a44c8f0a35193c2ea7cea8db577e973d0a7723978d74e6575026e590411578",
+   "bytes": 23648
+  },
+  "examples/minter.ts": {
+   "so": "797012d70b66eb61c5a6523f0f916f4b02634eacfbd5d37d369699247e0b6b44",
+   "idl": "f59c7dfbbb0ebfa7f28d6d1c946071aabd79f0ccbe59914675e16708e4487853",
+   "c": "b24eca4d6442128623d98ca8f3cea69693cd44e85eabe52c80fa4815f32e0798",
+   "bytes": 20672
+  },
+  "examples/orderbook/math.ts": {
+   "so": "00e32cd42c2535365f7ed873653155816b489a0ca6e685c06c5ad3fdf8f1bcca",
+   "idl": "bff0cf00f6422462d270684c39cd25a6834fa7fa01622c47b5959f453aec63b6",
+   "c": "f53cd1c615f098c437864c8b48d9a169f558ecc4c5a8371e7f33529f864b6dde",
+   "bytes": 2544
+  },
+  "examples/orderbook/orderbook.ts": {
+   "so": "38216bf8e307fb097faa37f3f7fa3c40ad7509756b7d702e9547571030d8fc57",
+   "idl": "4190d17b9921263cd265d462a8cc5b5c9287d79527eaa005b01194c7c63cf641",
+   "c": "141d9855a86d6516ee555eac1695a8360d461d231e673b87ed88aca0d524c1ff",
+   "bytes": 11784
+  },
+  "examples/profiles.ts": {
+   "so": "5909b59ead6dd5b7dfd37cb1e59c55b75d31b0f8922f98026c9410361ae6c3a1",
+   "idl": "d7ba3a8edee21c57724adabddecbbd5934a2cc98287dd4028d7b8f848fc8cb6b",
+   "c": "c8aa059d8624320a9531f982f529630ca7ab5f122a0e20571639cf37e4d048ef",
+   "bytes": 21272
+  },
+  "examples/relay.ts": {
+   "so": "16fa2cae3d1e6999ac1266decd07ad5deb3db0026ebe6090454aedec57d08a60",
+   "idl": "278ce84cf8bf5e39cb425c17c69d7e9b62e19a288f683d359c0d81f7f907216e",
+   "c": "d72afb763b9a9671ce9ef9c7ea2e6b8d0632cef5bcbd1c7566e4c395c5f082c9",
+   "bytes": 5760
+  },
+  "examples/vault.ts": {
+   "so": "3cc98cf473aa905b1a42453242367296bf78b9e01a2e664bd2970306c3dfb6ff",
+   "idl": "a52942bc78a33624f5f99790f9f397ca75f85936007fa9b4778a573894312192",
+   "c": "970af9a1ebb1fd7a700077f6c3255f046e821caad1176479f9dd194f73a3e1aa",
+   "bytes": 14416
+  },
+  "showcase/mainnet/jito-mev/merkle.ts": {
+   "so": "95b465beecc76e75893235acb800cd217302d6fdc7347c3a01b50e05bd64112b",
+   "idl": "97f09ced0393112cfc89d593d61b632ffa522680678b361a345c0e690c759cfe",
+   "c": "65211483dc38303d971af4e36f4bf02001d45d60f0dc7c1383902964769557d7",
+   "bytes": 3952
+  },
+  "showcase/mainnet/jito-mev/priority_fee_distribution.ts": {
+   "so": "e49eacf4a65d2c838f31944dc677c913fc1a4d7371596cd4c7ee22430cfe250c",
+   "idl": "f6b5b401df15c8451d8ddec20ca1021b3cfa92ce920ade05716c56fdff9ada12",
+   "c": "119cffde11e52409020224c5bc8c56c3a27eb64077e7a0d1c784c4264213e2c1",
+   "bytes": 59048
+  },
+  "showcase/mainnet/jito-mev/tip_distribution.ts": {
+   "so": "9e2c75cab5cf55f459332fada4d4ac18bf119e27b1c93a2206e194ff0f3ccc6c",
+   "idl": "39de1b6ab214a219a95f1d63d5410085ca383386da6df2ccabf8c0de438cf31b",
+   "c": "ca5ac5aa3d0d6113e882f3427fd16365192d4b793618c55bce722309a34e53ba",
+   "bytes": 45952
+  },
+  "showcase/mainnet/jito-mev/tip_payment.ts": {
+   "so": "45636e1a1a31d4e80a8796284b36d9e370a4c5da94953b773e01ba6e9474c5b4",
+   "idl": "3022ecaf15520a5b93e257e01ceeae78a1cc6a10578cf97bb6c3fece71d96777",
+   "c": "c623fcdba74b50dbc03ee5acdd726e073bfdd4066a9a6cf21d08c2a031e9dfaf",
+   "bytes": 48896
+  },
+  "showcase/mainnet/marginfi/marginfi.ts": {
+   "so": "df7d66ceeca7cd354aa1fdb6eaa7947f0da62f4c2b9276f2da33bf546c93bb2e",
+   "idl": "7653fa760726c94a3decf72b65b2159210cad6b8b358abaebbf74dc32196eb09",
+   "c": "ab14990a64a0a3e9809f577c426e9e9634cf333ab2b86327ee4dbfab612bea9c",
+   "bytes": 1410800
+  },
+  "showcase/mainnet/meteora-dbc/damm_v1.ts": {
+   "so": "633e9b5a01b5f6fc75d93a547aa690493aa4e0cf6ca3bb99ce14ecf88e080c10",
+   "idl": "6fd79b6e024ed57944a075c77328722a2d154e1927ee89b8cefcdadbab422247",
+   "c": "0648b64324762a8800cfd9471e2cfda6f467ce95fe4f071f91ae2746de917991",
+   "bytes": 8544
+  },
+  "showcase/mainnet/meteora-dbc/meteora_dbc.ts": {
+   "so": "bf4bbe6c041af06c5e9875a05aca35ce770ceb64ddf0d748edb1839420c29db1",
+   "idl": "d1f56c6047524886e6e2af5782def20b58dec64656e8ad03307d0dee4d5a3bf6",
+   "c": "be5f182b6092bcd5b20786d404337468b334d1bc2552e4b2ff62b875491858da",
+   "bytes": 550360
+  },
+  "showcase/mainnet/multisig/multisig.ts": {
+   "so": "afbaaa045d24b8cc4742d042dd11bc0c9fed20faa5875c0cc0e1cb7c7d0327b7",
+   "idl": "3fdd42f9d202ff551e34f558d2feb8b22664760d2728064e1007c1ff2358c4e8",
+   "c": "1c96b39367f126fb64e5e6e2f384ea10ea50b6f262d62d2214a812f15c3a9c21",
+   "bytes": 30024
+  },
+  "showcase/mainnet/percolator-v16/percolator.ts": {
+   "so": "e40ad6b8424dc0732f35ff3a454735c3027e17dcbd8ca88be101df04455f2fd4",
+   "idl": "207e0208c05748ef65acf7f4526d10ae475dbfef3a1b6d0733b0802264971bfb",
+   "c": "89c27a7bcfb5fdd9c28f6fd7a2cda32288c3dc79b65ef60c6e70231782c4b055",
+   "bytes": 1362776
+  },
+  "showcase/mainnet/percolator/matcher/matcher.ts": {
+   "so": "9f765734dc3d6e2b17e4a0066e10147893c164ff136a675abc292016d78046f2",
+   "idl": "73b63ce7f92376997984cd0d40890a3617534a5e3364e76777b0719311b82c26",
+   "c": "cbf3c5b48e32efcfcd5e10a3971e702b7df3f881ccea1fc4302a6197a1b919f8",
+   "bytes": 21840
+  },
+  "showcase/mainnet/percolator/percolator.ts": {
+   "so": "80bc4e0c22156d2bc8b9977110aadb150856d74dca32f9758ecd37836a8e7118",
+   "idl": "a759c5d43d2e62974df192d99ae42cef0f25c35873b424aa8670a5d8813e0749",
+   "c": "0ca4b48caebee7f1ff4189a798d1fe5bf4c3a20c36604674cb3777455b0d63ef",
+   "bytes": 360912
+  },
+  "showcase/mainnet/phoenix/phoenix.ts": {
+   "so": "be9de9d8bf77b7a6f9ab483e757d81d83f21df8b89c26148e6ea71eb29f7d4a4",
+   "idl": "206f7aa4868fdbba00cb4c2733004d58f2dac2b2c487761d556afe85710193a8",
+   "c": "4305ce55cd04f88c931b796871074150020168f836d03c384dc024320e9de8bb",
+   "bytes": 257320
+  },
+  "showcase/mainnet/phoenix/state.ts": {
+   "so": "29aa0708591b5b0562e653a1bff5ed87a609f55b6291919c57b6c436ce5a5363",
+   "idl": "b49fcca0c1d6b26e9355bc493b85970746b3c19319ddda9dd59fb50ed62b0abc",
+   "c": "705c8f1e5aa3476a68ec1690697ee4bff6b4953601858a0871eafa14e9a5e14d",
+   "bytes": 4712
+  },
+  "showcase/mainnet/raydium-amm/raydium_amm.ts": {
+   "so": "3f40738915ebd51ac64af82197214ca3f31e3afc9aaa8ca160032a4267016dbc",
+   "idl": "fec0527cf949cabcba793ad6ec588a0c457db21276c6488f24f79dff85df5d29",
+   "c": "43fb15cd249bdc0a92a92940147661ee999623e1add412f53d7417cdc3e6e584",
+   "bytes": 135352
+  },
+  "showcase/mainnet/raydium-clmm/raydium_clmm.ts": {
+   "so": "f9b824272fba5ffd0b7435e25809ff9761230de372cd97b112b23850f2b7c489",
+   "idl": "54ecc974a242f44296553df312498f5bc64153be988f34442677e6cab275f2af",
+   "c": "0c655c2a219df9b202133ffd401e36b4291fff61022d05bf73c2765bcb6649cb",
+   "bytes": 547544
+  },
+  "showcase/mainnet/raydium-cp-swap/raydium_cp_swap.ts": {
+   "so": "d3c1823f43bf32ac960eafad17c4490037e407055fe8782c843dfdccbc501ab6",
+   "idl": "08bbbfdcc7333ec14dc03e999844632a7e2b6b731c2a0ce1b926b92eea2e72f6",
+   "c": "238642bc94bcd03ac44fb78620161c6430a9210ef9e0d06d1ecb3fb2b1a9cfa5",
+   "bytes": 216344
+  },
+  "showcase/mainnet/spl-stake-pool/stake_pool.ts": {
+   "so": "ce27b82737eb8531a3b20a6448605da52d76d3bcd7d54fff0af84ca37b5abe5b",
+   "idl": "1b9b3839dbfbaed0318a94e80aaf8a657aec4a08eb4b27c08b54001142a371ac",
+   "c": "704c154c23c51c115f390b5c4f2bf25f1ee17852122b77e6f47220e6293ead2d",
+   "bytes": 204112
+  },
+  "showcase/program-examples/basics/account-data.ts": {
+   "so": "9620f47a652fb4a417ce484a46b2884396cf9ee096ef14601b1a6297072b9c23",
+   "idl": "80a2b10c907db2108c7d87de143286ef88368ab9f7aca9070dad19f20f288aaa",
+   "c": "373500fe3b96c087be15efb3f6f195afa8107bd5951ac63c42ad1bdb13ab7520",
+   "bytes": 11416
+  },
+  "showcase/program-examples/basics/checking-accounts.ts": {
+   "so": "0cb0129a1bbe0dba40619e9ff69d192526a53648268f084b07d21371d6c8f0b7",
+   "idl": "47c03666f757b463671474bb57dd23d064a92918a33419a00111e182a5874769",
+   "c": "5301a69d396acb58db70d81c4dab1190b7cb708e8136391a89a79a0da136b459",
+   "bytes": 2976
+  },
+  "showcase/program-examples/basics/close-account.ts": {
+   "so": "a0a251e76e17d8d65dcd35a6992279362f198d6ec6fe74e2838614e7a757f021",
+   "idl": "0bf07a2df6cb0cdb992c7ef0fc8b9da241c41429dbb37c005b7ef47fa9fe492c",
+   "c": "48bb9535aca4f269f22b21f005f526e5bb18686ce537080a9862472b180512f5",
+   "bytes": 14536
+  },
+  "showcase/program-examples/basics/counter.ts": {
+   "so": "59a11c84bb6eb4059b7f79d9cea0a353556c860d6adbd45ccd5df84caf50e904",
+   "idl": "c43b95d55930933bd1f896e4cdec6339c2a73222fe27f53a3413f5d9ca27c966",
+   "c": "3f64997c59c7c9305153ae6e010e9d57d8cef79f11f5e89dc1d06214291d38db",
+   "bytes": 8912
+  },
+  "showcase/program-examples/basics/create-account.ts": {
+   "so": "aacbcb3d03a4946da229720c2898f630d06543f4451f53a978ac9cacfdaff645",
+   "idl": "e42d44cef58144eae6ac5ac6b1198571f7396b509d73cbb0522ce99780f3898c",
+   "c": "6dd6bb39e5a2aa6255edd1d86bdb486819089ada4d0d198b9385d3b8ae5014b3",
+   "bytes": 15728
+  },
+  "showcase/program-examples/basics/cross-program-invocation/hand.ts": {
+   "so": "8a8c465b2937c01b3701e99110ffeea42d37cc434551b79b44db31d0cb81a7aa",
+   "idl": "fc1e59cc21a22f2393a7c82850df06786ba129fd63bb44c33452a94c0de05003",
+   "c": "b410157b15a0a3dc119e67e48ca353c36d7c9d2fd85d2debe0fb9ccb181ba99e",
+   "bytes": 5256
+  },
+  "showcase/program-examples/basics/cross-program-invocation/lever.ts": {
+   "so": "0d3179190b1db3f3b92e3f6e28475c762fb61184f9307f9938823bd359682087",
+   "idl": "8c1260412293d9302b334344138ccff89388211ce041f13a9c67edefcf9e02ac",
+   "c": "cd7d7355ad612cd052fa6a250443c47049e150db3809eb92163a253547eae108",
+   "bytes": 10944
+  },
+  "showcase/program-examples/basics/favorites.ts": {
+   "so": "b00d568e4699a64844ad0af0d66a79aa27b33cfb901b13e59754d0b4ad113d73",
+   "idl": "7e46082ff03f4c184e8547a1ea677fd67186b893e1aa852c14c9ec72382e1af4",
+   "c": "bba28e18807ae2ba0a62bde9bfb9c04f1a3b95418dc34f9f979d00f4046c3b5f",
+   "bytes": 25504
+  },
+  "showcase/program-examples/basics/hello-solana.ts": {
+   "so": "395f970cf37317b1b0eaffe9c4532fa0e06b5b602e56e637aabc039332264950",
+   "idl": "1ce67f1da619b4df32b805ee953fb493a31a68ad56c5001d92ea388405648123",
+   "c": "1d2e90bfc18942849aee63347bb201b4c4a2229f0ac48704af457b65b071f154",
+   "bytes": 2224
+  },
+  "showcase/program-examples/basics/pda-rent-payer.ts": {
+   "so": "7bae637e8f3d670fe410e710dffe360a01e058853973318ed2d45c6ca406ff3a",
+   "idl": "0bdee5cc1915c5453397df2cfa3dedbe2b6e45a4d1c6198b8bee1a5b5ca79b01",
+   "c": "5d281528e3d8b369a6e860aa6bc8a07413628a6e8589ccd65e77991d8bb31ac1",
+   "bytes": 8968
+  },
+  "showcase/program-examples/basics/processing-instructions.ts": {
+   "so": "f53c3dff0ccb3f3d8fe92c22215f18ebf7c04dffb867be7ca7503dd12c9d04db",
+   "idl": "f926d877510a2e0735dae77c9e450edf53540eaa8ffbf13d96f9853cd17aa517",
+   "c": "909e81251420c7746bdc00cb728332ce8268ca61f6b0fdff6caa8b0bb7a83051",
+   "bytes": 4160
+  },
+  "showcase/program-examples/basics/program-derived-addresses.ts": {
+   "so": "e1f5d1b8fb5dcfb96c9393edb9f86230ffd04f081dc4136de6306fe0d53865e3",
+   "idl": "011952ed13dbdecb0638f2b152f8b67f7a7ce977e9c18511cdfe2fd573fda856",
+   "c": "54b63582bbc651a4bc6a6545bb515acf91fac4cc3dfe07a16d24cee7dd3876aa",
+   "bytes": 10600
+  },
+  "showcase/program-examples/basics/realloc.ts": {
+   "so": "7b7970e36f4f4cbd1bc9eec84bb012e68da41fe28a538e69dfeaa0b551e0656e",
+   "idl": "3065130d09b39b9c03773db946af565f2a46fcb901c5794e8185ed2117abe800",
+   "c": "202b6a92bbd1c6436dbf03be968e4450d8c82fada7170d6e60a859ce46827e20",
+   "bytes": 13552
+  },
+  "showcase/program-examples/basics/repository-layout/instructions/eat-food.ts": {
+   "so": "5c66c94cbdd117c80ba9320ebf27597f549da30bcd51f9e6f792887ae83958c7",
+   "idl": "f1c74f0039a8bb7b4e25ffeec1d3a4f1a028127ac56ee4e62aa2f0c783293091",
+   "c": "e33da0cfecb667b77364214218c49bd09f2daf9e6ecd60dbe5649ccc75c46691",
+   "bytes": 9520
+  },
+  "showcase/program-examples/basics/repository-layout/instructions/get-on-ride.ts": {
+   "so": "9f90882eb98b4e667da38497f3f43aeab809acfccc5ac4763093b0404515b70c",
+   "idl": "cf9307a6d6ab49c0fdd6ffa5432c9d7156c13e5318bc7d9b51e8ce04bff9d068",
+   "c": "7a1e954f35c677499e35957ec6dc04e9306f9e706d76694e0a4788e5d527032e",
+   "bytes": 9936
+  },
+  "showcase/program-examples/basics/repository-layout/instructions/play-game.ts": {
+   "so": "658bf7c57a57194eeb984b917d24c41c088a1ec5765a38fdb02c585f2738133a",
+   "idl": "f6d4557cc69ea4549b03ab8b4b8abdf304bec2e8a93ecf51f3cc767d1d166e75",
+   "c": "5a01362d7a6bc41e2bbc5df3e393e47357f314de67ba75487999f427c630856d",
+   "bytes": 8824
+  },
+  "showcase/program-examples/basics/repository-layout/lib.ts": {
+   "so": "2e75552097cc5cf7727c380685b154fa114bb7f69ae488311720d2435699527a",
+   "idl": "5433cd4d783fc52572fc8822a37801d378009dde2f3763f2257a314ab79c1730",
+   "c": "0be283cc7c67611abbce1e35698d4caf18cc7c0462cd98a4988cea744ed1b32b",
+   "bytes": 23040
+  },
+  "showcase/program-examples/basics/repository-layout/state/food.ts": {
+   "so": "7163b5f44b0f7308382bb63f66b4d02a34b6a62189289c02dc6fa67c18fcb7f0",
+   "idl": "56ded66189475ff0385959f72514cd534051df73527b09cc928ea6cecc250beb",
+   "c": "3c4bbd382f4c8bccd928c63bc310b9fec4ca5c9aa9d3e91b383728bf6b085fbd",
+   "bytes": 7832
+  },
+  "showcase/program-examples/basics/repository-layout/state/game.ts": {
+   "so": "d49e40ac8b2a92f867c39eb0626bd4e341ebbd171374facd89a1faf89470f12e",
+   "idl": "68a1155ddc32062a19d129db65e7cbdcb3c6ab6917ec02d5df7f6680c30bae46",
+   "c": "27fed161575345645e5f8151f7782d24fc0613b50c08ad6209065cce4535191f",
+   "bytes": 8240
+  },
+  "showcase/program-examples/basics/repository-layout/state/ride.ts": {
+   "so": "f24a4afd547b6def1b93640ff398cb8ff9a6ba89df37d904dd3ca6362c0fa5e9",
+   "idl": "83f1511042407444bb5dafa311927b5e81d9a6a3a24f55dd707291d9996369cf",
+   "c": "1b260c2ef737f506c241250e50714436f5b490641922ee7f214a88fee5c6fe0a",
+   "bytes": 8576
+  },
+  "showcase/program-examples/basics/transfer-sol.ts": {
+   "so": "8b7c3fd474d9a5be4cdee28c1c271334a93adb999311452dce325e0d4cc3f530",
+   "idl": "db1bb5dbaa44540b1674ff69cfdd878da42eaa249e000f302bb5e3176f4dc7e8",
+   "c": "57c7ef0267dd76060501de1cc01b955ae8096d8a30832ef28a206c7f7bf55dc6",
+   "bytes": 4832
+  },
+  "showcase/program-examples/compression/cnft-burn.ts": {
+   "so": "4361b1de51a9362efdebeb4edae41eddbbbc2fab7169a56c691de879262dd29a",
+   "idl": "8fcef789c96d93c145dfec7216936e494a6b91562830ca28a5a5272fd936a9c8",
+   "c": "dacc1d95b570b5c6ac333b1d32630a244d6a6564ef57b6f2a0445a729b186c48",
+   "bytes": 6512
+  },
+  "showcase/program-examples/compression/cnft-vault.ts": {
+   "so": "2ed03831aa4a1eeb8f157b72773ee9ae23c44d4af50908c40fe8eb7aa11c2dad",
+   "idl": "93f951667c9d760140cfa5b0f8a47422512e3342bfda04692c71811e015b574f",
+   "c": "7a53de7c2cdebdb7b7b55b4f68369f0f7873c06ca12d0536749276359e9dccad",
+   "bytes": 20528
+  },
+  "showcase/program-examples/compression/cutils.ts": {
+   "so": "94f3555e27dfaf2fd800f7762f73a54966187cf9cd0584b0bd44ee49a70e586d",
+   "idl": "0d7e377e7f5d4110b481573e3b41086e53a5956c964a44466bc965cc7c32ffc0",
+   "c": "e124de9a38e8ba0ec4395db601403eaa3731fc3836342832f6be280b6c465cf8",
+   "bytes": 11080
+  },
+  "showcase/program-examples/oracles/pyth.ts": {
+   "so": "d0dd2d4534ab9914fd9456787e2f68d84e888e6fb612ca20d08b9cf22aaa781c",
+   "idl": "d2e07cc7da4462ffe231384330234272cdeea1a65b5440ce4ba9f426e5ad122e",
+   "c": "f8bfbe0444ed483558080f4c406f53c967a12243079acdd7aa4df4954eb2b122",
+   "bytes": 6304
+  },
+  "showcase/program-examples/tokens/create-token.ts": {
+   "so": "64dfe75ba585b25db90b1768ee96047cf34ec32517b2d079ad53d86d1060e9de",
+   "idl": "ef70ad30287d336bf4b3443871b33a2abd7011d7cffe92c561083b6f402572cb",
+   "c": "74be0201da7e8eb3e84dcc2b04f0f268eff74d0d912eee865a45bd80a67e9a8e",
+   "bytes": 18096
+  },
+  "showcase/program-examples/tokens/escrow.ts": {
+   "so": "1e2ab31fbcf27c55e004f839cd364b33759caa9f8e255dea3f4d56cc237907f9",
+   "idl": "1743b2201afecfdb5c6a20646347705357579c89c1a16e052ec22565b089d0e4",
+   "c": "a34e3a2aca0d25c69a2eba52e2996828e22ee1acfeb67a3a5830744dbfcccecf",
+   "bytes": 32432
+  },
+  "showcase/program-examples/tokens/external-delegate-token-master.ts": {
+   "so": "7c1270b285bac53bce104109f06ab7cfabe94ce7a770fe34811bbf733aa9707c",
+   "idl": "cf56c06b02d6bc084a0219c11eb1071e1b1b9f3063206515d54382b9b1a73ed4",
+   "c": "961a6a498b05322ab6f6d1a7364b14af65a3be1be8e868f45fca126ec5645a08",
+   "bytes": 18280
+  },
+  "showcase/program-examples/tokens/merkle-tree-token-claimer.ts": {
+   "so": "2abf5bd902258fec7b96b61fd573063879cb6f544e53379cbbf760dc9d996403",
+   "idl": "afa42c13c46c7b24ad163fac77a4e58343a7ea6bb81c8b7be6e55d58b50f1209",
+   "c": "6eb3cdfd8420aef4aef5d634609558ac7345991bb4e75d863a12fd6fda90aa3f",
+   "bytes": 34048
+  },
+  "showcase/program-examples/tokens/nft-operations.ts": {
+   "so": "92d4ce0a44f80b7078bd26f28ccc0e3bb3ee7dff436b0569245bc077852e8b0c",
+   "idl": "7539fde8eb7849c07923494912026a55868a8839bb8391a4cfd0ac36c9d817d0",
+   "c": "01cb15ea060f4f0c56a00dc730bcbeeb0ffd5a10274df29b53758ed1981cf540",
+   "bytes": 31216
+  },
+  "showcase/program-examples/tokens/pda-mint-authority.ts": {
+   "so": "856605588f2f5947370586a611b46a1dc7a6566b1d2dba9c21edaadce4263473",
+   "idl": "78428493a2cc5f8a9f98691bae252733e89f9c2d4e455d23aa3a1252d743fc60",
+   "c": "0fcc9159e30d3b1eb9678f2bdb0b592b0a928666f068c4fb80550d3f6d30f9db",
+   "bytes": 34032
+  },
+  "showcase/program-examples/tokens/token-2022/basics.ts": {
+   "so": "178228872ef3eb8a584d4e40ae41c714f3e491d1643f6fdda743f031108777a8",
+   "idl": "bf8f5d7d2ba442b0d2a83b786469090b39a3b21ca5e12e3a34158cdc560bb506",
+   "c": "18c41dec021e2604f9cbbabec7fede3e846835cdbad4b03c1dd74e1c77007ae4",
+   "bytes": 22696
+  },
+  "showcase/program-examples/tokens/token-2022/cpi-guard.ts": {
+   "so": "f1ef16fd2f8759ed4dbc683abd715b052bf0b0a71d5a9e1ce9b7b6e709c34b2f",
+   "idl": "4f41835b3ca52ca94e725b2f2a9ab804d8e9a06dfcfa99ea6b8520a9243a9375",
+   "c": "16ff07a4142a68f220f9dd1c3809aef04d9713ef5d56f0ab11e8290f7167ea90",
+   "bytes": 15592
+  },
+  "showcase/program-examples/tokens/token-2022/default-account-state.ts": {
+   "so": "8cbafb8315f24ad728e7e19f57c658e8b9cc727f559be681aa4594d3a7b95728",
+   "idl": "54671dc99dc0e4e9050c9169d4064ffdd1c95f2f005d5f9d5974bd08c31ca430",
+   "c": "3ac3495ab9bd457319f4709b9a5e326413fb0067a75d9a0b00b544d09449c427",
+   "bytes": 11664
+  },
+  "showcase/program-examples/tokens/token-2022/group.ts": {
+   "so": "115a66aa3d7eb058d3547cd3ed012ce9817ab29dbf1cac6650328b086a4ec736",
+   "idl": "483c25fc6d87699206da36a7d4fce7ca610fc37315c400d5712ada1422c51a3b",
+   "c": "5c7789bb7e1dcf8abf61a4242ee37d180a6f952a25d026e9636d5eeb36a11a42",
+   "bytes": 11880
+  },
+  "showcase/program-examples/tokens/token-2022/immutable-owner.ts": {
+   "so": "bc2f894e23c2ea81475f29500c64c51cfa45f418840ec1190ce37a70340362e5",
+   "idl": "c240016fe7c41e5a632499c62002a2298cc98d8420d73d10b4d6ad2b2fb3419d",
+   "c": "e0ee972c701f23324b2e543affa924395dabfe8c5d7a69a55584f172ac8a8cbe",
+   "bytes": 7576
+  },
+  "showcase/program-examples/tokens/token-2022/interest-bearing.ts": {
+   "so": "fd6b1d4893c63eb73acf56de77b95fd6fb972eea66506e610a7be2882e0c1baa",
+   "idl": "9112df658aa30a7abd7e4e1fafa71e221d89d794b6bc57ac9ea23faed2a1f698",
+   "c": "fe33725fbf0090ad9636bc1df1cd25db413db0363b91f78e6758cd56a0dc042a",
+   "bytes": 12568
+  },
+  "showcase/program-examples/tokens/token-2022/memo-transfer.ts": {
+   "so": "ca56f90f40f3f76bfe7930c5311ccc291c79d810ad979993082c1030a0e61058",
+   "idl": "1220ebb6688becf5f1f8b70ae3d37c45291999803d5fa964a6e6d6469a7e019c",
+   "c": "f3e23488bdb67a7797a0b651d29e2ebcea842082d128b284a07c36def0256eb9",
+   "bytes": 9024
+  },
+  "showcase/program-examples/tokens/token-2022/metadata.ts": {
+   "so": "afed94a40d21084a8c7b3fb511269a3e823832c36a8eba28105b2ce261eaf031",
+   "idl": "db2e9db9e060ae7861020ab50ed7ba6e33359a853f3d2688a149cd31b32b8b43",
+   "c": "ca993ca4284612c7fdbe53aa40d37b147327a8d2ed111bd3da152d274175c6c6",
+   "bytes": 33240
+  },
+  "showcase/program-examples/tokens/token-2022/mint-close-authority.ts": {
+   "so": "9ae14640dbc0008b5a564d9e55070f9779d3f75c2fbcce54d797df8da472941a",
+   "idl": "3edcb06eb5279c078ba4e54c08aa3a985d844558fd27f4c7be8dd3427a1a9959",
+   "c": "91b32c262dc30ddebcf478d84240547e87cd3285a2aadf0943f6d25ded7dc131",
+   "bytes": 13536
+  },
+  "showcase/program-examples/tokens/token-2022/nft-meta-data-pointer.ts": {
+   "so": "17377f14f40fa5c0bcfea5383084e2c8ebd990cc30c83a4fcdf2c98c9e0a012f",
+   "idl": "27dea9ca6b33ef9f53a245805c381267dde2433495828ba6f5d51c339fdfdc46",
+   "c": "7a8cf0bae0fa68ab6b6d630ac5b2b23ac068ca7e8a19e124aba3f07d7521b72c",
+   "bytes": 40680
+  },
+  "showcase/program-examples/tokens/token-2022/non-transferable.ts": {
+   "so": "64ba10eb213880781e0a292c7b8c260a6cf56269a9ab40f59b326666568fc46f",
+   "idl": "bfdf1be1493aba21ae84bd4cd4469153a5ad86cd7696f02fef9d3f3edb23864a",
+   "c": "a02264dfb771cd1a8ef6bf0c8597606f923ba61c5f1ad68903556177056e76a5",
+   "bytes": 9272
+  },
+  "showcase/program-examples/tokens/token-2022/permanent-delegate.ts": {
+   "so": "cdb4f9e5a1e31fb9f8a8ec7608953f3806274f528ea7687eb0f23993ac5be139",
+   "idl": "29f182ecc98fff7a124dcafc5aee798ee06ef751c2c20dad0f56410dc3b6f867",
+   "c": "69a6aa43a7cb3dcefa02e712ca003922c8fab398b2290e88d9e48cdf30f7bd2c",
+   "bytes": 10840
+  },
+  "showcase/program-examples/tokens/token-2022/transfer-fee.ts": {
+   "so": "176cc2d1a35c604655b34e253762cef4edad4dd55e7a34eabf2ef171e65434b6",
+   "idl": "3722b3043f810c8598d0841eb02a28a074663b6954913df4ff09530fa8f09bc7",
+   "c": "a0ea38c2a456fead91877db18dda0b3c15d8291fab5d06fd8e2f6bf8ffeb3158",
+   "bytes": 31120
+  },
+  "showcase/program-examples/tokens/token-2022/transfer-hook/account-data-as-seed.ts": {
+   "so": "b8c7a30770a8ca060652767ab303c088d5017e7de85f031fc9eab5cdd866930b",
+   "idl": "8b523424f45df7417db4978e566ef06f84e321c79c5eedce3c6f00d9c41fcfed",
+   "c": "d9c948ffa2ca19189ea5da845f82937a1ba95415e4d9156354b09e2c6cb95048",
+   "bytes": 18800
+  },
+  "showcase/program-examples/tokens/token-2022/transfer-hook/allow-block-list-token.ts": {
+   "so": "d31ac0d032639a15b150f64ac3b45fb77dc9953f010e8d39204450c642e31dce",
+   "idl": "ae63d7d62fb25db9481f9238353677e3c03afd2cfeb614457ec9e0c3ab77bc57",
+   "c": "1bf79979a8fd180fe2a824f9be75ca917efeded2ec4ee4d5a06f6609d3392192",
+   "bytes": 51680
+  },
+  "showcase/program-examples/tokens/token-2022/transfer-hook/counter.ts": {
+   "so": "005dcdb712af29daedf8fc53080d60a281dd48cd2601349c71d2668f0b30adcf",
+   "idl": "59a4c252c0c03c67b5712854916d6bf71bf8b10d8087a78b743581ed4a447cd7",
+   "c": "4dbb69dd0939958a32501b1ac04829ef3263e3a164604910c33abdf1b281c1df",
+   "bytes": 19032
+  },
+  "showcase/program-examples/tokens/token-2022/transfer-hook/hello-world.ts": {
+   "so": "3a987131921a99e27065df48968d2debc15bb0fa70fc0bdc977ebebd44935579",
+   "idl": "ad70b505941a76e3d7114d0d21ec58e53903566a17383379eb9fdc9104333815",
+   "c": "5a4a57090fe12ff89e8070c6538a787dc6ed96ab09d405aebb535b138ab29a61",
+   "bytes": 20360
+  },
+  "showcase/program-examples/tokens/token-2022/transfer-hook/transfer-cost.ts": {
+   "so": "2fe2862b066d311a1a4b99a5752a3a3b1877613748b1c24aaf77d9d2deb56fbf",
+   "idl": "692150a651eb4c540b742b1d5d8bfcd6f94ea07c696cbaadc08fae9011c3cc2a",
+   "c": "82a6f3aa91b40277b6f1042d30b94b36fafa34bb3a2b85de05208689f3fecbd9",
+   "bytes": 26024
+  },
+  "showcase/program-examples/tokens/token-2022/transfer-hook/transfer-switch.ts": {
+   "so": "e7221a4c92250ab83bc7806be3dfc90f0977856499014bc4cb5bc21f9bbcf2e4",
+   "idl": "f0c12361ca03ad5a268d74457c901057fc9ab4718aacde5ae071ab4b163545ab",
+   "c": "30395cbc59a510357505d172fdd10712138ddd7dbd281157a5b971db4e02cc40",
+   "bytes": 19992
+  },
+  "showcase/program-examples/tokens/token-fundraiser.ts": {
+   "so": "8c2f6ac1b8284fdb0b3759f48d938b50e45f95ed7a6affaa9a8b82f8c0d7dbf8",
+   "idl": "96b097db50a28985c2dad9332eaab9f7b8eb717d418386f160bd89a1bfe28111",
+   "c": "70bdf57ca5a9d7d676b62f4004c6e6de47aeec470481fd11d8d2360efaf1e08d",
+   "bytes": 35968
+  },
+  "showcase/program-examples/tokens/token-swap/lib.ts": {
+   "so": "f21ff5682f2b90566972380aaa01ce105b08bc76a417852713c34d4bab018a4d",
+   "idl": "3adb8c85de28e51ec264f83d8e2c7eabcce5326c08a550a05808578a311537fb",
+   "c": "755453fc46c57b33c04749ba06021fbde68b58e752beb4ab6db4c425cbbbf0ab",
+   "bytes": 69424
+  },
+  "showcase/program-examples/tokens/transfer-tokens.ts": {
+   "so": "1d42f51a0b80ade1c3a54d81b27dc7856aa5a2228acfe23a758624714ec9e836",
+   "idl": "a98b85f30e7a3ab967f22d48456ace6b5f963515eae69b64b8c8ec13f9f7f1ba",
+   "c": "fe433193418aa21c4bcd906991ac836c0c77137a482de42641e4dece562d3558",
+   "bytes": 31320
+  }
+ }
+}

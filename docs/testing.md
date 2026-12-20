@@ -168,7 +168,12 @@ typechecks and LiteSVM tests. Each project also runs with `typesol.json`, the le
 `typesol` command. The test compares the binaries at the same program address and checks a clean
 `npm ci` reinstall of counter. It never deploys a program.
 
-For a local TypeHelm candidate, run `pnpm release:check 0.52.0-beta.2 --candidate` from a committed checkout on Linux or WSL. This checks the package built from `HEAD` without creating a tag or a release record. See [the release guide](../CONTRIBUTING.md#preparing-a-typehelm-release).
+Run `pnpm release:preflight` for a local candidate. The [release guide](../CONTRIBUTING.md#preparing-a-typehelm-release)
+lists the required fixtures and the shorter package-only check. The preflight extracts the original sources from
+the commit in `releases/0.51.0.json`. The 81 entries in `test/golden/typesol-0.51.0.json` were built with
+the verified npm archive of `@typesol/cli@0.51.0` at the manifest builder's fixed address on sBPF v0.
+To reproduce the reference, use `scripts/release-manifest.ts` with that installed compiler, the original source
+tree and the comma-separated keys from the reference's `programs` object as `--programs`.
 
 The examples below verify historical TypeSOL releases. TypeHelm uses `@typehelm/cli`, `releases/typehelm/` and `docker/deps/typehelm/`. The native Docker compiler uses a separate TypeScript-only lock in `docker/typehelm.lock.json`. A GitHub prerelease can ship a local archive before the package is available on npm.
 

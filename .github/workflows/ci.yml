@@ -111,17 +111,11 @@ jobs:
       - run: pnpm test:core
         env:
           CI_REQUIRE_ALL: programs
-      - name: Pack, install the tarball into a scaffolded project, typecheck and test it
+      - name: Test the local archive in TypeHelm and TypeSOL starters
         run: |
-          npm pack --pack-destination /tmp
-          mkdir /tmp/consumer && cd /tmp/consumer && npm init -y >/dev/null
-          npm install /tmp/typehelm-cli-*.tgz
-          npx --no-install typehelm --version
-          npx --no-install typehelm init app --name app && cd app
-          npm install
-          npx --no-install typehelm build
-          npx tsc -p tsconfig.json
-          npm test
+          archive_dir="$(mktemp -d)"
+          npm pack --ignore-scripts --pack-destination "$archive_dir"
+          pnpm test:package "$archive_dir"/typehelm-cli-*.tgz
 
   showcase:
     # The ports under showcase/: Raydium, Jito, Marginfi and coral-xyz/multisig against their mainnet binaries

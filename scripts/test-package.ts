@@ -27,6 +27,10 @@ const read = (dir: string, file: string) => readFileSync(path.join(dir, file), "
 const write = (dir: string, file: string, data: string) => writeFileSync(path.join(dir, file), data);
 
 function exercise(dir: string, name: string, command: "typehelm" | "typesol") {
+  const entry = JSON.parse(read(dir, "package-lock.json")).packages[`node_modules/${command}`];
+  assert.equal(entry.name, pkg.name);
+  assert.equal(entry.integrity, tarball.integrity, "Starter installed different compiler bytes");
+  assert.equal(path.resolve(dir, entry.resolved.replace(/^file:/, "")), archive, "Starter did not install the local archive");
   assert.equal(run(dir, command, "--version"), version);
   run(dir, command, "check");
   for (const script of ["typecheck", "test"]) execFileSync("npm", ["run", script], { cwd: dir, stdio: "inherit" });
@@ -51,9 +55,9 @@ try {
     if (!pkg.private) {
       // Before publication the alias cannot resolve on npm. Check it, then install this exact archive.
       assert.equal(starter.devDependencies.typehelm, `npm:${pkg.name}@${version}`);
-      starter.devDependencies.typehelm = `file:${archive}`;
-      write(dir, "package.json", JSON.stringify(starter));
     }
+    starter.devDependencies.typehelm = `file:${archive}`;
+    write(dir, "package.json", JSON.stringify(starter));
     install(dir, "install");
     const binary = exercise(dir, name, "typehelm");
     if (name === "counter") {

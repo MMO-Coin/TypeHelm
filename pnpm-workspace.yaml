@@ -8,3 +8,6 @@ allowBuilds:
 overrides:
   jayson: ^5.0.0
   toml: ^5.0.1
+  # Keep both WebSocket API generations on patched releases.
+  'ws@>=7 <7.5.14': ^7.5.14
+  'ws@>=8 <8.23.0': ^8.23.0

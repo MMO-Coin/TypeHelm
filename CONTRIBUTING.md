@@ -40,13 +40,24 @@ in `releases/` and locks in `docker/deps/` intact so older builds remain reprodu
 
 ## Preparing a TypeHelm release
 
-The npm beta is `@typehelm/cli@0.52.0-beta.2`. Run the checks on Linux or WSL with the Node and pnpm
-versions listed in [Setup](#setup). The checker reads a clean copy of the commit, so commit changes before testing a candidate.
+Run `pnpm release:preflight` on Linux x64 or WSL2 from a clean, committed checkout with full history.
+Use the versions in [Setup](#setup), a running Docker daemon, the tested Solana tools and all
+[test fixtures](docs/testing.md), including Anchor twins and Percolator v16. The command needs registry
+access for the dependency audits and installs. It does not publish or create tags.
+
+The preflight checks the frozen install, generated docs and candidate archive, tests fresh starters under
+both CLI names, compares golden builds and runs every tracked test file. Missing fixtures, skipped tests
+and high or critical dependency findings fail the run. Set `FUZZ_SEED` to repeat a specific run.
+Each run uses a new directory under `out/candidate/`. Only a successful run writes `verification.json`.
+Attach that summary and the verified archive and checksum to the release. Keep raw logs and keys private.
+
+For an archive-only check during development, use the version in the committed package manifest.
 
 ```sh
-pnpm release:check 0.52.0-beta.2 --candidate --out out/candidate
-(cd out/candidate && sha256sum -c typehelm-cli-0.52.0-beta.2.tgz.sha256)
-pnpm test:package out/candidate/typehelm-cli-0.52.0-beta.2.tgz
+version=$(node -p 'require("./package.json").version')
+pnpm release:check "$version" --candidate --out out/candidate
+(cd out/candidate && sha256sum -c "typehelm-cli-$version.tgz.sha256")
+pnpm test:package "out/candidate/typehelm-cli-$version.tgz"
 ```
 
 The command builds and lints `HEAD`, installs the locked CLI dependencies in a temporary directory and
@@ -62,10 +73,10 @@ For a new version, update `package.json`, both version fields in `docker/typehel
 generate `docker/deps/typehelm/<version>.lock.json`. This lock covers the full CLI. The native Docker
 compiler uses the smaller TypeScript lock. Keep upstream versions and records separate.
 
-Keep the package private until the maintainers confirm npm scope access and approve publication.
+Publish only after maintainer approval. Keep the previous working version available for rollback.
 For a prerelease, keep the npm tag set to `next`. For a stable release, set it to `latest`.
 If the GitHub tag already exists for a private package, use a new version for npm. Never move a release tag.
-After approval, remove the private flag and run the full Linux suite before tagging the release commit
+Run the full Linux preflight before tagging the release commit
 as `v<version>`. Run `pnpm release:check <version>` to build from the tag and write the record under
 `releases/typehelm/`. Check the archive with `pnpm release:check <version> --verify --tarball <path>`.
 After publication, use `--verify --registry` to compare the registry hashes. The checker never publishes.

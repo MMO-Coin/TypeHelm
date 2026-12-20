@@ -1,5 +1,11 @@
 # TypeHelm changelog
 
+## 0.52.0-beta.3 - 2026-12-20
+
+- Test the exact npm archive in all three starters, including projects that still import `typesol`.
+- Add `pnpm release:preflight` to run the full local suite, check the published TypeSOL 0.51.0 examples and ports against their original outputs, and record the results.
+- Update the repository's Vite and WebSocket dependencies. Historical compiler locks stay unchanged.
+
 ## 0.52.0-beta.2 - 2026-12-20
 
 - Install the CLI from npm as `@typehelm/cli@0.52.0-beta.2`. New projects pin the compiler version under the local name `typehelm`.
