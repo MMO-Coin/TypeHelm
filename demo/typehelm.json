@@ -1,0 +1,10 @@
+{
+  "programs": {
+    "reward": {
+      "path": "../playground/reward.ts",
+      "address": "5ek4yiDVG1MaUPNf5By5xadsgujRr9P4Svq2oPagRVsR"
+    }
+  },
+  "out": "target",
+  "sbpf": "v0"
+}

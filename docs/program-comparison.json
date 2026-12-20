@@ -1,0 +1,400 @@
+{
+  "rounds": 20,
+  "address": "5ek4yiDVG1MaUPNf5By5xadsgujRr9P4Svq2oPagRVsR",
+  "toolchain": {
+    "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
+    "platformTools": "v1.52"
+  },
+  "node": "v24.24.0",
+  "platform": "linux-x64",
+  "vm": "1.6.1",
+  "typescript": "6.0.3",
+  "sbpf": "v0",
+  "firstPairMs": 6911,
+  "compilers": [
+    {
+      "name": "@typesol/cli@0.51.0",
+      "commit": "c1649b6f459398145bb333f05e861ff32dd2d37c",
+      "setupMs": 1876
+    },
+    {
+      "name": "@typehelm/cli@0.52.0",
+      "commit": "1e33e320cec17edee93b81aa8c1e53ae0a7cd347",
+      "setupMs": 4448
+    }
+  ],
+  "results": [
+    {
+      "program": "counter",
+      "source": "playground/counter.ts",
+      "sourceSHA256": "1e494b6d740bc1e0eb89c6da927f7eb4bd594450e2e4641f4c702d0e4cdd68d4",
+      "binarySHA256": "17d312914e5559215178535a74a16338df210850570ca7925686e2d012ff8d26",
+      "bytes": 10272,
+      "programDataRentLamports": 53060600,
+      "feeLamports": {
+        "success": 5000,
+        "rejected": 5000
+      },
+      "runs": [
+        {
+          "compiler": "@typesol/cli@0.51.0",
+          "success": {
+            "median": 105,
+            "p95": 105,
+            "samples": [
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105
+            ]
+          },
+          "rejected": {
+            "median": 196,
+            "p95": 196,
+            "samples": [
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196
+            ]
+          }
+        },
+        {
+          "compiler": "@typehelm/cli@0.52.0",
+          "success": {
+            "median": 105,
+            "p95": 105,
+            "samples": [
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105,
+              105
+            ]
+          },
+          "rejected": {
+            "median": 196,
+            "p95": 196,
+            "samples": [
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196,
+              196
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "program": "vault",
+      "source": "examples/vault.ts",
+      "sourceSHA256": "15c0bc8b27027e20fbf7189641044ffa51998bed4b9469db395cddb94dafc638",
+      "binarySHA256": "3cc98cf473aa905b1a42453242367296bf78b9e01a2e664bd2970306c3dfb6ff",
+      "bytes": 14416,
+      "programDataRentLamports": 74112120,
+      "feeLamports": {
+        "success": 5000,
+        "rejected": 5000
+      },
+      "runs": [
+        {
+          "compiler": "@typesol/cli@0.51.0",
+          "success": {
+            "median": 315,
+            "p95": 315,
+            "samples": [
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315
+            ]
+          },
+          "rejected": {
+            "median": 206,
+            "p95": 206,
+            "samples": [
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206
+            ]
+          }
+        },
+        {
+          "compiler": "@typehelm/cli@0.52.0",
+          "success": {
+            "median": 315,
+            "p95": 315,
+            "samples": [
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315,
+              315
+            ]
+          },
+          "rejected": {
+            "median": 206,
+            "p95": 206,
+            "samples": [
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206,
+              206
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "program": "reward",
+      "source": "playground/reward.ts",
+      "sourceSHA256": "b8e9d9fce15b9b2ee558ffbee088726643b0fef04cf13094c36a325d86ef2402",
+      "binarySHA256": "c5b36a44d57c5825e48eb5e47cbf8674ada5097ae79e9f5df12eceb0b438a542",
+      "bytes": 10448,
+      "programDataRentLamports": 53954680,
+      "feeLamports": {
+        "success": 5000,
+        "rejected": 5000
+      },
+      "runs": [
+        {
+          "compiler": "@typesol/cli@0.51.0",
+          "success": {
+            "median": 107,
+            "p95": 107,
+            "samples": [
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107
+            ]
+          },
+          "rejected": {
+            "median": 205,
+            "p95": 205,
+            "samples": [
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205
+            ]
+          }
+        },
+        {
+          "compiler": "@typehelm/cli@0.52.0",
+          "success": {
+            "median": 107,
+            "p95": 107,
+            "samples": [
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107,
+              107
+            ]
+          },
+          "rejected": {
+            "median": 205,
+            "p95": 205,
+            "samples": [
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205,
+              205
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

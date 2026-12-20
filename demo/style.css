@@ -1,0 +1,42 @@
+* { box-sizing: border-box }
+body { margin: auto; width: min(92%, 850px); background: #090f18; color: #f3f7fc; font: 16px/1.55 system-ui, sans-serif }
+header, footer, strong, dl, #check { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+header { padding: 25px 0; border-bottom: 1px solid #263142; color: #b4c4d7; font-size: 14px }
+strong { font-size: 21px; color: white; letter-spacing: -.04em; gap: 6px }
+svg, a, .label, b[data-live="true"] { color: #65f4cf }
+a { text-underline-offset: 4px; text-decoration-color: #39766d }
+a:hover { text-decoration-color: currentColor }
+.intro { margin: 36px 0 28px; max-width: 610px }
+.label, b, dt { text-transform: uppercase; font: 700 12px/1.5 ui-monospace, monospace; letter-spacing: .11em }
+h1, h2, p, dl, dd { margin: 0 }
+h1 { font-size: clamp(32px, 6vw, 54px); letter-spacing: -.05em; line-height: 1.15; margin: 7px 0 12px }
+p, small, dt, footer { color: #afc0d5 }
+.panel { background: #101a28; border: 1px solid #2b394c; border-radius: 22px; overflow: hidden; display: grid; grid-template-columns: 1fr 1.1fr }
+.achievement, .action { display: flex; flex-direction: column; justify-content: center; padding: 32px }
+.achievement { align-items: center; background: radial-gradient(ellipse at 50% 39%, #155551, #0e222f 56%, #101a28 85%) }
+.badge { width: min(100%, 258px); filter: drop-shadow(0 9px 12px #04151dbb) }
+.score { font-weight: 800; font-size: 46px; letter-spacing: -.045em; line-height: 1.2; color: #ffe29d }
+b { color: #ffcf78 }
+b::before { content: ""; display: inline-block; width: 8px; height: 8px; background: currentColor; border-radius: 50%; margin-right: 8px }
+#message { margin: 12px 0 16px; min-height: 4.65em; color: #e5effb }
+button { font: inherit; font-weight: 650; border: 1px solid #38485c; color: white; background: transparent; border-radius: 10px; padding: 11px 16px; cursor: pointer; margin-bottom: 10px }
+#check { color: #032921; background: #65f4cf; border-color: transparent }
+button:hover { border-color: white; filter: brightness(1.1) }
+button:disabled { opacity: .6; cursor: progress }
+small { text-align: center; font-size: 13px }
+.receipt { padding: 26px 0; font-size: 15px }
+h2 { font-size: 20px; margin-bottom: 6px }
+dl { margin-top: 18px; gap: 18px }
+dd { margin-top: 4px; font: 15px/1.6 ui-monospace, monospace }
+dd a + a { margin-left: 12px }
+footer { border-top: 1px solid #263142; font-size: 14px; padding: 22px 0 }
+@media (max-width: 680px) {
+  header { padding: 15px 0 }
+  .intro { margin: 24px 0 18px }
+  .panel { grid-template-columns: 1fr }
+  .achievement, .action { padding: 18px }
+  .badge { width: 176px }
+  .score { font-size: 34px }
+  #message { min-height: auto }
+  dd { font-size: 14px }
+}

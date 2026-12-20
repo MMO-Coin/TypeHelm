@@ -47,9 +47,9 @@ On a smaller machine, set `--maxWorkers=1`. Keep the scenario sizes unchanged.
 
 ## Benchmarks
 
-We measured the TypeHelm compiler at [b448308](https://github.com/MMO-Coin/TypeHelm/commit/b44830833750027f2e3bf1250ee349ce2c9ebfaf)
-on Linux x64 with Node 24, Agave 3.1.10 and platform-tools v1.52. Two builds of that commit produced the same
-mean compute units and binary sizes for the nine starter instructions and 26 official example instructions.
+We ran [TypeHelm 0.52.0](https://github.com/MMO-Coin/TypeHelm/commit/1e33e320cec17edee93b81aa8c1e53ae0a7cd347)
+on Linux x64 with Node 24, Agave 3.1.10 and platform-tools v1.52. We reused the pinned reference builds
+and measured nine starter instructions and 26 official example instructions over 20 rounds.
 The [measurement file](benchmarks.json) keeps the harness's original `typesol` column name.
 The `typehelm` and `toolchain` fields identify the compiler and benchmark revision.
 
@@ -75,6 +75,38 @@ The first run uses the three starter programs and their Anchor twins. The second
 [program-examples at de09019](https://github.com/solana-developers/program-examples/tree/de090195e4de698e150572c4f886c333323a64a5/tokens).
 The official examples use different dependency versions and sometimes different account checks.
 Compare their measurements per instruction. The harness records the versions it resolved in each run.
+
+### Published CLI comparison
+
+We compiled each program with `@typesol/cli@0.51.0` and `@typehelm/cli@0.52.0`, changing only
+the import name. Both compilers produced byte-for-byte identical SBPF v0 binaries for these three programs.
+The median and 95th percentile matched for each instruction across 20 fresh LiteSVM runs per compiler.
+
+| Instruction | Bytes | Success CU | Rejection | Rejected CU |
+| --- | ---: | ---: | --- | ---: |
+| Counter increment | 10,272 | 105 | Wrong owner | 196 |
+| Vault withdrawal | 14,416 | 315 | Wrong owner | 206 |
+| XP claim | 10,448 | 107 | Duplicate claim | 205 |
+
+The [raw samples](program-comparison.json) include source and binary hashes. The harness checks
+instruction data, account roles, logs, fees, errors and final state. It checks that rejection leaves the
+program account unchanged. Each measured transaction cost 5,000 lamports in LiteSVM. Rent estimates
+cover only the local program data account with 45 bytes of overhead. The [devnet demo](../demo/README.md)
+uses SBPF v3 and combines initialization and the first claim in one transaction.
+
+From this checkout on Linux x64, use Node 24, Agave 3.1.10 and platform-tools v1.52.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+TYPEHELM_TOOLCHAIN=strict npm_config_cache="$(mktemp -d)" pnpm bench:compare
+```
+
+The harness downloads both npm archives, checks their SHA-512 integrity against the release records,
+and uses the checkout's locked dependencies for both. It writes `out/comparison/samples.json`.
+Setup times include the download, extraction and compiler import. We measured time to the first
+paired check once, including both setups. Network and cache conditions affect these times.
+This comparison covers three programs and makes no prediction about network latency.
 
 ## Epochs and staking
 

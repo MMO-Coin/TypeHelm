@@ -66,6 +66,8 @@ async function preflight() {
     const { TESTED_TOOLCHAIN } = await import("../dist/compiler/toolchain.js");
     for (const doc of ["llms", "language-builtins", "audit-stats", "readme-bench"]) script(doc, "--check");
     script("playground", "--check");
+    run("pnpm", "demo:build");
+    if (process.env.TYPEHELM_V3_LLVM) run("bash", "scripts/build-xp.sh");
     script("release-check", version, "--candidate", "--out", dir);
     const archive = "typehelm-cli-" + version + ".tgz";
     const file = path.join(dir, archive);

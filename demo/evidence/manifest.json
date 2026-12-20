@@ -1,0 +1,22 @@
+{
+  "program": "reward",
+  "address": "5ek4yiDVG1MaUPNf5By5xadsgujRr9P4Svq2oPagRVsR",
+  "cluster": "devnet",
+  "compiler": "@typehelm/cli@0.52.0",
+  "compilerCommit": "1e33e320cec17edee93b81aa8c1e53ae0a7cd347",
+  "sdk": "Agave 3.1.10",
+  "platformTools": "v1.56",
+  "platform": "linux-x64",
+  "target": "sbpfv3",
+  "inputs": {
+    "../playground/reward.ts": "b8e9d9fce15b9b2ee558ffbee088726643b0fef04cf13094c36a325d86ef2402",
+    "../runtime/typesol_rt.h": "f46576f4f59df15c5f41a212ead145bd66409be77bb951684f7b265ae6350a92",
+    "../runtime/typesol_builtins.c": "db3fb616e9f43406470ad8ae311e1873838630d370cca31f79b92cc415bca1a5",
+    "target/reward/reward.c": "a9f6831fe7ff1c75a7ec3f22a84a1b42f3652d3f12b2f7a04b419bca24e004c9",
+    "reward-v3.c": "8f3895d994e6b24fdf4b3ef49e08d50dda931e45bd0536cabdaaee18f405d8f6",
+    "sbpf-v3.ld": "3ef9f1c1ba25aaf4401aae4a27cce9959f52340aef117ed4e598b1eeaf78e542",
+    "evidence/reward.json": "ea4c945f4124223b25e3cd754454bf2f8e5359ba79735c658c64e5ee05b54215"
+  },
+  "bytes": 8608,
+  "sha256": "ab7dfbf647e399155ba458af1eae1c3804f33ddaf4efc901f7a191374f8da3fe"
+}

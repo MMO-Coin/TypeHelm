@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:,">
+  <title>MMO XP · TypeHelm</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <strong><svg viewBox="0 0 32 32" width="30" aria-hidden="true"><path fill="currentColor" d="M1 4h30l-4 7h-8v15l-3 3-3-3V11H5zm5 10h5v9l-5-5zm15 0h5v4l-5 5z"/></svg>TypeHelm</strong>
+    <span>Solana devnet</span>
+  </header>
+  <main>
+    <div class="intro">
+      <p class="label">MMO XP demo</p>
+      <h1>One player. One claim.</h1>
+      <p>A TypeScript program gave this player 100 XP. See what happens when the same player tries again.</p>
+    </div>
+    <div class="panel">
+      <section class="achievement" aria-label="Player reward">
+        <svg class="badge" viewBox="0 0 320 210" aria-hidden="true">
+          <defs>
+            <linearGradient id="gold" x2=".3" y2="1"><stop stop-color="#fff6ca"/><stop offset=".46" stop-color="#ffc758"/><stop offset="1" stop-color="#b96716"/></linearGradient>
+            <linearGradient id="jade" x2=".5" y2="1"><stop stop-color="#d8fff7"/><stop offset=".55" stop-color="#52f6cb"/><stop offset="1" stop-color="#0c8d88"/></linearGradient>
+            <g id="wing" fill="url(#gold)">
+              <path d="M117 83 7 42l22 39 88 24zM108 111 35 91l22 29 55 8zM112 135l-48-5 23 21 34-3z"/>
+              <path fill="#fff5cd" d="M7 42 117 83l-2 6-97-37zM35 91l73 20v4L43 98z"/>
+            </g>
+          </defs>
+          <use href="#wing"/><use href="#wing" transform="translate(320) scale(-1 1)"/>
+          <path fill="#0b2834" stroke="url(#gold)" stroke-width="6" d="M160 21 224 60l-11 76-53 53-53-53-11-76z"/>
+          <path fill="url(#jade)" d="m160 36 50 32-9 62-41 42-41-42-9-62z"/>
+          <path fill="#ccfff5" d="m110 68 50-32-21 45z"/><path fill="#24a69b" d="m210 68-50-32 21 45zM139 81l-20 49 41 42z"/>
+          <path fill="#116b77" d="m181 81 20 49-41 42z"/><path fill="#0b3843" d="m160 58 27 37-27 51-27-51z"/>
+          <path fill="#ffdc82" d="m160 72 5 18 13 6-13 5-5 28-5-28-13-5 13-6z"/>
+          <path fill="#fff1c2" d="m68 14 3 13 10 3-10 3-3 13-3-13-10-3 10-3zm180 138 3 12 10 3-10 3-3 12-3-12-10-3 10-3z"/>
+        </svg>
+        <div class="score"><span id="xp"></span> XP</div>
+        <p>Claimed on devnet</p>
+      </section>
+      <section class="action" aria-label="Live verification">
+        <div role="status"><b id="status">Saved receipt</b><p id="message">Checking the player account…</p></div>
+        <button id="check" disabled>Check duplicate claim <span aria-hidden="true">→</span></button>
+        <button id="refresh" disabled>Refresh player</button>
+        <small>Simulation only. No wallet or fees.</small>
+      </section>
+    </div>
+    <section class="receipt">
+      <h2>Claim receipt</h2>
+      <p>Slot <span id="slot"></span> · <span id="units"></span> CU for setup and claim · <span id="fee"></span> lamports in fees</p>
+      <dl>
+        <div><dt>Program</dt><dd><a id="program"></a></dd></div>
+        <div><dt>Player</dt><dd><a id="player"></a></dd></div>
+        <div><dt>Solana Explorer</dt><dd><a id="deploy">Deployment ↗</a> <a id="claim">Claim ↗</a></dd></div>
+      </dl>
+    </section>
+  </main>
+  <footer>XP is a demo account value with no cash or token value. <a href="https://github.com/MMO-Coin/TypeHelm/blob/main/playground/reward.ts">View source ↗</a></footer>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

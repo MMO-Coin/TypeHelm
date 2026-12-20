@@ -1,0 +1,15 @@
+{
+  "cluster": "devnet",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "5ek4yiDVG1MaUPNf5By5xadsgujRr9P4Svq2oPagRVsR",
+  "owner": "8XZDDe33LTh8hSRbvuVH8XDYQhKDjGscSVY5svi5JPto",
+  "player": "2bhNamfjRQFbvQDMcui6QuZSrzBfKhF68bzk9CsRD8Vg",
+  "deploymentSignature": "4EiUNE8drjgmtzUmpaNkSzzMaJGXxyHtPJPG4FTKfWkD8WJswSBAsLRXPTLsRLdhp1ehRWpKqmWCwb1fsoE69BZh",
+  "deploymentSlot": 535199700,
+  "claimSignature": "2nKBYbxnPF1mc87WCMvY7drJ9c5coFjgRqjiSZXejB7vzbzLm7rsVwxEZ39kB2NE8Q9bHP8xsuBV9vVDEKAaMxBu",
+  "slot": 535199888,
+  "xp": 100,
+  "unitsConsumed": 2915,
+  "feeLamports": 5000,
+  "duplicateCode": 6001
+}

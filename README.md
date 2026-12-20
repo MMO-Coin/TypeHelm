@@ -15,7 +15,11 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 [Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.52.0/TypeHelm.html) and open the HTML file in your browser.
 Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
-the project with its test. XP exists only in the local demo.
+the project with its test. The offline playground keeps all changes local.
+
+The [MMO XP web demo](demo/README.md) reads a public player on Solana devnet.
+Inspect the [100 XP claim](https://explorer.solana.com/tx/2nKBYbxnPF1mc87WCMvY7drJ9c5coFjgRqjiSZXejB7vzbzLm7rsVwxEZ39kB2NE8Q9bHP8xsuBV9vVDEKAaMxBu?cluster=devnet)
+or simulate a second claim with the generated TypeScript client. You need no wallet. XP has no token value.
 
 To compile your own edits, run `pnpm playground` after
 [building the checkout](#try-the-compiler) with the [native tools](#quick-start) installed.
@@ -240,8 +244,12 @@ use third-party program binaries and data that are not in the npm package: see [
 
 ## Numbers
 
+We also ran the published TypeHelm 0.52.0 and TypeSOL 0.51.0 compilers on the same counter, vault and XP programs.
+Both produced identical binaries and used the same compute units on successful and rejected calls.
+[See all 20 rounds and reproduce the comparison](docs/testing.md#published-cli-comparison).
+
 <!-- bench:source -->
-[TypeHelm 0.52.0-rc.1](https://github.com/MMO-Coin/TypeHelm/commit/b44830833750027f2e3bf1250ee349ce2c9ebfaf) ran 20 rounds in LiteSVM using the [benchmark harness](https://github.com/typesol-lang/benchmarks/tree/0996d0337a6053c7c9f70110b9e87861c2ac2740). [Measurements and toolchains](docs/benchmarks.json) · [Reproduce the run](docs/testing.md#benchmarks)
+[TypeHelm 0.52.0](https://github.com/MMO-Coin/TypeHelm/commit/1e33e320cec17edee93b81aa8c1e53ae0a7cd347) ran 20 rounds in LiteSVM using the [benchmark harness](https://github.com/typesol-lang/benchmarks/tree/0996d0337a6053c7c9f70110b9e87861c2ac2740). [Measurements and toolchains](docs/benchmarks.json) · [Reproduce the run](docs/testing.md#benchmarks)
 <!-- /bench:source -->
 
 We sent identical transactions to four implementations of counter, vault and escrow. All four use the same
