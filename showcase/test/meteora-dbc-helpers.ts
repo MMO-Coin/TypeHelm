@@ -104,6 +104,9 @@ export async function pair(): Promise<Pair> {
   const original = new LiteSVM();
   original.addProgram(PROGRAM, new Uint8Array(so));
   for (const vm of [original, d.svm]) {
+    // A 500-pool migration run can fund over 10,000 separate payers. Give both
+    // test banks the same reserve without changing any payer's starting balance.
+    vm.withLamports(100_000_000_000_000_000n);
     const clock = vm.getClock();
     clock.unixTimestamp = 1_800_000_000n;
     clock.epoch = 900n;
@@ -129,7 +132,10 @@ export async function pair(): Promise<Pair> {
     bytes,
     async funded() {
       const s = await generateKeyPairSigner();
-      for (const vm of vms()) vm.airdrop(s.address, lamports(100_000_000_000n));
+      for (const vm of vms()) {
+        const result = vm.airdrop(s.address, lamports(100_000_000_000n));
+        if (result instanceof FailedTransactionMetadata) throw new Error(`test payer funding failed: ${String(result.err())}`);
+      }
       return s;
     },
     ix(name, args, accounts) {

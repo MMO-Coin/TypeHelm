@@ -48,6 +48,7 @@ access for the dependency audits and installs. It does not publish or create tag
 The preflight checks the frozen install, generated docs and candidate archive, tests fresh starters under
 both CLI names, compares golden builds and runs every tracked test file. Missing fixtures, skipped tests
 and high or critical dependency findings fail the run. Set `FUZZ_SEED` to repeat a specific run.
+Percolator v16 runs one file at a time by default. On larger machines set `TYPEHELM_V16_WORKERS` to 2, 3 or 4.
 Each run uses a new directory under `out/candidate/`. Only a successful run writes `verification.json`.
 Attach that summary and the verified archive and checksum to the release. Keep raw logs and keys private.
 

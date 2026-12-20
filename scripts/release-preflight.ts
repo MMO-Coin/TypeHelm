@@ -37,6 +37,8 @@ async function preflight() {
   checkTree();
   const { name, version } = read("package.json");
   const seed = Number(process.env.FUZZ_SEED ?? 52003);
+  const v16Workers = Number(process.env.TYPEHELM_V16_WORKERS ?? 1);
+  assert(Number.isInteger(v16Workers) && v16Workers >= 1 && v16Workers <= 4, "Expected 1 to 4 Percolator workers");
   assert(Number.isSafeInteger(seed) && seed > 0 && seed <= 0x7fffffff, "Invalid fuzz seed");
   const env = {
     ...process.env,
@@ -104,7 +106,7 @@ async function preflight() {
       }
       return summarize(data, files, root);
     };
-    const groups = { core: suite("core", 4), showcase: suite("showcase", 3), percolatorV16: suite("percolatorV16", 1) };
+    const groups = { core: suite("core", 4), showcase: suite("showcase", 4), percolatorV16: suite("percolatorV16", v16Workers) };
     assert.equal(hash(file), sha256, "Archive changed during testing");
     checkTree();
     const result = {
