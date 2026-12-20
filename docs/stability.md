@@ -13,7 +13,7 @@ For a candidate, run the [full local preflight](../CONTRIBUTING.md#preparing-a-t
 We compare generated C, IDLs and SBF for the TypeSOL 0.51.0 regression set and check the current golden builds.
 Any difference needs an explanation and a reviewed reference update. Keep release tags immutable.
 The host measurements below come from TypeSOL. The verification summary identifies the platform tested for each MMO candidate.
-The 0.52.0 CLI uses the stable npm channel when published. The compiler and runtime still need an independent
+The 0.52.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
 security audit. Treat programs that handle funds as experimental and review them separately.
 
 | 0.52 development environment | Coverage |

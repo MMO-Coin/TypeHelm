@@ -4,7 +4,7 @@ Try the [counter](counter.ts) or the [one-time MMO reward](reward.ts). The rewar
 
 ## Replay a test without installing tools
 
-[Download the source ZIP](https://github.com/MMO-Coin/TypeHelm/archive/refs/heads/main.zip), unpack it and open `playground/index.html` in a browser. Keep the other files in the same directory.
+[Download TypeHelm.html](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.52.0/TypeHelm.html) and open it in a browser. If you have the source checkout, open `playground/index.html` instead.
 
 1. Pick **Counter** or **MMO reward**. Choose a value under the editor to load the matching TypeScript and LiteSVM result.
 2. Compare the account values. Error 6000 means a different signer tried to change the account. Error 6001 means the same player tried to claim twice.
@@ -25,7 +25,7 @@ pnpm playground
 
 Open the printed loopback URL. Change the amount in `increment` or `claim` and click **Run tests**. The server builds the single file with the local TypeHelm compiler and runs a fixed scenario in a fresh LiteSVM. Keep the instruction names and account schema so the test can call your program. Use only your own trusted source. Keep the server on your machine and stop it with Ctrl+C when finished.
 
-The example uses a fixed local program address for the IDL. Downloads omit addresses and keys. A fresh build creates a new keypair. Downloads pin the published npm package so they work before the next release. Check the CLI version in the ZIP before comparing builds.
+The example uses a fixed local program address for the IDL. Downloads omit addresses and keys. A fresh build creates a new keypair. Each ZIP pins the published CLI version in `package.json`.
 
 ## Reproduce the recordings
 

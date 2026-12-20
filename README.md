@@ -13,16 +13,19 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 ## Try it in your browser
 
-Open [the playground](https://github.com/MMO-Coin/TypeHelm/tree/main/playground) to change a counter or claim XP for a player. Compare the account before
-and after the transaction, inspect the IDL and download the project with its test.
-The offline page replays recorded LiteSVM runs. For your own edits, run `pnpm playground` after
+[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.52.0/TypeHelm.html) and open the HTML file in your browser.
+Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
+the project with its test. XP exists only in the local demo.
+
+To compile your own edits, run `pnpm playground` after
 [building the checkout](#try-the-compiler) with the [native tools](#quick-start) installed.
 
 ## Install with npm
 
-[TypeHelm 0.52.0-beta.3 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.52.0-beta.3) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.3)
+[TypeHelm 0.52.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.52.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0)
 
-The source on `main` is at 0.52.0. The commands below pin the published package. Both use the same compiler and runtime.
+TypeHelm 0.52.0 is the first stable CLI release. It keeps the compiler and runtime from beta.3.
+Existing TypeSOL projects can keep their imports, `typesol.json` and CLI commands.
 
 For a **new project**, follow the [quick start](#quick-start). The starter includes the compiler and a LiteSVM test.
 If your project already imports `typesol`, use the [TypeSOL instructions](#existing-typesol-projects).
@@ -31,7 +34,7 @@ For an **existing TypeHelm project**, run these commands in the directory that c
 The CLI requires Node.js 22.12 or later.
 
 ```sh
-npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.52.0-beta.3
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.52.0
 npx --no-install typehelm --version
 ```
 
@@ -43,7 +46,7 @@ For local program tests, install the optional peer dependency with `npm install 
 To check the CLI version without adding it to a project, run
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.52.0-beta.3 -- typehelm --version
+npm exec --yes --package=@typehelm/cli@0.52.0 -- typehelm --version
 ```
 
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
@@ -83,7 +86,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.52.0-beta.3 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.52.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -105,7 +108,7 @@ To keep `typesol.json`, the `typesol` command and imports such as `"typesol/test
 Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.52.0-beta.3
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.52.0
 npx --no-install typesol check
 ```
 

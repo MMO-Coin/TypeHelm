@@ -18,7 +18,7 @@ If your project already imports `typesol`, you can keep those imports and your e
 Replace the old compiler dependency with the npm alias below. Run the tests before committing the lockfile.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.52.0-beta.3
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.52.0
 npx --no-install typesol check
 npm test
 ```
@@ -26,7 +26,7 @@ npm test
 To switch to the new names, remove the old compiler dependency and follow these steps.
 
 1. Rename `typesol.json` to `typehelm.json`. Keep the programs and addresses unchanged. The CLI rejects a directory containing both files.
-2. Run `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.52.0-beta.3` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
+2. Run `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.52.0` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
 3. Change program imports to `"typehelm"` and test imports to `"typehelm/testing"`. Update the editor plugin to `"typehelm/ts-plugin"` if you use it.
 4. Run `npx --no-install typehelm check`, `npx --no-install typehelm build` and your project tests. Compare the binary and IDL to the versions you saved.
 

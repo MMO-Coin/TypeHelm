@@ -110,6 +110,12 @@ button svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+#reward svg {
+  width: 26px;
+  height: 21px;
+  margin-block: -2px;
+  stroke: none;
+}
 #download {
   border-color: #42516a;
   color: var(--fg);

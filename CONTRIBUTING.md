@@ -89,5 +89,7 @@ Run `npm dist-tag add @typehelm/cli@<previous-version> latest` for the stable ch
 prereleases. Check the tags again. Users who pinned a version need to restore their previous lockfile.
 Keep the old artifacts and Git tags available.
 
-After npm verification, update the version pins in the README, migration guide, troubleshooting guide and
+Before the final preflight, update the version pins in the README, migration guide, troubleshooting guide and
 `scripts/playground.ts`. Run `pnpm playground:build` and `node scripts/llms.ts` to refresh the downloads and docs.
+Use `pnpm playground:export` to produce `out/TypeHelm.html` for the GitHub release. After npm publication,
+install the downloaded projects in clean directories and rerun their tests.
