@@ -20,7 +20,7 @@ import path from "node:path";
 import ts from "typescript";
 import { writeClient } from "./tools/clientgen.js";
 import { build, COMPILER_VERSION, SBPF_VERSIONS, type BuildManifest, type BuildResult, type Sbpf } from "./compiler/index.js";
-import { checkToolchain, RUNTIME_DIR, toolchainInfo } from "./compiler/toolchain.js";
+import { checkToolchain, findToolchain, RUNTIME_DIR, toolchainInfo } from "./compiler/toolchain.js";
 import { loadOrCreateKeypair } from "./keys.js";
 import { TEMPLATES, type TemplateName } from "./templates.js";
 
@@ -275,7 +275,8 @@ function upToDateBuild(paths: ProgramPaths, address: string, sbpf: Sbpf): Omit<B
   // A manifest from before 0.44.0 has no host: rebuild once to record the toolchain in full.
   if (!manifest.host || manifest.host.os !== process.platform || manifest.host.arch !== process.arch) return undefined;
   // Last, as it runs clang: updated platform-tools may compile the same C differently.
-  const toolchain = toolchainInfo();
+  if (sbpf === "v3" && (!manifest.sources["<runtime>/sbpf-v3.c"] || !manifest.sources["<runtime>/sbpf-v3.ld"])) return undefined;
+  const toolchain = toolchainInfo(findToolchain(sbpf));
   if (manifest.clang !== toolchain.clang || manifest.platformTools !== toolchain.platformTools) return undefined;
   // A reused build came from this toolchain too: the same warning (or refusal) as building it.
   checkToolchain(toolchain);

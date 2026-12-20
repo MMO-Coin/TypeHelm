@@ -7,14 +7,19 @@ import { fileURLToPath } from "node:url";
 
 export const RUNTIME_DIR = fileURLToPath(new URL("../../runtime/", import.meta.url));
 
-/** SBPF versions the C SDK targets: v0 (default, every cluster), v1 and v2 (where the feature gates are active). */
-export type Sbpf = "v0" | "v1" | "v2";
+/** Keep the default at v0 for existing projects. Cluster support varies. */
+export type Sbpf = "v0" | "v1" | "v2" | "v3";
 
 /** Executable names: platform-tools ship .exe files on Windows. */
 const EXE = (name: string) => (process.platform === "win32" ? `${name}.exe` : name);
-export const SBPF_VERSIONS: readonly Sbpf[] = ["v0", "v1", "v2"];
+export const SBPF_VERSIONS: readonly Sbpf[] = ["v0", "v1", "v2", "v3"];
+
+export function fixedFrames(sbpf: Sbpf): boolean {
+  return sbpf === "v0" || sbpf === "v3";
+}
 
 export interface Toolchain {
+  sbpf?: Sbpf;
   sdk: string;
   clang: string;
   lld: string;
@@ -24,7 +29,7 @@ export interface Toolchain {
   /**
    * platform-tools' compiler-builtins Rust library for this SBPF version. Not linked (programs link the runtime's own
    * builtins, runtime/typesol_builtins.c, which build the same on each host measured); its presence tells that the
-   * platform-tools have this SBPF version's libraries, and the builtins tests compare against it.
+   * platform-tools have this SBPF version's libraries, and the builtins tests compare against it. Empty for the LLVM-only v3 toolchain.
    */
   compilerBuiltins: string;
 }
@@ -76,7 +81,14 @@ export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch:
           "the Agave CLI is not installed (no Solana SBF SDK under ~/.local/share/solana/install/active_release or next to cargo-build-sbf on PATH)",
           `Set TYPEHELM_SBF_SDK to a platform-tools-sdk/sbf directory, or install the Agave CLI and its platform-tools:${block(installLines("agave", host))}`,
         );
-  const llvm = path.join(sdk, "dependencies/platform-tools/llvm");
+  const bundled = path.join(sdk, "dependencies/platform-tools/llvm");
+  const llvm = sbpf === "v3" ? path.resolve(setting("V3_LLVM") || bundled) : bundled;
+  if (sbpf === "v3" && !["bin/" + EXE("clang"), "bin/" + EXE("ld.lld"), "lib/clang", "sbpfv3/include", "lib/sbpfv3/libc.a"].every(
+    (file) => existsSync(path.join(llvm, file)),
+  )) {
+    throw new ToolchainMissing("sbpf-libraries", "SBPF v3 requires Anza platform-tools v1.56 LLVM",
+      "Set TYPEHELM_V3_LLVM to its llvm directory. See docs/cli.md#sbpf-v3.");
+  }
   const clang = path.join(llvm, "bin", EXE("clang"));
   if (!existsSync(clang))
     throw new ToolchainMissing(
@@ -94,7 +106,7 @@ export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch:
   const target = sbpf === "v0" ? "sbpf" : `sbpf${sbpf}`;
   const rustlib = path.join(sdk, `dependencies/platform-tools/rust/lib/rustlib/${target}-solana-solana/lib`);
   const builtins = existsSync(rustlib) ? readdirSync(rustlib).find((f) => f.startsWith("libcompiler_builtins-") && f.endsWith(".rlib")) : undefined;
-  if (!builtins)
+  if (sbpf !== "v3" && !builtins)
     throw new ToolchainMissing(
       "sbpf-libraries",
       `these platform-tools have no SBPF ${sbpf} libraries (${rustlib})`,
@@ -102,16 +114,17 @@ export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch:
     );
   return {
     sdk,
+    sbpf,
     clang,
     lld: path.join(llvm, "bin", EXE("ld.lld")),
-    linkerScript: path.join(sdk, "c/sbf.ld"),
+    linkerScript: sbpf === "v3" ? path.join(RUNTIME_DIR, "sbpf-v3.ld") : path.join(sdk, "c/sbf.ld"),
     includes: [path.join(sdk, "c/inc"), path.join(llvm, "lib/clang", clangInc, "include"), path.join(llvm, `${target}/include`), RUNTIME_DIR],
     libDir: path.join(llvm, `lib/${target}`),
-    compilerBuiltins: path.join(rustlib, builtins),
+    compilerBuiltins: sbpf === "v3" ? "" : path.join(rustlib, builtins!),
   };
 }
 
-/** SBPF v0: the fixed stack frame of every function. */
+/** SBPF v0 and v3 use the fixed stack frame of every function. */
 export const STACK_FRAME = 4096;
 /**
  * SBPF v1 and v2: the largest frame of one function. Frames are sized per function there, but a load or store
@@ -129,10 +142,10 @@ export function sbfCflags(sbpf: Sbpf = "v0"): string[] {
     "-Wno-parentheses-equality",
     // Generated checks may be always true/false (`a === a`, `enumByte >= 256` for a 256-variant enum); that is not an error.
     "-Wno-tautological-compare",
-    // SBPF v0 gives every function a fixed 4 KiB stack frame; past it the program corrupts memory instead of failing.
+    // SBPF v0 and v3 give every function a fixed 4 KiB stack frame; past it the program corrupts memory instead of failing.
     // v1 and v2 size each function's frame, but no frame may pass 32,767 bytes (STACK_FRAME_V1), and all the frames
     // of a call path share 256 KiB (STACK_TOTAL_V1, checked on the linked program by buildSharedObject).
-    `-Wframe-larger-than=${sbpf === "v0" ? STACK_FRAME : STACK_FRAME_V1}`,
+    `-Wframe-larger-than=${fixedFrames(sbpf) ? STACK_FRAME : STACK_FRAME_V1}`,
     "-O2",
     "-fno-builtin",
     // One section per function and constant, so the linker's --gc-sections can drop what nothing reaches.
@@ -141,14 +154,21 @@ export function sbfCflags(sbpf: Sbpf = "v0"): string[] {
     "-std=c17",
     "-target",
     "sbf",
-    "-fPIC",
+    ...(sbpf === "v3" ? ["-Xclang", "-target-feature", "-Xclang", "+static-syscalls", "-DSOL_SBPFV3=1"] : ["-fPIC"]),
     ...(sbpf === "v0" ? [] : [`-mcpu=${sbpf}`]),
   ];
 }
 
 /** The flags runtime/typesol_builtins.c is compiled with: the program's, and the SBPF version (its assembly differs). */
 export function builtinsCflags(sbpf: Sbpf = "v0"): string[] {
-  return [...sbfCflags(sbpf), `-DTS_SBPF_${sbpf.toUpperCase()}`];
+  // v3 shares the fixed-frame arithmetic implementation with v0. Both objects still target -mcpu=v3.
+  const arithmetic = fixedFrames(sbpf) ? "v0" : sbpf;
+  return [...sbfCflags(sbpf), `-DTS_SBPF_${arithmetic.toUpperCase()}`];
+}
+
+function programInput(cFile: string, sbpf: Sbpf): string[] {
+  // Keep the program and static syscall definitions in one translation unit so clang can inline the calls.
+  return sbpf === "v3" ? ["-include", path.resolve(cFile), "-c", path.join(RUNTIME_DIR, "sbpf-v3.c")] : ["-c", cFile];
 }
 
 /**
@@ -163,7 +183,7 @@ export function buildSharedObject(cFile: string, outSo: string, sbpf: Sbpf = "v0
   const cflags = sbfCflags(sbpf);
   const incs = tc.includes.flatMap((i, n) => (n < 2 ? ["-isystem", i] : ["-I", i]));
   try {
-    const stderr = run(tc.clang, [...cflags, ...incs, "-o", obj, "-c", cFile]);
+    const stderr = run(tc.clang, [...cflags, ...incs, "-o", obj, ...programInput(cFile, sbpf)]);
     // The SBF backend reports a frame it cannot lay out on stderr and lets clang exit 0: the program would compute
     // wrong results, so the build stops here.
     const backend = backendStackError(stderr, sbpf, readFileSync(cFile, "utf8"));
@@ -179,7 +199,7 @@ export function buildSharedObject(cFile: string, outSo: string, sbpf: Sbpf = "v0
     if (opts.brief) throw stackError(message, new Map(), "", sbpf);
     // Compiled again with debug info for clang's frame layout: which locals take the room.
     const layoutFlags = cflags.filter((f) => f !== "-Werror" && !f.startsWith("-Wframe-larger-than"));
-    const res = spawnSync(tc.clang, [...layoutFlags, ...incs, "-g", "-w", "-Rpass-analysis=stack-frame-layout", "-o", obj, "-c", cFile], {
+    const res = spawnSync(tc.clang, [...layoutFlags, ...incs, "-g", "-w", "-Rpass-analysis=stack-frame-layout", "-o", obj, ...programInput(cFile, sbpf)], {
       encoding: "utf8",
       // A large program's remarks (one per function, every slot listed) run past the default 1 MiB.
       maxBuffer: 256 * 1024 * 1024,
@@ -193,7 +213,7 @@ export function buildSharedObject(cFile: string, outSo: string, sbpf: Sbpf = "v0
     // but split into other archive members, so the linker laid them out in another order on each host; this does not.
     run(tc.clang, [...builtinsCflags(sbpf), "-o", builtinsObj, "-c", BUILTINS_SOURCE]);
     linkSharedObject([obj, builtinsObj], outSo, tc);
-    if (sbpf !== "v0") {
+    if (!fixedFrames(sbpf)) {
       const deepest = deepestCallPath(readFileSync(outSo));
       if (deepest.indirect) {
         // The path through an indirect call cannot be measured, so the stack is not known to fit.
@@ -227,6 +247,19 @@ export function buildSharedObject(cFile: string, outSo: string, sbpf: Sbpf = "v0
 
 /** Link SBF objects into a program: libc from platform-tools, nothing from its Rust libraries. */
 export function linkSharedObject(objects: string[], outSo: string, tc: Toolchain, extra: string[] = [], opts: { keepSymbols?: boolean } = {}): void {
+  if (tc.sbpf === "v3") {
+    run(tc.lld, [
+      "--threads=1", "-z", "notext", "-Bdynamic", "--no-undefined", "--gc-sections",
+      ...(opts.keepSymbols ? [] : ["--strip-all"]),
+      "-T", tc.linkerScript, "-e", "entrypoint", "-o", outSo, ...objects, ...extra, "-L", tc.libDir, "-lc",
+    ]);
+    const elf = readFileSync(outSo);
+    if (elf.length < 64 || elf.readUInt16LE(16) !== 2 || elf.readUInt32LE(48) !== 3) {
+      rmSync(outSo, { force: true });
+      throw new Error("The linker did not emit an SBPF v3 executable. Check TYPEHELM_V3_LLVM.");
+    }
+    return;
+  }
   run(tc.lld, [
     "-z",
     "notext",
@@ -361,6 +394,13 @@ export const TESTED_TOOLCHAIN = {
   clang: "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
 } as const;
 
+const V3_REVISION = "c0bfc71a0f44171b31cf0c0025cc6eecbb40d4b4";
+export const V3_TOOLCHAIN = {
+  agave: TESTED_TOOLCHAIN.agave,
+  platformTools: "v1.56",
+  clang: `clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git ${V3_REVISION})`,
+} as const;
+
 /** The commands that install the tested toolchain (the Agave CLI, then its platform-tools). */
 export const INSTALL_TESTED_TOOLCHAIN = [
   `sh -c "$(curl -sSfL https://release.anza.xyz/v${TESTED_TOOLCHAIN.agave}/install)"`,
@@ -484,6 +524,12 @@ export interface ToolchainInfo {
 /** The active toolchain's versions, and whether it is the tested one (the clang is what compiles, so it decides). */
 export function toolchainInfo(tc = findToolchain()): ToolchainInfo {
   const clang = toolchainVersion(tc);
+  if (tc.sbpf === "v3") {
+    if (clang !== V3_TOOLCHAIN.clang) throw new Error("SBPF v3 requires the pinned Anza platform-tools v1.56 clang. Check TYPEHELM_V3_LLVM.");
+    if (!execFileSync(tc.lld, ["--version"], { encoding: "utf8" }).includes(V3_REVISION))
+      throw new Error("SBPF v3 requires the matching v1.56 ld.lld. Check TYPEHELM_V3_LLVM.");
+    return { clang, platformTools: V3_TOOLCHAIN.platformTools, tested: true };
+  }
   return { clang, platformTools: platformToolsVersion(tc), tested: clang === TESTED_TOOLCHAIN.clang };
 }
 
@@ -569,7 +615,7 @@ export function measureFrames(cFile: string, sbpf: Sbpf = "v0", tc = findToolcha
     const obj = path.join(dir, "m.o");
     const flags = sbfCflags(sbpf).filter((f) => f !== "-Werror" && !f.startsWith("-Wframe-larger-than"));
     const incs = tc.includes.flatMap((i, n) => (n < 2 ? ["-isystem", i] : ["-I", i]));
-    run(tc.clang, [...flags, ...incs, "-w", "-fstack-usage", "-o", obj, "-c", cFile]);
+    run(tc.clang, [...flags, ...incs, "-w", "-fstack-usage", "-o", obj, ...programInput(cFile, sbpf)]);
     const out = new Map<string, number>();
     for (const l of readFileSync(path.join(dir, "m.su"), "utf8").split("\n")) {
       const m = /:([A-Za-z_]\w*)\t(\d+)\t/.exec(l);
@@ -714,14 +760,14 @@ export function stackError(message: string, layouts = new Map<string, FrameSlot[
     );
   };
   const limit =
-    sbpf === "v0"
-      ? (m: RegExpMatchArray) => `SBPF v0 gives each function ${m[2]}`
+    fixedFrames(sbpf)
+      ? (m: RegExpMatchArray) => `SBPF ${sbpf} gives each function ${m[2]}`
       : (m: RegExpMatchArray) =>
           `SBPF ${sbpf} allows one function at most ${m[2]} (a load or store reaches its slot with a 16-bit offset, so a larger frame would read and write the wrong memory)`;
   return new StackLimitError(
     over.map((m) => ({ kind: "frame" as const, fn: m[3]!, bytes: Number(m[1]), limit: Number(m[2]) })),
     over.map((m) => `${what(m[3]!)} needs ${m[1]} bytes of stack; ${limit(m)}${locals(m[3]!)}`).join("\n") +
-      (sbpf === "v0"
+      (fixedFrames(sbpf)
         ? "\nKeep large structs and arrays in account data (bind them with const: a reference, not a copy), give a large local list or struct its own room with /** @heap */ (in an instruction), or move work that needs large locals of its own into a /** @noinline */ helper, which gets its own 4 KiB frame."
         : `\nKeep large structs and arrays in account data (bind them with const: a reference, not a copy), give a large local list or struct its own room with /** @heap */ (in an instruction), or move work that needs large locals of its own into a /** @noinline */ helper, which gets a frame of its own (all the frames of a call path share ${STACK_TOTAL_V1} bytes).`) +
       (rest ? `\n${rest}` : ""),
@@ -801,7 +847,7 @@ export function backendStackError(stderr: string, sbpf: Sbpf = "v0", c = ""): St
     visit(fn);
     return [...out];
   };
-  const frame = sbpf === "v0" ? `the ${STACK_FRAME}-byte frame of SBPF v0` : "its frame";
+  const frame = fixedFrames(sbpf) ? `the ${STACK_FRAME}-byte frame of SBPF ${sbpf}` : "its frame";
   const parts = [
     ...calls.map((fn) => {
       const callees = stackArgCalls(fn);

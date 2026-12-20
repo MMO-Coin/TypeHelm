@@ -1,5 +1,11 @@
 # TypeHelm changelog
 
+## Unreleased
+
+- Build and verify native SBPF v3 programs with `--sbpf v3`. The default stays at v0.
+- Check the selected toolchain with `typehelm doctor --sbpf v3`. See the [setup guide](docs/cli.md#sbpf-v3).
+- Reproduce the MMO XP devnet binary with the compiler and run the v3 checks against the local npm archive.
+
 ## 0.52.0 - 2026-12-20
 
 - Try a counter and a one-time XP claim in the [browser playground](https://github.com/MMO-Coin/TypeHelm/tree/main/playground). Inspect the IDL, compare account values and download a project with a LiteSVM test.

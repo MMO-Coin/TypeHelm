@@ -35,22 +35,15 @@ the [saved receipt](evidence/devnet.json) separately. The receipt records what h
 
 Devnet rejected the default v0 deployment during simulation. See
 [SIMD-0500](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0500-disable-deployment-of-sbpf-v0-v1-v2.md)
-for the deployment change. The demo uses an isolated v3 build. TypeHelm 0.52.0 still generates
-the C, IDL and client using [the normal configuration](typehelm.json). The [build script](../scripts/build-xp.sh)
-recompiles that C with two [static syscall bindings](reward-v3.c) and a [v3 linker script](sbpf-v3.ld).
-These files cover this program only. The CLI, Docker image and [local benchmarks](../docs/testing.md#published-cli-comparison)
-keep their existing targets.
+for the deployment change. The first deployment used the 0.52.0 compiler and a separate v3 link step.
+The files `reward-v3.c` and `sbpf-v3.ld` document that original build. The native compiler now
+produces the same bytes with `--sbpf v3`. The [saved manifest](evidence/manifest.json) still describes
+the original deployment. The new build writes its own manifest to `demo/target/reward/reward.build.json`.
 
-Start with the normal Linux x64 build tools (Agave 3.1.10 and platform-tools v1.52) and the checkout
-built above. Extract LLVM from [Anza platform-tools v1.56](https://github.com/anza-xyz/platform-tools/releases/tag/v1.56)
-in a separate directory. Run these commands from the repository root in Bash.
+Follow the [v3 setup guide](../docs/cli.md#sbpf-v3) to build the checkout and set
+`TYPEHELM_V3_LLVM`. From the repository root, run the following commands.
 
 ```sh
-tools=$(mktemp -d)
-curl -fL https://github.com/anza-xyz/platform-tools/releases/download/v1.56/platform-tools-linux-x86_64.tar.bz2 -o "$tools/platform.tar.bz2"
-echo "afdad6e0672942b00d69fc51ebde0d182c9b9ed21e078357fcedb50f921dae2d  $tools/platform.tar.bz2" | sha256sum -c -
-tar -xjf "$tools/platform.tar.bz2" -C "$tools" --wildcards '*llvm/*'
-export TYPEHELM_V3_LLVM="$tools/llvm"
 bash scripts/build-xp.sh
 pnpm exec vitest run test/cli/xp-demo.test.ts
 ```
@@ -58,7 +51,7 @@ pnpm exec vitest run test/cli/xp-demo.test.ts
 The script checks the inputs and the 8,608-byte v3 binary against the [manifest](evidence/manifest.json).
 With `TYPEHELM_V3_LLVM` set, the tests exercise both targets and the release preflight rebuilds v3.
 To check the actual deployment, use the following read-only comparison with a v3-capable Solana CLI
-(we used Agave 4.5.0). A normal v0 build produces a different file.
+(we used Agave 4.5.0). The default v0 target still produces a different file.
 
 ```sh
 solana program dump 5ek4yiDVG1MaUPNf5By5xadsgujRr9P4Svq2oPagRVsR demo/target/devnet.so --url https://api.devnet.solana.com

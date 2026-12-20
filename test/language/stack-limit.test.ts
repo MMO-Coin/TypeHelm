@@ -15,7 +15,7 @@ const FRAMES = fileURLToPath(new URL("../fixtures/frames.ts", import.meta.url));
 
 // These programs fail with the build's other layouts turned off (stackAuto: false, as `const STACK_AUTO = false` or
 // `--stack-auto off`); test/language/stack-auto.test.ts builds and runs the ones those layouts make fit.
-const program = (body: string, sbpf: "v0" | "v1" | "v2" = "v0", stackAuto = false) => {
+const program = (body: string, sbpf: "v0" | "v1" | "v2" | "v3" = "v0", stackAuto = false) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "typesol-stack-"));
   const file = path.join(dir, "p.ts");
   writeFileSync(
@@ -39,6 +39,19 @@ describe("stack frame limit", () => {
 }`);
     expect(b).toThrow(/instruction f \(with the helpers inlined into it\) needs \d+ bytes of stack; SBPF v0 gives each function 4096/);
   });
+
+  if (process.env.TYPEHELM_V3_LLVM) {
+    it("applies fixed frames to SBPF v3, including automatic layout retries", () => {
+      const source = `export function f(h: Account<Holder>): u64 {
+  const q: Big = h.b;
+  const r: Big = h.b;
+  const s: Big = h.b;
+  return q.tag + r.tag + s.tag;
+}`;
+      expect(program(source, "v3")).toThrow(/SBPF v3 gives each function 4096/);
+      expect(program(source, "v3", true)().manifest.stack).toBeDefined();
+    });
+  }
 
   it("counts helpers inlined into the instruction", () => {
     const b = program(`function sum(h: Account<Holder>): u64 {

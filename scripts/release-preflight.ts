@@ -63,7 +63,7 @@ async function preflight() {
     run("pnpm", "audit", "--audit-level", "high");
     run("pnpm", "audit", "--prod", "--audit-level", "high");
     run("pnpm", "build");
-    const { TESTED_TOOLCHAIN } = await import("../dist/compiler/toolchain.js");
+    const { TESTED_TOOLCHAIN, V3_TOOLCHAIN } = await import("../dist/compiler/toolchain.js");
     for (const doc of ["llms", "language-builtins", "audit-stats", "readme-bench"]) script(doc, "--check");
     script("playground", "--check");
     run("pnpm", "demo:build");
@@ -92,6 +92,21 @@ async function preflight() {
     script("release-manifest", "--out", manifest);
     assert.equal(read(manifest).sources.commit, commit);
     assert.equal(read(manifest).compiler, version);
+    let v3Programs = 0;
+    if (process.env.TYPEHELM_V3_LLVM) {
+      const { build } = await import("../dist/compiler/index.js");
+      const { LiteSVM } = await import("litesvm");
+      const id = read("demo/typehelm.json").programs.reward.address;
+      for (const entry of Object.keys(baseline.programs)) {
+        const result = build(entry, path.join(work, "v3"), id, { sbpf: "v3" });
+        assert.equal(readFileSync(result.soPath).readUInt32LE(48), 3, entry);
+        const svm = new LiteSVM();
+        svm.addProgramFromFile(id, result.soPath);
+        assert(svm.getAccount(id).exists, entry);
+        v3Programs++;
+      }
+      console.log(`Built and loaded ${v3Programs} reference programs on SBPF v3`);
+    }
     const tests = git("ls-files", "test/*.test.ts", "showcase/*.test.ts").split("\n");
     const group = (name: string) => (name.startsWith("test/") ? "core" : name.startsWith("showcase/test/percolator-v16-") ? "percolatorV16" : "showcase");
     let dockerTests = 0;
@@ -128,6 +143,7 @@ async function preflight() {
       seed,
       dockerTests,
       testedToolchain: TESTED_TOOLCHAIN,
+      ...(v3Programs ? { v3: { programs: v3Programs, toolchain: V3_TOOLCHAIN } } : {}),
       archive: { file: archive, sha256 },
       manifest: { file: path.basename(manifest), sha256: hash(manifest) },
       comparison: { file: path.basename(diff), sha256: hash(diff) },

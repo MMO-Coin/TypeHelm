@@ -11,8 +11,8 @@ error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, 
 | --- | --- |
 | `typehelm init [<dir>] [--name <program>] [--template counter\|vault\|escrow] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
 | `typehelm new <program> [--template counter\|vault\|escrow]` | In a project: add a program, `programs/<program>.ts` and `tests/<program>.test.ts` from the template, and its entry in `typehelm.json`. Refuses to overwrite files or reuse a name, and to write through a symbolic link inside the project (a linked `programs/` or `tests/`, or a link where a new file goes). |
-| `typehelm doctor [--url <rpc>] [--config <cli config>]` | Check what building, testing and deploying need: Node.js, the platform-tools (and a `toolchain` row: the tested ones, or untested with both versions), the Solana CLI, Docker (optional: only `--docker` builds need it; it says when they run emulated), its keypair, the RPC (`--url`, a cluster moniker, or the CLI config) and the keypair's balance there, and the project. Each problem is printed with the command that fixes it. The last line says what is ready (building and testing, or also deploying) and what the warnings concern. Exit code 1 when building is impossible (Node.js or the platform-tools missing); deploy pieces are warnings. |
-| `typehelm build [<program>…] [--sbpf v0\|v1\|v2] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the compiler, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPEHELM_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
+| `typehelm doctor [--sbpf …] [--url <rpc>] [--config <cli config>]` | Check what building, testing and deploying need: Node.js, the platform-tools (and a `toolchain` row: the tested ones, or untested with both versions), the Solana CLI, Docker (optional: only `--docker` builds need it; it says when they run emulated), its keypair, the RPC (`--url`, a cluster moniker, or the CLI config) and the keypair's balance there, and the project. Each problem is printed with the command that fixes it. The last line says what is ready (building and testing, or also deploying) and what the warnings concern. Exit code 1 when building is impossible (Node.js or the platform-tools missing); deploy pieces are warnings. |
+| `typehelm build [<program>…] [--sbpf v0\|v1\|v2\|v3] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the compiler, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPEHELM_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
 | `typehelm build <file.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker …] [--quiet]` | Outside a project (or a file that is not one of its programs): build that file. Its keypair is `--program-id`, which must exist, or `<out>/<name>-keypair.json`, created on the first build. A project program's `.ts` builds as that program. |
 | `typehelm check [<program>… \| <file.ts>] [--json] [--stdin \| --files]` | Type-check and validate without building. In a project, no argument checks every program (or those named) and exits 1 if any has errors. `--json` prints `{ ok, diagnostics: [{ file, line, column, message }] }`, always (a missing file or unreadable `--files` input is a diagnostic too, exit 1 or 2); `--stdin` checks the text given on stdin as that file (its imports come from disk); `--files` reads `{ "files": { "<absolute path>": "<text>", … } }` from stdin and checks with those texts instead of the disk (an editor's unsaved buffers). |
 | `typehelm clone [<address>…] [--url <rpc>] [--config <cli config>] [--out <dir>]` | Copy cluster accounts and programs for the tests (Anchor's `[test.validator.clone]`): each account to `<address>.json` (lamports, owner, data), each program to `<address>.so` (its ELF, from the ProgramData account for upgradeable programs), in `tests/accounts` (`"accounts"` in `typehelm.json`) or `--out`. Without addresses it clones the project's `"clone"` list. `testProgram` loads that directory into its LiteSVM; commit it so the tests run offline. |
@@ -32,9 +32,43 @@ error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, 
 (`TYPEHELM_RPC_TIMEOUT=<seconds>` changes it) and, like `doctor` and `deploy`, name only the RPC's host and the cause
 when one fails (an RPC URL can carry an API key). A `--config` file that does not exist is a usage error everywhere.
 
-Builds (`build`, `deploy`, `verify`, `typehelm/testing`) compare the active clang with the one the release is tested
+For v0 through v2, `build`, `deploy`, `verify` and `typehelm/testing` compare the active clang with the one the release is tested
 with (`TESTED_TOOLCHAIN` in `typehelm/compiler`: Agave 3.1.10, platform-tools v1.52): another one gets one warning per
 process on stderr. `TYPEHELM_TOOLCHAIN=strict` makes it an error everywhere, `warn` is the default.
+
+## SBPF v3
+
+Native v3 is available in this checkout. The published 0.52.0 CLI and pinned Docker images support
+v0 through v2. Build the checkout with `pnpm install --frozen-lockfile` and `pnpm build`.
+Keep the existing Agave 3.1.10 C SDK and platform-tools v1.52 for older targets.
+
+On Linux x64 or WSL2, install [Anza platform-tools v1.56](https://github.com/anza-xyz/platform-tools/releases/tag/v1.56)
+in a separate directory. The compiler checks both the clang and linker revisions before building v3.
+Run these commands in Bash from the repository root.
+
+```sh
+tools=$(mktemp -d)
+curl -fL https://github.com/anza-xyz/platform-tools/releases/download/v1.56/platform-tools-linux-x86_64.tar.bz2 -o "$tools/platform.tar.bz2"
+echo "afdad6e0672942b00d69fc51ebde0d182c9b9ed21e078357fcedb50f921dae2d  $tools/platform.tar.bz2" | sha256sum -c -
+tar -xjf "$tools/platform.tar.bz2" -C "$tools" --wildcards '*llvm/*'
+export TYPEHELM_V3_LLVM="$tools/llvm"
+node dist/bin.js doctor --sbpf v3
+(cd demo && node ../dist/bin.js build --sbpf v3 --toolchain-strict)
+(cd demo && node ../dist/bin.js verify reward target/reward/reward.so)
+```
+
+Keep the extracted LLVM directory and set `TYPEHELM_V3_LLVM` again in new shells.
+If the SDK already includes v1.56 LLVM, the compiler can find it there.
+An explicit `--sbpf v3` overrides the project setting. Set `"sbpf": "v3"` in `typehelm.json`
+or `typesol.json` to use it for workspace builds and tests. The compiler API accepts
+`build(entry, outDir, address, { sbpf: "v3" })`. Verification reads the target from the ELF by default.
+
+V3 uses static syscalls, a separate linker script and a fixed 4 KiB frame per function.
+The manifest records both v3 runtime files. A missing toolchain stops the build.
+Use a v3-capable Solana CLI for deployment. We used Agave 4.5.0 for the
+[XP demo](https://github.com/MMO-Coin/TypeHelm/tree/main/demo). Check your cluster's
+[deployment rules](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0500-disable-deployment-of-sbpf-v0-v1-v2.md)
+before picking a target.
 
 ## typehelm init
 

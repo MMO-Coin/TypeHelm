@@ -9,12 +9,12 @@ import { emitProgram, type EmitOptions } from "./emit/index.js";
 import { buildIdl } from "./idl.js";
 import { buildSharedObject, checkToolchain, measureFrames, shortClang, TESTED_TOOLCHAIN, type Sbpf } from "./toolchain.js";
 import { buildWithStackLayout, type StackReport } from "./stack.js";
-import { BUILTINS_SOURCE, RUNTIME_DIR } from "./toolchain.js";
+import { BUILTINS_SOURCE, RUNTIME_DIR, findToolchain, toolchainInfo, V3_TOOLCHAIN } from "./toolchain.js";
 import type { ProgramModel } from "./model.js";
 
 export { CompileError, formatDiagnostic, type Diagnostic } from "./diagnostics.js";
 export type { ProgramModel } from "./model.js";
-export { SBPF_VERSIONS, TESTED_TOOLCHAIN, StackLimitError, type Sbpf } from "./toolchain.js";
+export { SBPF_VERSIONS, TESTED_TOOLCHAIN, V3_TOOLCHAIN, StackLimitError, type Sbpf } from "./toolchain.js";
 export { describeAction, stackNotes, type StackAction, type StackReport } from "./stack.js";
 
 /** The hint the CLI adds under a TypeScript error (what to write instead in a TypeHelm program), for the editor plugin. */
@@ -158,10 +158,14 @@ export function build(
     stackAuto?: boolean;
   } = {},
 ): BuildResult {
+  const sbpf = opts.sbpf ?? "v0";
   const runtime: Record<string, string> = {
     "<runtime>/typesol_rt.h": path.join(RUNTIME_DIR, "typesol_rt.h"),
     "<runtime>/typesol_builtins.c": BUILTINS_SOURCE,
   };
+  if (sbpf === "v3") {
+    for (const file of ["sbpf-v3.c", "sbpf-v3.ld"]) runtime["<runtime>/" + file] = path.join(RUNTIME_DIR, file);
+  }
   const runtimeHashes = Object.fromEntries(Object.entries(runtime).map(([k, f]) => [k, sha256(readFileSync(f))]));
   const first = generate(entry, { profile: opts.profile });
   opts.onStep?.("generated");
@@ -183,8 +187,8 @@ export function build(
   rmSync(manifestPath, { force: true });
   writeFileSync(cPath, first.c);
   // Before clang runs: an untested toolchain is a warning (once), or an error in strict mode.
-  const toolchain = checkToolchain();
-  const sbpf = opts.sbpf ?? "v0";
+  const tc = findToolchain(sbpf);
+  const toolchain = checkToolchain(toolchainInfo(tc));
   const layoutC = `${base}.layout.c`;
   let built: { gen: Generated; report?: StackReport };
   try {
@@ -198,12 +202,12 @@ export function build(
         },
         compile: (c, brief) => {
           writeFileSync(cPath, c);
-          buildSharedObject(cPath, soPath, opts.sbpf, undefined, { brief });
+          buildSharedObject(cPath, soPath, sbpf, tc, { brief });
         },
         measure: (c) => {
           writeFileSync(layoutC, c);
           try {
-            return measureFrames(layoutC, sbpf);
+            return measureFrames(layoutC, sbpf, tc);
           } finally {
             rmSync(layoutC, { force: true });
           }
@@ -260,13 +264,13 @@ function decodeSource(b: Buffer): string {
 export const COMPILER_VERSION: string = (createRequire(import.meta.url)("../../package.json") as { version: string }).version;
 
 /** A build's toolchain in one line: `clang 20.1.7-rust-dev (…), platform-tools v1.52, darwin-arm64, TypeSOL 0.44.0`. */
-export function describeToolchain(m: Pick<BuildManifest, "clang" | "platformTools" | "host" | "compiler" | "compilerPackage" | "container">): string {
+export function describeToolchain(m: Pick<BuildManifest, "clang" | "platformTools" | "host" | "compiler" | "compilerPackage" | "container"> & { sbpf?: Sbpf }): string {
   return [
     shortClang(m.clang),
     `platform-tools ${m.platformTools ?? "unknown"}`,
     m.host ? `${m.host.os}-${m.host.arch}` : "host unknown",
     `${m.compilerPackage === "@typehelm/cli" && !m.container?.typesol ? "TypeHelm" : "TypeSOL"} ${m.compiler}`,
-    ...(m.clang === TESTED_TOOLCHAIN.clang ? ["the tested toolchain"] : []),
+    ...(m.clang === (m.sbpf === "v3" ? V3_TOOLCHAIN : TESTED_TOOLCHAIN).clang ? ["the tested toolchain"] : []),
     ...(m.container ? [`in the build container (Dockerfile ${m.container.dockerfile.slice(0, 12)}…)`] : []),
   ].join(", ");
 }

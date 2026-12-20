@@ -14,6 +14,7 @@ import {
   linuxArm64,
   shortClang,
   TESTED_TOOLCHAIN,
+  type Sbpf,
   ToolchainMissing,
   toolchainInfo,
   toolchainStrict,
@@ -36,9 +37,10 @@ export interface Check {
 }
 
 /** The platform-tools the compiler needs: found, or what to run. */
-export function toolchainCheck(): Check {
+export function toolchainCheck(sbpf: Sbpf = "v0"): Check {
   try {
-    const tc = findToolchain();
+    const tc = findToolchain(sbpf);
+    if (sbpf === "v3") toolchainInfo(tc);
     let version = "";
     try {
       version = execFileSync(tc.clang, ["--version"], { encoding: "utf8" })
@@ -49,6 +51,8 @@ export function toolchainCheck(): Check {
     }
     return { ok: true, what: "platform-tools", detail: version || tc.sdk };
   } catch (e) {
+    if (sbpf === "v3" && e instanceof ToolchainMissing && e.kind === "sbpf-libraries")
+      return { ok: false, what: "platform-tools", detail: e.message };
     if (!(e instanceof ToolchainMissing)) return { ok: false, what: "platform-tools", detail: (e as Error).message };
     return { ok: false, what: "platform-tools", detail: e.summary, fix: installSteps(e.kind === "agave" ? "agave" : "platform-tools") };
   }
@@ -70,10 +74,10 @@ export function solanaCliFix(host: { platform: string; arch: string } = process)
  * Whether the active platform-tools are the ones TypeHelm is tested with. An untested one is a warning, or an error
  * under TYPESOL_TOOLCHAIN=strict (as it is for a build then). Undefined when there are no platform-tools at all.
  */
-export function testedToolchainCheck(): Check | undefined {
+export function testedToolchainCheck(sbpf: Sbpf = "v0"): Check | undefined {
   let info;
   try {
-    info = toolchainInfo();
+    info = toolchainInfo(findToolchain(sbpf));
   } catch {
     return undefined; // the platform-tools row says what is missing
   }
@@ -299,7 +303,7 @@ export async function deployPreflight(opts: { url: string; payer?: string; progr
 }
 
 /** Everything `typehelm doctor` checks, in order. */
-export async function doctorChecks(opts: { cwd: string; url?: string; config?: string }): Promise<Check[]> {
+export async function doctorChecks(opts: { cwd: string; sbpf?: Sbpf; url?: string; config?: string }): Promise<Check[]> {
   const checks: Check[] = [];
   const [major, minor] = process.versions.node.split(".").map(Number) as [number, number];
   const nodeOk = major > MIN_NODE[0] || (major === MIN_NODE[0] && minor >= MIN_NODE[1]);
@@ -309,8 +313,10 @@ export async function doctorChecks(opts: { cwd: string; url?: string; config?: s
     detail: process.versions.node,
     fix: nodeOk ? undefined : [`install Node.js ${MIN_NODE.join(".")} or later (https://nodejs.org)`],
   });
-  checks.push(toolchainCheck());
-  const tested = testedToolchainCheck();
+  const ws = findWorkspace(opts.cwd);
+  const sbpf = opts.sbpf ?? ws?.sbpf;
+  checks.push(toolchainCheck(sbpf));
+  const tested = testedToolchainCheck(sbpf);
   if (tested) checks.push(tested);
   let solanaVersion: string | undefined;
   try {
@@ -382,7 +388,6 @@ export async function doctorChecks(opts: { cwd: string; url?: string; config?: s
       });
     }
   }
-  const ws = findWorkspace(opts.cwd);
   checks.push(
     ws
       ? { ok: true, what: "project", detail: `${path.relative(opts.cwd, ws.file) || ws.file}: ${Object.keys(ws.programs).join(", ")}` }

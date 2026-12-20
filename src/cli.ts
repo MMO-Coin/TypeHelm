@@ -104,7 +104,7 @@ function banner(): string {
   return `\n${art}\n  TypeHelm by MMO  |  v${COMPILER_VERSION}\n`;
 }
 
-const SBPF = `--sbpf v0|v1|v2      SBPF version (default v0, or "sbpf" in ${CONFIG}); v1/v2 need clusters that enabled them`;
+const SBPF = `--sbpf v0|v1|v2|v3      SBPF version (default v0, or "sbpf" in ${CONFIG}); v3 requires Anza v1.56 LLVM`;
 const TOOLCHAIN_STRICT =
   "--toolchain-strict   refuse to build with platform-tools other than the tested ones (default: one warning); also TYPEHELM_TOOLCHAIN=strict (legacy TYPESOL_TOOLCHAIN=strict)";
 const DOCKER_HELP = [
@@ -216,7 +216,7 @@ const COMMANDS: Record<string, Command> = {
   },
   build: {
     usage:
-      "typehelm build [<program>…] [--sbpf v0|v1|v2] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]]\n  typehelm build <program.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker …]",
+      "typehelm build [<program>…] [--sbpf v0|v1|v2|v3] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]]\n  typehelm build <program.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker …]",
     help: [
       `In a project (${CONFIG}): build every program, or the ones named, into <out>/<name>/ (.so, IDL .json, .client.ts, .c, .build.json).`,
       "Outside a project, or with a .ts file: build that file (its keypair is created next to the output if needed).",
@@ -247,6 +247,7 @@ const COMMANDS: Record<string, Command> = {
       // A .ts that is one of the project's programs builds as that program (same keypair, output and settings).
       const inProject = ws && (file ? programForEntry(ws, file) : undefined);
       dockerOptions(v);
+      if (v.docker) checkDockerTarget(sbpf ?? (ws && (!file || inProject) ? ws.sbpf : "v0"));
       if (ws && (!file || inProject)) {
         if (v.out || v["program-id"])
           throw new UsageError(
@@ -376,23 +377,23 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   doctor: {
-    usage: "typehelm doctor [--url <rpc>] [--config <solana cli config>]",
+    usage: "typehelm doctor [--sbpf v0|v1|v2|v3] [--url <rpc>] [--config <solana cli config>]",
     help: [
       "Check what building, testing and deploying need: Node.js, the platform-tools, the Solana CLI, its keypair, the RPC",
       "(and the keypair's balance there) and the project. Each problem comes with the command that fixes it. Exit code 1",
       "when building is impossible (Node.js or the platform-tools); a missing deploy piece is a warning.",
     ].join("\n  "),
-    options: { url: { type: "string" }, config: { type: "string" } },
+    options: { url: { type: "string" }, config: { type: "string" }, sbpf: { type: "string" } },
     async run(v) {
       if (v.config !== undefined) solanaConfig(v.config as string); // a --config that does not exist is a usage error, as elsewhere
-      const checks = await doctorChecks({ cwd: process.cwd(), url: v.url as string | undefined, config: v.config as string | undefined });
+      const checks = await doctorChecks({ cwd: process.cwd(), sbpf: sbpfOf(v), url: v.url as string | undefined, config: v.config as string | undefined });
       log(`${formatChecks(checks)}\n\n  ${doctorSummary(checks)}`);
       return checks.some((c) => !c.ok && !c.optional) ? 1 : 0;
     },
   },
   deploy: {
     usage:
-      "typehelm deploy [<program>…] [--url <rpc>] [--keypair <payer.json>] [--config <solana cli config>] [--sbpf v0|v1|v2] [--dry-run] [--toolchain-strict]",
+      "typehelm deploy [<program>…] [--url <rpc>] [--keypair <payer.json>] [--config <solana cli config>] [--sbpf v0|v1|v2|v3] [--dry-run] [--toolchain-strict]",
     help: [
       `In a project: build, then \`solana program deploy\` each program at its <out>/deploy/<name>-keypair.json address.`,
       "Deploying again upgrades it (the payer must be the upgrade authority). --dry-run builds and prints the commands.",
@@ -586,7 +587,7 @@ const COMMANDS: Record<string, Command> = {
   },
   verify: {
     usage:
-      "typehelm verify <program.ts | program> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <solana cli config>] [--sbpf v0|v1|v2] [--manifest <name.build.json>] [--docker [--typesol-version <v>] [--release-record <file>]]",
+      "typehelm verify <program.ts | program> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <solana cli config>] [--sbpf v0|v1|v2|v3] [--manifest <name.build.json>] [--docker [--typesol-version <v>] [--release-record <file>]]",
     help: [
       "Rebuild and compare with what is deployed. Exit 0 on a match, 3 on a mismatch.",
       "With a .so (e.g. from `solana program dump`): compare with that file.",
@@ -641,9 +642,10 @@ const COMMANDS: Record<string, Command> = {
         onChain = { address, info, rpc };
         deployed = info.elf;
       }
-      // ELF e_flags (offset 0x30) hold the SBPF version: 0 for v0, 1 for v1, 2 for v2.
+      // ELF e_flags (offset 0x30) hold the SBPF version: 0 for v0, 1 for v1, 2 for v2, 3 for v3.
       const flags = deployed.length > 0x34 && deployed.readUInt32BE(0) === 0x7f454c46 ? deployed.readUInt32LE(0x30) : 0;
       const sbpf = sbpfOf(v) ?? SBPF_VERSIONS[flags] ?? "v0";
+      if (v.docker) checkDockerTarget(sbpf);
       const programName = path.basename(entry).replace(/\.ts$/, "");
       // The rebuild's own output directory is temporary; the local build's manifest sits in the usual place.
       const local = ws && name ? programPaths(ws, name).outDir : path.join(path.dirname(entry), "target");
@@ -946,6 +948,10 @@ function recordLine(r: RecordSource | undefined): string | undefined {
 }
 
 /** --typesol-version and --release-record only mean something with --docker. */
+function checkDockerTarget(sbpf: Sbpf): void {
+  if (sbpf === "v3") throw new UsageError("The pinned Docker images do not support SBPF v3. Run without --docker and set TYPEHELM_V3_LLVM.");
+}
+
 function dockerOptions(v: Record<string, unknown>): void {
   for (const o of ["typesol-version", "release-record"])
     if (v[o] !== undefined && !v.docker) throw new UsageError(`--${o} applies to container builds: add --docker`);

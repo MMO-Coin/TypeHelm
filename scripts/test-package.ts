@@ -77,6 +77,17 @@ try {
     write(legacy, "package.json", JSON.stringify(starter));
     install(legacy, "install");
     assert.deepEqual(exercise(legacy, name, "typesol"), binary, `${name}: import names changed the binary`);
+    if (process.env.TYPEHELM_V3_LLVM) {
+      const v3 = (cwd: string, bin: string) => {
+        run(cwd, bin, "build", "--sbpf", "v3", "--toolchain-strict");
+        const file = path.join("target", name, name + ".so");
+        const elf = readFileSync(path.join(cwd, file));
+        assert.equal(elf.readUInt32LE(48), 3);
+        assert.match(run(cwd, bin, "verify", name, file), /sbpf v3/);
+        return elf;
+      };
+      assert.deepEqual(v3(dir, "typehelm"), v3(legacy, "typesol"), name + ": v3 binaries differ");
+    }
     console.log(`${name}: TypeHelm and legacy TypeSOL projects built identical binaries`);
   }
   console.log(`Verified ${pkg.name}@${version} (${tarball.integrity})`);

@@ -146,8 +146,8 @@ counter.ts ─▶ tsc typecheck ─▶ subset check ─▶ C + typesol_rt.h ─�
    with a `file:line:col` diagnostic, and a hint for the usual first mistakes. Nothing is half-supported.
 3. **Lower.** Instruction bodies become C. Account validation, checked arithmetic, Borsh encoding and CPI plumbing
    come from [`runtime/typesol_rt.h`](runtime/typesol_rt.h).
-4. **Build.** The Agave platform-tools `clang` and `ld.lld` produce the `.so` (SBPF v0 by default; v1 and v2 with
-   `--sbpf`).
+4. **Build.** Agave platform-tools compile and link the `.so`. The default is SBPF v0. Select v1 or v2 with
+   `--sbpf`. This checkout also supports [native SBPF v3](docs/cli.md#sbpf-v3) with a separate LLVM toolchain.
 
 Runtime failures point back to your source: `Error 6000 Unauthorized (counter.ts:25)`, or
 `TypeSOL: arithmetic overflow (vault.ts:44)`.

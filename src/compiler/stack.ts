@@ -20,7 +20,7 @@
 import ts from "typescript";
 import type { Helper, ProgramModel } from "./model.js";
 import type { HeapCandidate, StackPlan } from "./emit/shared.js";
-import { STACK_FRAME, STACK_FRAME_V1, StackLimitError, type Sbpf, type StackFailure } from "./toolchain.js";
+import { fixedFrames, STACK_FRAME, STACK_FRAME_V1, StackLimitError, type Sbpf, type StackFailure } from "./toolchain.js";
 
 /** What the build did to make a program fit, recorded in `<name>.build.json` as `stack.actions` and printed as notes. */
 export type StackAction =
@@ -113,7 +113,7 @@ export function inlinedInto(fns: ReturnType<typeof cFunctionsOf>, fn: string): M
 }
 
 /** The SBPF frame limit of one function. */
-const frameLimit = (sbpf: Sbpf) => (sbpf === "v0" ? STACK_FRAME : STACK_FRAME_V1);
+const frameLimit = (sbpf: Sbpf) => (fixedFrames(sbpf) ? STACK_FRAME : STACK_FRAME_V1);
 
 /**
  * Build `steps`, laying the program out another way when it does not fit the stack (see the module comment). Returns
