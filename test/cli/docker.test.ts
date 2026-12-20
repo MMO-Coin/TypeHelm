@@ -47,7 +47,9 @@ const run = (args: string[], cwd: string, env: Record<string, string> = {}) =>
   spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", env: { ...process.env, ...env } });
 const counter = () => {
   const dir = tmp();
-  copyFileSync(path.join(ROOT, "examples/counter.ts"), path.join(dir, "counter.ts"));
+  // The pinned TypeSOL compiler predates TypeHelm. Both builds must read the same legacy source.
+  const source = readFileSync(path.join(ROOT, "examples/counter.ts"), "utf8");
+  writeFileSync(path.join(dir, "counter.ts"), source.replace('from "typehelm"', 'from "typesol"'));
   return dir;
 };
 
@@ -395,8 +397,8 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
   it("builds counter in the container to the bytes a local build gives, and records the container", () => {
     const dir = counter();
     const r = run(["build", "counter.ts", "--docker", "--typesol-version", version, "--out", "docker", "--quiet"], dir);
+    expect(r.status, r.stderr).toBe(0);
     expect(r.stderr).not.toMatch(/error/i);
-    expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/built in {2}linux\/amd64 container typesol-build:/);
     const manifest = JSON.parse(readFileSync(path.join(dir, "docker/counter.build.json"), "utf8"));
     expect(manifest).toMatchObject({
@@ -421,7 +423,8 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
 
   it("verify --docker matches a .so, says what was verified, and rejects a changed one", () => {
     const dir = counter();
-    expect(run(["build", "counter.ts", "--docker", "--typesol-version", version, "--quiet"], dir).status).toBe(0);
+    const build = run(["build", "counter.ts", "--docker", "--typesol-version", version, "--quiet"], dir);
+    expect(build.status, build.stderr).toBe(0);
     copyFileSync(path.join(dir, "target/counter.so"), path.join(dir, "deployed.so"));
     copyFileSync(path.join(dir, "target/counter.build.json"), path.join(dir, "deployed.build.json"));
     const ok = run(["verify", "counter.ts", "deployed.so", "--docker"], dir);
