@@ -12,6 +12,11 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
 
 describe("repository records", () => {
+  it("the README and both charts match the recorded TypeHelm measurements", () => {
+    const result = spawnSync(process.execPath, [path.join(ROOT, "scripts/readme-bench.ts"), "--check"], { encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+  });
+
   it("docs/audit.md and docs/architecture.md quote the code's current line counts", () => {
     const r = spawnSync("node", [path.join(ROOT, "scripts/audit-stats.ts"), "--check"], { encoding: "utf8" });
     expect(r.stderr).toBe("");

@@ -1,0 +1,475 @@
+{
+  "typehelm": {
+    "version": "0.52.0-rc.1",
+    "harness": "0996d0337a6053c7c9f70110b9e87861c2ac2740"
+  },
+  "generated": "2026-12-20T05:04:43.716Z",
+  "rounds": 20,
+  "toolchain": {
+    "typesol": "checkout 0.52.0-rc.1+ (TYPESOL_REPO)",
+    "typesolCommit": "b44830833750027f2e3bf1250ee349ce2c9ebfaf",
+    "typesolBuild": {
+      "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
+      "sbpf": "v0",
+      "profile": false,
+      "runtimeSha256": "f46576f4f59df15c5f41a212ead145bd66409be77bb951684f7b265ae6350a92"
+    },
+    "anchorLang": "1.0.2",
+    "pinocchio": "0.10.2",
+    "tokenMetadataSha256": "31f0a627dba051a938de650464e55cc5397a4be0fd496929c1f9cf02fe5e9011",
+    "solanaProgram": "5.1.0",
+    "cargoBuildSbf": "solana-cargo-build-sbf 3.1.10, platform-tools v1.52, rustc 1.89.0",
+    "node": "v24.24.0"
+  },
+  "programs": {
+    "counter": {
+      "cu": {
+        "initialize": {
+          "typesol": 1852,
+          "anchor": 6573,
+          "native": 4601,
+          "pinocchio": 3186
+        },
+        "increment": {
+          "typesol": 110,
+          "anchor": 2323,
+          "native": 857,
+          "pinocchio": 113
+        }
+      },
+      "binaryKb": {
+        "typesol": 11,
+        "anchor": 145.2,
+        "native": 27.9,
+        "pinocchio": 19.6
+      }
+    },
+    "vault": {
+      "cu": {
+        "open": {
+          "typesol": 1871,
+          "anchor": 6627,
+          "native": 4613,
+          "pinocchio": 3185
+        },
+        "deposit": {
+          "typesol": 1314,
+          "anchor": 4355,
+          "native": 2832,
+          "pinocchio": 1377
+        },
+        "withdraw": {
+          "typesol": 315,
+          "anchor": 3628,
+          "native": 1176,
+          "pinocchio": 370
+        },
+        "shut": {
+          "typesol": 161,
+          "anchor": 2024,
+          "native": 950,
+          "pinocchio": 167
+        }
+      },
+      "binaryKb": {
+        "typesol": 14.1,
+        "anchor": 158.9,
+        "native": 35,
+        "pinocchio": 22.9
+      }
+    },
+    "escrow": {
+      "cu": {
+        "make": {
+          "typesol": 3590,
+          "anchor": 13304,
+          "native": 9240,
+          "pinocchio": 6179
+        },
+        "take": {
+          "typesol": 3945,
+          "anchor": 14365,
+          "native": 8500,
+          "pinocchio": 4051
+        },
+        "refund": {
+          "typesol": 2622,
+          "anchor": 8449,
+          "native": 5695,
+          "pinocchio": 2769
+        }
+      },
+      "binaryKb": {
+        "typesol": 21.4,
+        "anchor": 190.7,
+        "native": 46.5,
+        "pinocchio": 29.4
+      }
+    }
+  },
+  "official": {
+    "source": "solana-developers/program-examples@de09019 (MIT)",
+    "generated": "2026-12-20T05:09:04.205Z",
+    "toolchain": {
+      "typesol": "checkout 0.52.0-rc.1+ (TYPESOL_REPO)",
+      "typesolCommit": "b44830833750027f2e3bf1250ee349ce2c9ebfaf",
+      "typesolBuild": {
+        "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
+        "sbpf": "v0",
+        "profile": false,
+        "runtimeSha256": "f46576f4f59df15c5f41a212ead145bd66409be77bb951684f7b265ae6350a92"
+      },
+      "anchorLang": "1.2.2",
+      "pinocchio": "0.11.2",
+      "tokenMetadataSha256": "31f0a627dba051a938de650464e55cc5397a4be0fd496929c1f9cf02fe5e9011",
+      "solanaProgram": "4.0.0 (cross-program-invocation: 4.1.0)",
+      "cargoBuildSbf": "solana-cargo-build-sbf 3.1.10, platform-tools v1.52, rustc 1.89.0",
+      "node": "v24.24.0"
+    },
+    "programs": {
+      "account-data": {
+        "source": "basics/account-data",
+        "cu": {
+          "create_address_info (tx)": {
+            "typesol": 2153,
+            "anchor": 6221,
+            "native": 4958,
+            "pinocchio": 1418
+          }
+        },
+        "binaryKb": {
+          "typesol": 11.1,
+          "anchor": 133,
+          "native": 82.5,
+          "pinocchio": 12.7
+        }
+      },
+      "checking-accounts": {
+        "source": "basics/checking-accounts",
+        "cu": {
+          "check_accounts": {
+            "typesol": 115,
+            "anchor": 1686,
+            "native": 5225,
+            "pinocchio": 4300
+          }
+        },
+        "binaryKb": {
+          "typesol": 2.9,
+          "anchor": 61.8,
+          "native": 28.7,
+          "pinocchio": 13.6
+        }
+      },
+      "close-account": {
+        "source": "basics/close-account",
+        "cu": {
+          "create_user": {
+            "typesol": 2446,
+            "anchor": 8877,
+            "native": 7574,
+            "pinocchio": 1408
+          },
+          "close_user": {
+            "typesol": 686,
+            "anchor": 3802,
+            "native": 4829,
+            "pinocchio": 3659
+          }
+        },
+        "binaryKb": {
+          "typesol": 14.2,
+          "anchor": 153.1,
+          "native": 87.5,
+          "pinocchio": 15
+        }
+      },
+      "counter": {
+        "source": "basics/counter",
+        "cu": {
+          "increment": {
+            "typesol": 74,
+            "anchor": 1488,
+            "native": 1010,
+            "pinocchio": 295
+          }
+        },
+        "binaryKb": {
+          "typesol": 8.7,
+          "anchor": 136.6,
+          "native": 38.4,
+          "pinocchio": 12.5
+        }
+      },
+      "create-account": {
+        "source": "basics/create-account",
+        "cu": {
+          "create_system_account": {
+            "typesol": 3614,
+            "anchor": 7873,
+            "native": 6782,
+            "pinocchio": 4134
+          }
+        },
+        "binaryKb": {
+          "typesol": 15.4,
+          "anchor": 128.6,
+          "native": 81.5,
+          "pinocchio": 12
+        }
+      },
+      "cross-program-invocation": {
+        "source": "basics/cross-program-invocation",
+        "cu": {
+          "initialize (tx)": {
+            "typesol": 1464,
+            "anchor": 4795,
+            "native": 3187,
+            "pinocchio": 1370
+          },
+          "pull_lever": {
+            "typesol": 1699,
+            "anchor": 5803,
+            "native": 3604,
+            "pinocchio": 1497
+          }
+        },
+        "binaryKb": {
+          "typesol": 15.8,
+          "anchor": 253.7,
+          "native": 136.4,
+          "pinocchio": 22.3
+        }
+      },
+      "favorites": {
+        "source": "basics/favorites",
+        "cu": {
+          "set_favorites (create)": {
+            "typesol": 6051,
+            "anchor": 17000,
+            "native": 16130,
+            "pinocchio": 3021
+          }
+        },
+        "binaryKb": {
+          "typesol": 24.9,
+          "anchor": 161.6,
+          "native": 101.4,
+          "pinocchio": 23.6
+        }
+      },
+      "pda-rent-payer": {
+        "source": "basics/pda-rent-payer",
+        "cu": {
+          "init_rent_vault": {
+            "typesol": 1927,
+            "anchor": 6060,
+            "native": 6757,
+            "pinocchio": 2968
+          },
+          "create_new_account": {
+            "typesol": 2122,
+            "anchor": 7178,
+            "native": 4370,
+            "pinocchio": 1780
+          }
+        },
+        "binaryKb": {
+          "typesol": 8.8,
+          "anchor": 116.2,
+          "native": 77.1,
+          "pinocchio": 15.8
+        }
+      },
+      "processing-instructions": {
+        "source": "basics/processing-instructions",
+        "cu": {
+          "go_to_park": {
+            "typesol": 375,
+            "anchor": 963,
+            "native": 808,
+            "pinocchio": 420
+          }
+        },
+        "binaryKb": {
+          "typesol": 4.1,
+          "anchor": 83.4,
+          "native": 46.6,
+          "pinocchio": 14
+        }
+      },
+      "program-derived-addresses": {
+        "source": "basics/program-derived-addresses",
+        "cu": {
+          "create_page_visits": {
+            "typesol": 2151,
+            "anchor": 7853,
+            "native": 3880,
+            "pinocchio": 1409
+          },
+          "increment_page_visits": {
+            "typesol": 449,
+            "anchor": 3470,
+            "native": 995,
+            "pinocchio": 47
+          }
+        },
+        "binaryKb": {
+          "typesol": 10.4,
+          "anchor": 141.8,
+          "native": 71.8,
+          "pinocchio": 12.9
+        }
+      },
+      "transfer-sol": {
+        "source": "basics/transfer-sol",
+        "cu": {
+          "transfer_sol_with_cpi": {
+            "typesol": 1269,
+            "anchor": 3007,
+            "native": 2895,
+            "pinocchio": 1233
+          },
+          "transfer_sol_with_program": {
+            "typesol": 104,
+            "anchor": 1102,
+            "native": 838,
+            "pinocchio": 67
+          }
+        },
+        "binaryKb": {
+          "typesol": 4.7,
+          "anchor": 107.9,
+          "native": 69,
+          "pinocchio": 12.5
+        }
+      },
+      "create-token": {
+        "source": "tokens/create-token",
+        "cu": {
+          "create_token_mint": {
+            "typesol": 40646,
+            "anchor": 51089,
+            "native": 50891,
+            "pinocchio": 39076
+          }
+        },
+        "binaryKb": {
+          "typesol": 17.7,
+          "anchor": 170,
+          "native": 99,
+          "pinocchio": 17.1
+        }
+      },
+      "escrow": {
+        "source": "tokens/escrow",
+        "cu": {
+          "make_offer": {
+            "typesol": 19627,
+            "anchor": 35742,
+            "native": 33206,
+            "pinocchio": 20581
+          },
+          "take_offer": {
+            "typesol": 6847,
+            "anchor": 29240,
+            "native": 24995,
+            "pinocchio": 21606
+          },
+          "refund_offer": {
+            "typesol": 4124,
+            "anchor": 15332,
+            "native": 12477,
+            "pinocchio": 8137
+          }
+        },
+        "binaryKb": {
+          "typesol": 31.7,
+          "anchor": 245.8,
+          "native": 120.4,
+          "pinocchio": 25.1
+        }
+      },
+      "transfer-tokens": {
+        "source": "tokens/transfer-tokens",
+        "cu": {
+          "mint_token": {
+            "typesol": 5577,
+            "anchor": 18636,
+            "native": 6876,
+            "pinocchio": 13179
+          },
+          "transfer_tokens": {
+            "typesol": 7018,
+            "anchor": 23527,
+            "native": 13131,
+            "pinocchio": 7259
+          },
+          "transfer_tokens (new account)": {
+            "typesol": 23345,
+            "anchor": 46930,
+            "native": 34511,
+            "pinocchio": 18447
+          }
+        },
+        "binaryKb": {
+          "typesol": 30.6,
+          "anchor": 238.3,
+          "native": 117.7,
+          "pinocchio": 13.9
+        }
+      },
+      "default-account-state": {
+        "source": "tokens/token-2022/default-account-state",
+        "cu": {
+          "initialize + update_default_state (tx)": {
+            "typesol": 8510,
+            "anchor": 15712,
+            "native": 15868,
+            "pinocchio": 9292
+          }
+        },
+        "binaryKb": {
+          "typesol": 11.4,
+          "anchor": 157.9,
+          "native": 94.6,
+          "pinocchio": 16.2
+        }
+      },
+      "mint-close-authority": {
+        "source": "tokens/token-2022/mint-close-authority",
+        "cu": {
+          "initialize": {
+            "typesol": 6334,
+            "anchor": 14173,
+            "native": 12927,
+            "pinocchio": 7060
+          }
+        },
+        "binaryKb": {
+          "typesol": 13.2,
+          "anchor": 192.7,
+          "native": 91,
+          "pinocchio": 16
+        }
+      },
+      "non-transferable": {
+        "source": "tokens/token-2022/non-transferable",
+        "cu": {
+          "initialize": {
+            "typesol": 6114,
+            "anchor": 10046,
+            "native": 12617,
+            "pinocchio": 6910
+          }
+        },
+        "binaryKb": {
+          "typesol": 9.1,
+          "anchor": 119.4,
+          "native": 91.1,
+          "pinocchio": 15.7
+        }
+      }
+    }
+  }
+}

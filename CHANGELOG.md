@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added clean npm installation tests for all three starters. Each test compares TypeHelm and legacy TypeSOL binaries at the same program address.
+- Measured the release candidate against Anchor, native Rust and Pinocchio in LiteSVM. The README links to both benchmark runs and the compiler revision.
+- Added a Jito tip distribution test that checks a validator's balances across consecutive epochs.
+
 ## 0.52.0-rc.1 - 2026-12-20
 
 This is the first local TypeHelm release candidate, based on TypeSOL 0.51.0. It has not been published to npm.

@@ -30,6 +30,52 @@ same ones every time.
 Compute-unit and binary-size comparisons with Anchor, native Rust and Pinocchio are in the README
 ([Numbers](../README.md#numbers)).
 
+## Running the full showcase locally
+
+Build the compiler and install the [program fixtures](https://github.com/MMO-Coin/TypeHelm/blob/main/test/programs/SOURCES.md),
+including [Percolator v16](https://github.com/MMO-Coin/TypeHelm/blob/main/showcase/mainnet/percolator-v16/TESTING.md).
+Run both groups on Linux or WSL. The second command group runs the v16 files separately to limit memory use.
+
+```sh
+export CI_REQUIRE_ALL=1 TYPEHELM_TOOLCHAIN=strict FUZZ_SEED=52001 PERCOLATOR_V16_SEED=52001
+pnpm vitest run showcase --exclude 'showcase/test/percolator-v16-*' --maxWorkers=5 --testTimeout=300000 --hookTimeout=300000
+pnpm vitest run showcase/test/percolator-v16- --maxWorkers=4 --silent=false --testTimeout=300000 --hookTimeout=300000
+```
+
+Check both summaries for skipped tests. Each v16 file also reports how many transactions or vectors it compared.
+On a smaller machine, set `--maxWorkers=1`. Keep the scenario sizes unchanged.
+
+## Benchmarks
+
+We measured the TypeHelm compiler at [b448308](https://github.com/MMO-Coin/TypeHelm/commit/b44830833750027f2e3bf1250ee349ce2c9ebfaf)
+on Linux x64 with Node 24, Agave 3.1.10 and platform-tools v1.52. Two builds of that commit produced the same
+mean compute units and binary sizes for the nine starter instructions and 26 official example instructions.
+The [measurement file](benchmarks.json) keeps the harness's original `typesol` column name.
+The `typehelm` and `toolchain` fields identify the compiler and benchmark revision.
+
+To repeat the comparison, build that commit in a clean Git checkout with `pnpm install --frozen-lockfile`
+and `pnpm build`. Run `pnpm build:twins` and fetch the [program fixtures](https://github.com/MMO-Coin/TypeHelm/blob/main/test/programs/SOURCES.md).
+The token examples need the Token Metadata binary whose hash is recorded in the results.
+From the TypeHelm checkout, run the following commands with Rust and Agave available.
+
+```sh
+export TYPESOL_REPO="$PWD"
+export TYPEHELM_TOOLCHAIN=strict
+git clone https://github.com/typesol-lang/benchmarks.git ../benchmarks
+cd ../benchmarks
+git checkout 0996d0337a6053c7c9f70110b9e87861c2ac2740
+npm ci --ignore-scripts
+cargo-build-sbf --tools-version v1.52 -- --locked
+node run.ts
+bash official/build.sh
+node official.ts
+```
+
+The first run uses the three starter programs and their Anchor twins. The second uses
+[program-examples at de09019](https://github.com/solana-developers/program-examples/tree/de090195e4de698e150572c4f886c333323a64a5/tokens).
+The official examples use different dependency versions and sometimes different account checks.
+Compare their measurements per instruction. The harness records the versions it resolved in each run.
+
 ## Epochs and staking
 
 `typehelm/testing`'s `warpToEpoch`, `StakeCluster` and `stakeActivation` ([test-your-program.md](test-your-program.md#epochs-and-staking))
@@ -115,6 +161,12 @@ to test native builds, historical TypeSOL releases and binary verification. The 
 `TYPESOL_DOCKER_TESTS=1` setting still works. Without Docker, the same file checks compiler inputs, cached image labels and the legacy tarball and dependency checks.
 
 ### The npm tarball
+
+Run `pnpm test:package /path/to/typehelm-cli-0.52.0-rc.1.tgz` on Linux or WSL with a trusted local archive.
+It installs the CLI in a temporary directory, creates counter, vault and escrow projects and runs their
+typechecks and LiteSVM tests. Each project also runs with `typesol.json`, the legacy imports and the
+`typesol` command. The test compares the binaries at the same program address and checks a clean
+`npm ci` reinstall of counter. It never deploys a program.
 
 For a local TypeHelm candidate, run `pnpm release:check 0.52.0-rc.1 --candidate` from a committed checkout on Linux or WSL. This checks the package built from `HEAD` without creating a tag or a release record. See [the release guide](../CONTRIBUTING.md#preparing-a-typehelm-release).
 

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250" role="img" aria-label="TypeSOL benchmark summary: counter, vault, escrow · 9 instructions · fewer compute units than Pinocchio on 9 of 9">
-  <title>TypeSOL benchmark summary</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250" role="img" aria-label="TypeHelm benchmark summary: counter, vault, escrow · 9 instructions · fewer compute units than Pinocchio on 9 of 9">
+  <title>TypeHelm benchmark summary</title>
   <defs>
     <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#3178C6"/><stop offset="0.55" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/>
@@ -15,7 +15,7 @@
   </defs>
   <text x="0" y="28" class="title">Compute units</text>
   <text x="0" y="48" class="note">share of Anchor's, geometric mean · lower is better</text>
-  <text x="0" y="91" class="name ours">TypeSOL</text>
+  <text x="0" y="91" class="name ours">TypeHelm</text>
   <rect x="104" y="78" width="220" height="18" rx="4" fill="#21262d"/>
   <rect x="104" y="78" width="39.2" height="18" rx="4" fill="url(#brand)"/>
   <text x="336" y="91" class="num ours">18%</text>
@@ -33,7 +33,7 @@
   <text x="336" y="193" class="num">100%</text>
   <text x="456" y="28" class="title">Binary size</text>
   <text x="456" y="48" class="note">counter.so + vault.so + escrow.so · smaller is better</text>
-  <text x="456" y="91" class="name ours">TypeSOL</text>
+  <text x="456" y="91" class="name ours">TypeHelm</text>
   <rect x="560" y="78" width="220" height="18" rx="4" fill="#21262d"/>
   <rect x="560" y="78" width="20.7" height="18" rx="4" fill="url(#brand)"/>
   <text x="792" y="91" class="num ours">46.5 KB</text>

@@ -26,10 +26,11 @@ a constraint or an error code.
 - A language change that lets a PARTIAL port of program-examples get closer to the original: update the port
   and its row in [showcase/program-examples/README.md](showcase/program-examples/README.md).
 - `pnpm smoke` against a local validator (`scripts/localnet.sh`) for changes to CPIs, deploy or IDL tooling.
-- Changes to generated code or the runtime: measure them with [typesol-lang/benchmarks](https://github.com/typesol-lang/benchmarks)
-  pointed at your checkout (`TYPESOL_REPO=<checkout> node run.ts` and `node official.ts`, after `pnpm build`), before
-  and after, and put the difference in the pull request. When numbers move, refresh the README chart and table in the
-  same change: `node scripts/readme-bench.ts <benchmarks>/results.json`.
+- For changes to generated code or the runtime, run [both benchmarks](docs/testing.md#benchmarks)
+  before and after the change. Include the difference in the pull request. To refresh the table, charts and
+  measurement file, run `node scripts/readme-bench.ts ../benchmarks/results.json --typehelm "$(git -C ../benchmarks rev-parse HEAD)"`
+  from the TypeHelm checkout. Both runs must use the same committed compiler. Verify the output with
+  `node scripts/readme-bench.ts --check`.
 
 ## Releases
 
@@ -43,7 +44,8 @@ The first candidate is `@typehelm/cli@0.52.0-rc.1`. Run the checks on Linux or W
 versions listed in [Setup](#setup). The checker reads a clean copy of the commit, so commit changes before testing a candidate.
 
 ```sh
-pnpm release:check 0.52.0-rc.1 --candidate
+pnpm release:check 0.52.0-rc.1 --candidate --out out/candidate
+pnpm test:package out/candidate/typehelm-cli-0.52.0-rc.1.tgz
 ```
 
 The command builds and lints `HEAD`, installs the locked CLI dependencies in a temporary directory and

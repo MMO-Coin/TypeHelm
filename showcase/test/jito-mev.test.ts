@@ -441,12 +441,23 @@ for (const P of DISTRIBUTIONS)
       expect(await s.both("migrate: a root already uploaded", payer, [migrate(a.at)], [a.at])).toBe(custom(errors.InvalidTdaForMigration!));
     });
 
-    it.runIf(P.priority)("takes priority fees in only from the go-live epoch", async () => {
+    it(P.priority ? "takes priority fees in only from the go-live epoch" : "keeps a validator's tips separate across epochs", async () => {
       s.epoch(1200n);
       const node = await s.funded();
       const vote = await s.voteAccount(node.address);
       const { at, ix } = await open(node, vote, 100, node.address);
       expect(await s.both("open (epoch 1200)", node, [ix], [at])).toBe("ok");
+      if (!P.priority) {
+        const rent = s.lamportsOf(at);
+        s.tip(at, 5_000_000n);
+        s.epoch(1201n);
+        const next = await open(node, vote, 100, node.address);
+        expect(next.at).not.toBe(at);
+        expect(await s.both("open (epoch 1201)", node, [next.ix], [at, next.at, node.address])).toBe("ok");
+        expect(s.lamportsOf(at)).toBe(rent + 5_000_000n);
+        expect(s.lamportsOf(next.at)).toBe(rent);
+        return;
+      }
       const transfer = (amount: bigint) =>
         s.ix("transfer_priority_fee_tips", { lamports: new BN(amount.toString()) }, [
           { address: config },

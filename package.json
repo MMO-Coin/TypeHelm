@@ -52,7 +52,7 @@
     "runtime",
     "ts-plugin",
     "assets",
-    "!assets/readme",
+    "!assets/readme/header.png",
     "LICENSE",
     "NOTICE",
     "test/programs/LICENSE-Apache-2.0.txt",
@@ -82,6 +82,7 @@
     "lint": "prettier --check \"src/**/*.ts\" \"test/*.ts\" \"test/*/*.test.ts\" \"showcase/test/*.ts\" \"showcase/test/*/*.test.ts\" \"scripts/**/*.ts\" \"lib/**/*.ts\" && pnpm typecheck",
     "prepublishOnly": "pnpm lint && pnpm test",
     "test:core": "vitest run --exclude 'showcase/**'",
+    "test:package": "node scripts/test-package.ts",
     "test:showcase": "vitest run showcase"
   },
   "engines": {
