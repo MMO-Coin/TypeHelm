@@ -264,7 +264,9 @@ function decodeSource(b: Buffer): string {
 export const COMPILER_VERSION: string = (createRequire(import.meta.url)("../../package.json") as { version: string }).version;
 
 /** A build's toolchain in one line: `clang 20.1.7-rust-dev (…), platform-tools v1.52, darwin-arm64, TypeSOL 0.44.0`. */
-export function describeToolchain(m: Pick<BuildManifest, "clang" | "platformTools" | "host" | "compiler" | "compilerPackage" | "container"> & { sbpf?: Sbpf }): string {
+export function describeToolchain(
+  m: Pick<BuildManifest, "clang" | "platformTools" | "host" | "compiler" | "compilerPackage" | "container"> & { sbpf?: Sbpf },
+): string {
   return [
     shortClang(m.clang),
     `platform-tools ${m.platformTools ?? "unknown"}`,

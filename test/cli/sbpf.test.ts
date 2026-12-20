@@ -28,9 +28,12 @@ describe("SBPF versions", () => {
   it("refuses a missing v3 toolchain and rejects v3 in the pinned Docker images", () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-no-llvm-"));
     try {
-      const run = (args: string[]) => execFileSync(process.execPath, [cli, "build", COUNTER, "--sbpf", "v3", "--out", dir, ...args], {
-        cwd: dir, stdio: "pipe", env: { ...process.env, TYPEHELM_V3_LLVM: dir },
-      });
+      const run = (args: string[]) =>
+        execFileSync(process.execPath, [cli, "build", COUNTER, "--sbpf", "v3", "--out", dir, ...args], {
+          cwd: dir,
+          stdio: "pipe",
+          env: { ...process.env, TYPEHELM_V3_LLVM: dir },
+        });
       expect(() => run([])).toThrow(/TYPEHELM_V3_LLVM/);
       expect(() => run(["--docker"])).toThrow(/Docker images do not support SBPF v3/);
     } finally {
@@ -77,9 +80,13 @@ describe("SBPF versions", () => {
       const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-v3-workspace-"));
       try {
         writeFileSync(path.join(dir, "counter.ts"), readFileSync(COUNTER, "utf8").replaceAll('"typehelm"', '"typesol"'));
-        writeFileSync(path.join(dir, "typesol.json"), JSON.stringify({
-          programs: { counter: { path: "counter.ts", address: "11111111111111111111111111111112" } }, sbpf: "v3",
-        }));
+        writeFileSync(
+          path.join(dir, "typesol.json"),
+          JSON.stringify({
+            programs: { counter: { path: "counter.ts", address: "11111111111111111111111111111112" } },
+            sbpf: "v3",
+          }),
+        );
         const ws = findWorkspace(dir)!;
         const first = buildForTest(ws, "counter");
         const file = first.soPath.replace(/\.so$/, ".build.json");
@@ -105,10 +112,13 @@ describe("SBPF versions", () => {
       const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-v3-runtime-"));
       try {
         const entry = path.join(dir, "probe.ts");
-        writeFileSync(entry, `import { currentSlot, stackHeight, u128 } from "typehelm";
+        writeFileSync(
+          entry,
+          `import { currentSlot, stackHeight, u128 } from "typehelm";
 export function probe(value: u128): u128 {
   return value / u128(currentSlot()) + u128(stackHeight());
-}`);
+}`,
+        );
         const programId = (await generateKeyPairSigner()).address;
         const out = build(entry, dir, programId, { sbpf: "v3", profile: true });
         const svm = new LiteSVM();

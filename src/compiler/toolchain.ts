@@ -83,11 +83,15 @@ export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch:
         );
   const bundled = path.join(sdk, "dependencies/platform-tools/llvm");
   const llvm = sbpf === "v3" ? path.resolve(setting("V3_LLVM") || bundled) : bundled;
-  if (sbpf === "v3" && !["bin/" + EXE("clang"), "bin/" + EXE("ld.lld"), "lib/clang", "sbpfv3/include", "lib/sbpfv3/libc.a"].every(
-    (file) => existsSync(path.join(llvm, file)),
-  )) {
-    throw new ToolchainMissing("sbpf-libraries", "SBPF v3 requires Anza platform-tools v1.56 LLVM",
-      "Set TYPEHELM_V3_LLVM to its llvm directory. See docs/cli.md#sbpf-v3.");
+  if (
+    sbpf === "v3" &&
+    !["bin/" + EXE("clang"), "bin/" + EXE("ld.lld"), "lib/clang", "sbpfv3/include", "lib/sbpfv3/libc.a"].every((file) => existsSync(path.join(llvm, file)))
+  ) {
+    throw new ToolchainMissing(
+      "sbpf-libraries",
+      "SBPF v3 requires Anza platform-tools v1.56 LLVM",
+      "Set TYPEHELM_V3_LLVM to its llvm directory. See docs/cli.md#sbpf-v3.",
+    );
   }
   const clang = path.join(llvm, "bin", EXE("clang"));
   if (!existsSync(clang))
@@ -249,9 +253,24 @@ export function buildSharedObject(cFile: string, outSo: string, sbpf: Sbpf = "v0
 export function linkSharedObject(objects: string[], outSo: string, tc: Toolchain, extra: string[] = [], opts: { keepSymbols?: boolean } = {}): void {
   if (tc.sbpf === "v3") {
     run(tc.lld, [
-      "--threads=1", "-z", "notext", "-Bdynamic", "--no-undefined", "--gc-sections",
+      "--threads=1",
+      "-z",
+      "notext",
+      "-Bdynamic",
+      "--no-undefined",
+      "--gc-sections",
       ...(opts.keepSymbols ? [] : ["--strip-all"]),
-      "-T", tc.linkerScript, "-e", "entrypoint", "-o", outSo, ...objects, ...extra, "-L", tc.libDir, "-lc",
+      "-T",
+      tc.linkerScript,
+      "-e",
+      "entrypoint",
+      "-o",
+      outSo,
+      ...objects,
+      ...extra,
+      "-L",
+      tc.libDir,
+      "-lc",
     ]);
     const elf = readFileSync(outSo);
     if (elf.length < 64 || elf.readUInt16LE(16) !== 2 || elf.readUInt32LE(48) !== 3) {
@@ -759,11 +778,10 @@ export function stackError(message: string, layouts = new Map<string, FrameSlot[
         : "")
     );
   };
-  const limit =
-    fixedFrames(sbpf)
-      ? (m: RegExpMatchArray) => `SBPF ${sbpf} gives each function ${m[2]}`
-      : (m: RegExpMatchArray) =>
-          `SBPF ${sbpf} allows one function at most ${m[2]} (a load or store reaches its slot with a 16-bit offset, so a larger frame would read and write the wrong memory)`;
+  const limit = fixedFrames(sbpf)
+    ? (m: RegExpMatchArray) => `SBPF ${sbpf} gives each function ${m[2]}`
+    : (m: RegExpMatchArray) =>
+        `SBPF ${sbpf} allows one function at most ${m[2]} (a load or store reaches its slot with a 16-bit offset, so a larger frame would read and write the wrong memory)`;
   return new StackLimitError(
     over.map((m) => ({ kind: "frame" as const, fn: m[3]!, bytes: Number(m[1]), limit: Number(m[2]) })),
     over.map((m) => `${what(m[3]!)} needs ${m[1]} bytes of stack; ${limit(m)}${locals(m[3]!)}`).join("\n") +

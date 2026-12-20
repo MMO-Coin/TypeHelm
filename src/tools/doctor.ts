@@ -51,8 +51,7 @@ export function toolchainCheck(sbpf: Sbpf = "v0"): Check {
     }
     return { ok: true, what: "platform-tools", detail: version || tc.sdk };
   } catch (e) {
-    if (sbpf === "v3" && e instanceof ToolchainMissing && e.kind === "sbpf-libraries")
-      return { ok: false, what: "platform-tools", detail: e.message };
+    if (sbpf === "v3" && e instanceof ToolchainMissing && e.kind === "sbpf-libraries") return { ok: false, what: "platform-tools", detail: e.message };
     if (!(e instanceof ToolchainMissing)) return { ok: false, what: "platform-tools", detail: (e as Error).message };
     return { ok: false, what: "platform-tools", detail: e.summary, fix: installSteps(e.kind === "agave" ? "agave" : "platform-tools") };
   }
