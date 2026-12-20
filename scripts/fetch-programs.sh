@@ -6,6 +6,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/../test/programs"
 url="${1:-devnet}"
+sha256() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -c1-64
+  else shasum -a 256 "$1" | cut -c1-64
+  fi
+}
+expected_hash() {
+  awk -F'`' -v file="$1" '$1 == "| " && $2 == file {print $(NF-1)}' SOURCES.md
+}
 dump() { [[ -f "$2" ]] || solana program dump -u "$url" "$1" "$2"; }
 # Token Metadata is the build deployed on mainnet (devnet runs a newer one); the other Metaplex programs are devnet's.
 [[ -f mpl_token_metadata.so ]] || solana program dump -u mainnet-beta metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s mpl_token_metadata.so
@@ -39,7 +47,19 @@ trimmed PhoeNiXZ8ByJGLkxNfZRnkUfjvmuYqLR89jjFHGqdXY phoenix_v1.so
 # The lending venues Marginfi's integration banks deposit into (showcase/test/marginfi-venues.test.ts). Solend is
 # Apache-2.0 and kept; Kamino's lending and farms programs are under the Business Source License 1.1, fetched only.
 trimmed So1endDq2YkqhipRh3WViPa8hdiSpxWy6z3Z6tMCpAo solend.so
-trimmed KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD kamino_lending.so
+# Mainnet has moved on from the version used by the Marginfi tests.
+# The release asset matches the original trimmed dump byte for byte.
+if [[ ! -f kamino_lending.so ]]; then
+  tmp="$(mktemp ./kamino_lending.XXXXXXXX)"
+  trap 'rm -f -- "$tmp"' EXIT
+  curl -fsSL --retry 3 https://github.com/Kamino-Finance/klend/releases/download/release/v1.28.0/kamino_lending.so -o "$tmp"
+  if [[ "$(sha256 "$tmp")" != "$(expected_hash kamino_lending.so)" ]]; then
+    echo "Kamino Lending v1.28.0 differs from SOURCES.md" >&2
+    exit 3
+  fi
+  mv -- "$tmp" kamino_lending.so
+  trap - EXIT
+fi
 trimmed FarmsPZpWu9i7Kky8tPN37rs2TpmMrAZrC7S7vJa91Hr kamino_farms.so
 # JupLend (Fluid Solana: Business Source License 1.1, fetched only). Drift's program on mainnet is now a withdraw-only
 # wind-down program; test/programs/drift.so is the Drift v2 build Marginfi's own tests use (Apache-2.0, kept).
@@ -67,8 +87,8 @@ trimmed 24Uqj9JCLxUeoC3hGfh5W3s9FM9uCHDS2SG3LYwBpyTi meteora_vault.so
 # one SOURCES.md names. Record the new hash (and re-check the port against it) or restore the recorded binary.
 bad=0
 for f in *.so; do
-  want="$(grep -E "^\| \`$f\` " SOURCES.md | grep -oE '[0-9a-f]{64}' | tail -1 || true)"
-  got="$(shasum -a 256 "$f" | cut -c1-64)"
+  want="$(expected_hash "$f")"
+  got="$(sha256 "$f")"
   if [[ -z "$want" ]]; then echo "$f: not in SOURCES.md" >&2; bad=1
   elif [[ "$want" == "$got" ]]; then echo "$f: sha256 as recorded"
   else echo "$f: sha256 differs from SOURCES.md ($got): upgraded upstream since it was recorded?" >&2; bad=1
