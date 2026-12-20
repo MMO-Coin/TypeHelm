@@ -1,12 +1,12 @@
 {
   "name": "@typehelm/cli",
-  "version": "0.52.0-beta.1",
+  "version": "0.52.0-beta.2",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "@typehelm/cli",
-      "version": "0.52.0-beta.1",
+      "version": "0.52.0-beta.2",
       "dependencies": {
         "typescript": "6.0.3"
       }

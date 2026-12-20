@@ -1,5 +1,11 @@
 # TypeHelm changelog
 
+## 0.52.0-beta.2 - 2026-12-20
+
+- Install the CLI from npm as `@typehelm/cli@0.52.0-beta.2`. New projects pin the compiler version under the local name `typehelm`.
+- Existing projects can keep `typesol.json`, the `typesol` command and legacy imports. The [migration guide](docs/migration.md) covers both npm aliases.
+- The compiler and runtime are unchanged from beta.1.
+
 ## 0.52.0-beta.1 - 2026-12-20
 
 This first public beta builds on TypeSOL 0.51.0. The earlier `rc.1` was a local build.

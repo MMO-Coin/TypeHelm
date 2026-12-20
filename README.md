@@ -9,35 +9,27 @@ Each build includes an Anchor-compatible IDL and a typed client for your app.
 
 [MMO](https://github.com/MMO-Coin) maintains this independent fork of [TypeSOL](https://github.com/typesol-lang/typesol).
 The starting point is [TypeSOL 0.51.0](https://github.com/typesol-lang/typesol/releases/tag/v0.51.0).
-The first public beta is [0.52.0-beta.1](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.1).
+Use [@typehelm/cli](https://www.npmjs.com/package/@typehelm/cli) for the npm beta. The first [GitHub beta](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.1) remains available as a standalone archive.
 The compiler and runtime have not had an independent audit. Start with local tests.
 
 ## Try the compiler
 
-Use Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
+Use Node.js 22.18 or later. To try the npm beta without a global install, run
 
 ```sh
-git clone --branch v0.52.0-beta.1 --single-branch https://github.com/MMO-Coin/TypeHelm.git
+npm exec --yes --package=@typehelm/cli@0.52.0-beta.2 -- typehelm --version
+```
+
+For compiler development, build the source with pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
+
+```sh
+git clone --branch v0.52.0-beta.2 --single-branch https://github.com/MMO-Coin/TypeHelm.git
 cd TypeHelm
 pnpm install --frozen-lockfile
 pnpm build
 node dist/bin.js check examples/counter.ts
 node dist/bin.js emit-c examples/counter.ts
 ```
-
-If you prefer the packaged CLI, download the `.tgz` and `.sha256` files from the
-[beta release](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0-beta.1) into an empty directory.
-On Linux or WSL, verify the download and install it there.
-
-```sh
-sha256sum -c typehelm-cli-0.52.0-beta.1.tgz.sha256
-npm init -y
-npm install ./typehelm-cli-0.52.0-beta.1.tgz
-npx --no-install typehelm --version
-```
-
-For the quick start below, replace `node dist/bin.js` with `npx --no-install typehelm` if you installed the archive.
-Keep the CLI directory available when you reinstall the starter's dependencies.
 
 Here is the increment instruction from the [counter example](examples/counter.ts).
 The compiler checks the signature and account permissions. The program checks who can change the counter.
@@ -62,17 +54,19 @@ export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
 cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 ```
 
-From the built TypeHelm checkout, create a project next to it.
+Create a counter project in a new directory.
 
 ```sh
-node dist/bin.js init ../my-app --name counter
-cd ../my-app
+npm exec --yes --package=@typehelm/cli@0.52.0-beta.2 -- typehelm init my-app --name counter
+cd my-app
 npm install
 npx --no-install typehelm check
 npm test
 ```
 
-The starter links its `typehelm` dependency to your local checkout. Keep both directories together.
+The starter pins `typehelm` to the same CLI version through an npm alias.
+To work from source, run `node dist/bin.js init ../my-app --name counter` from the built checkout instead.
+That starter links to your checkout, so keep both directories together.
 To try a different example, pass `--template escrow` or `--template vault` to `init`.
 Add `--no-agent-files` to skip the editor agent rules and MCP configuration.
 

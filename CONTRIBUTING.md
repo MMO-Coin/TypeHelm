@@ -40,13 +40,13 @@ in `releases/` and locks in `docker/deps/` intact so older builds remain reprodu
 
 ## Preparing a TypeHelm release
 
-The first beta is `@typehelm/cli@0.52.0-beta.1`. Run the checks on Linux or WSL with the Node and pnpm
+The npm beta is `@typehelm/cli@0.52.0-beta.2`. Run the checks on Linux or WSL with the Node and pnpm
 versions listed in [Setup](#setup). The checker reads a clean copy of the commit, so commit changes before testing a candidate.
 
 ```sh
-pnpm release:check 0.52.0-beta.1 --candidate --out out/candidate
-(cd out/candidate && sha256sum -c typehelm-cli-0.52.0-beta.1.tgz.sha256)
-pnpm test:package out/candidate/typehelm-cli-0.52.0-beta.1.tgz
+pnpm release:check 0.52.0-beta.2 --candidate --out out/candidate
+(cd out/candidate && sha256sum -c typehelm-cli-0.52.0-beta.2.tgz.sha256)
+pnpm test:package out/candidate/typehelm-cli-0.52.0-beta.2.tgz
 ```
 
 The command builds and lints `HEAD`, installs the locked CLI dependencies in a temporary directory and

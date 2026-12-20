@@ -41,17 +41,19 @@ export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
 cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 ```
 
-From the built TypeHelm checkout, create a project next to it.
+Create a counter project in a new directory.
 
 ```sh
-node dist/bin.js init ../my-app --name counter
-cd ../my-app
+npm exec --yes --package=@typehelm/cli@0.52.0-beta.2 -- typehelm init my-app --name counter
+cd my-app
 npm install
 npx --no-install typehelm check
 npm test
 ```
 
-The starter links its `typehelm` dependency to your local checkout. Keep both directories together.
+The starter pins `typehelm` to the same CLI version through an npm alias.
+To work from source, run `node dist/bin.js init ../my-app --name counter` from the built checkout instead.
+That starter links to your checkout, so keep both directories together.
 To try a different example, pass `--template escrow` or `--template vault` to `init`.
 Add `--no-agent-files` to skip the editor agent rules and MCP configuration.
 
@@ -5267,8 +5269,19 @@ commit if you need to reproduce an existing deployment.
 
 ## Switch the project when ready
 
+If your project already imports `typesol`, you can keep those imports and your existing config.
+Replace the old compiler dependency with the npm alias below. Run the tests before committing the lockfile.
+
+```sh
+npm install -D typesol@npm:@typehelm/cli@0.52.0-beta.2
+npx --no-install typesol check
+npm test
+```
+
+To switch to the new names, remove the old compiler dependency and follow these steps.
+
 1. Rename `typesol.json` to `typehelm.json`. Keep the programs and addresses unchanged. The CLI rejects a directory containing both files.
-2. Install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
+2. Run `npm install -D typehelm@npm:@typehelm/cli@0.52.0-beta.2` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
 3. Change program imports to `"typehelm"` and test imports to `"typehelm/testing"`. Update the editor plugin to `"typehelm/ts-plugin"` if you use it.
 4. Run `npx --no-install typehelm check`, `npx --no-install typehelm build` and your project tests. Compare the binary and IDL to the versions you saved.
 
@@ -5352,6 +5365,7 @@ land wherever it points; `<dir>` itself may be a link). It warns, with the insta
 says whether the Agave CLI is missing or only its platform-tools (on Linux arm64, where there is no Agave CLI, the
 commands that set up the platform-tools' `linux-aarch64` package).
 
+The npm CLI creates a starter with a `typehelm` alias pinned to the installed version of `@typehelm/cli`.
 When you run `init` from a checkout, the starter links to that checkout. Rebuild the compiler with `pnpm build`
 to pick up changes. If you installed a private CLI tarball, the starter includes an `.npmrc` with `install-links=true`.
 This tells npm to install a copy of the compiler so that `typehelm/testing` can load the project's LiteSVM dependency.
@@ -5745,7 +5759,8 @@ tests with `Map.groupBy is not a function`; install a current Node.js (https://n
 ### The TypeHelm command is missing
 
 In a generated project, run `npm install` and then `npx --no-install typehelm --help`.
-Check that the `file:` dependency in `package.json` points at your built TypeHelm checkout.
+Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.52.0-beta.2`.
+For a local build, check that the `file:` dependency points at your built TypeHelm checkout.
 From the checkout itself, run `node dist/bin.js --help`.
 
 ### "the Agave CLI is not installed" (formerly "Solana SBF SDK not found")

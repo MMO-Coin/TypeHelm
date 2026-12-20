@@ -162,13 +162,13 @@ to test native builds, historical TypeSOL releases and binary verification. The 
 
 ### The npm tarball
 
-Run `pnpm test:package /path/to/typehelm-cli-0.52.0-beta.1.tgz` on Linux or WSL with a trusted local archive.
+Run `pnpm test:package /path/to/typehelm-cli-0.52.0-beta.2.tgz` on Linux or WSL with a trusted local archive.
 It installs the CLI in a temporary directory, creates counter, vault and escrow projects and runs their
 typechecks and LiteSVM tests. Each project also runs with `typesol.json`, the legacy imports and the
 `typesol` command. The test compares the binaries at the same program address and checks a clean
 `npm ci` reinstall of counter. It never deploys a program.
 
-For a local TypeHelm candidate, run `pnpm release:check 0.52.0-beta.1 --candidate` from a committed checkout on Linux or WSL. This checks the package built from `HEAD` without creating a tag or a release record. See [the release guide](../CONTRIBUTING.md#preparing-a-typehelm-release).
+For a local TypeHelm candidate, run `pnpm release:check 0.52.0-beta.2 --candidate` from a committed checkout on Linux or WSL. This checks the package built from `HEAD` without creating a tag or a release record. See [the release guide](../CONTRIBUTING.md#preparing-a-typehelm-release).
 
 The examples below verify historical TypeSOL releases. TypeHelm uses `@typehelm/cli`, `releases/typehelm/` and `docker/deps/typehelm/`. The native Docker compiler uses a separate TypeScript-only lock in `docker/typehelm.lock.json`. A GitHub prerelease can ship a local archive before the package is available on npm.
 

@@ -55,6 +55,7 @@ land wherever it points; `<dir>` itself may be a link). It warns, with the insta
 says whether the Agave CLI is missing or only its platform-tools (on Linux arm64, where there is no Agave CLI, the
 commands that set up the platform-tools' `linux-aarch64` package).
 
+The npm CLI creates a starter with a `typehelm` alias pinned to the installed version of `@typehelm/cli`.
 When you run `init` from a checkout, the starter links to that checkout. Rebuild the compiler with `pnpm build`
 to pick up changes. If you installed a private CLI tarball, the starter includes an `.npmrc` with `install-links=true`.
 This tells npm to install a copy of the compiler so that `typehelm/testing` can load the project's LiteSVM dependency.
