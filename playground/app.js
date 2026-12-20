@@ -53,7 +53,7 @@ function tab(id) {
   $("json").hidden = id !== "idl";
   for (const key of ["output", "idl"]) $(key).setAttribute("aria-pressed", String(id === key));
 }
-function show(data, message) {
+function show(data, emptyMessage) {
   result = data;
   $("download").disabled = !data?.zip;
   $("idl").disabled = !data?.idl;
@@ -62,13 +62,13 @@ function show(data, message) {
   const box = $("results");
   box.replaceChildren();
   if (!data || data.error) {
-    box.append(element("h2", data ? "Diagnostic" : message, data ? "fail" : ""));
+    box.append(element("h2", data ? "Diagnostic" : emptyMessage, data ? "fail" : ""));
     if (data) box.append(element("p", data.error));
     return;
   }
   const reward = name === "reward";
   const field = reward ? "xp" : "count";
-  box.append(element("h2", message, "pass"));
+  box.append(element("h2", data.live ? "Local test passed" : "Recorded test passed", "pass"));
   const state = element("div", undefined, "state");
   for (const key of ["before", "after"]) {
     const group = element("div");
@@ -102,7 +102,7 @@ function loadRun(data) {
   editor.scrollTop = editor.scrollHeight - editor.clientHeight > 48 ? editor.scrollHeight : 0;
   editor.scrollLeft = 0;
   sync();
-  show(data, "Recorded test passed");
+  show(data);
 }
 function select(key) {
   if (pending || name === key) return;
@@ -126,7 +126,7 @@ function select(key) {
   if (drafts[name]) {
     editor.value = drafts[name].source;
     highlight();
-    show(drafts[name].result, drafts[name].result?.live ? "Local test passed" : drafts[name].result ? "Recorded test passed" : "Run to check your edits");
+    show(drafts[name].result, "Run to check your edits");
   } else loadRun(demos[name][0]);
 }
 async function run() {
@@ -155,7 +155,7 @@ async function run() {
       editor.readOnly = false;
       document.querySelectorAll("button").forEach((b) => (b.disabled = false));
     }
-    show(data, "Local test passed");
+    show(data);
   }
   if (matchMedia("(max-width:900px)").matches) $("results").parentElement.scrollIntoView({ block: "start" });
 }
