@@ -8,7 +8,7 @@
  *   node scripts/release-manifest.ts --compiler node_modules/@typesol/cli --sources ../typesol-0.37.0 --out a.json
  *   node scripts/release-manifest.ts --diff a.json b.json
  *
- * --compiler: a @typesol/cli package (or this checkout, the default; run `pnpm build` first). --sources: the tree
+ * --compiler: a TypeHelm or legacy TypeSOL package (or this checkout, the default; run `pnpm build` first). --sources: the tree
  * whose examples/ and ports (showcase/program-examples/, or showcase/ after 0.38.0) are built (default: this checkout). Every program is built at one address, so
  * the IDLs compare too. --programs a.ts,b.ts builds only those (paths relative to --sources); `a.ts:v1` builds that
  * one for another SBPF version, and --sbpf v1 makes v1 the default (a program built for v1 or v2 is listed as
@@ -110,9 +110,6 @@ async function inContainer(): Promise<number> {
     throw new Error("--docker builds this checkout with its own compiler: leave out --compiler, --sources and --check");
   const out = path.resolve(opt("--out") ?? "manifest.json");
   const docker = (await import(pathToFileURL(path.join(here, "dist/tools/docker.js")).href)) as typeof import("../dist/tools/docker.js");
-  // Any recorded version's image has the same toolchain (one Dockerfile); its own TypeSOL is not used here.
-  const version = docker.recordedVersions().at(-1);
-  if (!version) throw new Error("no release record in releases/: the build image needs one");
   // The reference records the commit it was made from: a tree with uncommitted changes is not that commit.
   let commit = "";
   try {
@@ -122,7 +119,7 @@ async function inContainer(): Promise<number> {
   }
   if (commit && treeDirty(here))
     throw new Error("--docker records the checkout's commit: commit or remove the uncommitted changes first (git status --porcelain lists them)");
-  const image = docker.ensureImage(version);
+  const image = docker.ensureTypeHelmImage();
   const pass = args.filter((a, i) => a !== "--docker" && a !== "--out" && args[i - 1] !== "--out");
   const r = spawnSync(
     "docker",
@@ -147,9 +144,11 @@ async function inContainer(): Promise<number> {
       `type=bind,src=${here},dst=/repo,readonly`,
       "--mount",
       `type=bind,src=${path.dirname(out)},dst=/out`,
-      image.tag,
+      image.identity.image,
       "node",
       "/repo/scripts/release-manifest.ts",
+      "--compiler",
+      "/opt/typehelm",
       ...pass,
       "--out",
       `/out/${path.basename(out)}`,

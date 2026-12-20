@@ -1,8 +1,6 @@
 import { setting, settingName } from "../environment.js";
-// `build --docker` and `verify --docker`: programs built inside the pinned image of docker/Dockerfile, so that anyone
-// can rebuild a deployed program from its source in the same environment and compare the bytes. The image is built on
-// the user's machine from the Dockerfile's pinned inputs (base images by digest, release files by sha256, the TypeSOL
-// tarball by its release record); no image is pulled except the pinned base images, and none is pushed anywhere.
+// Native builds use this package's compiler. Historical builds use the recorded upstream TypeSOL release.
+// Both images are built locally from pinned inputs. Only the base images are pulled.
 //
 // One platform, linux/amd64, so that the whole environment is one recipe. From 0.45.0 on a program builds to the same
 // bytes on macOS arm64, Linux arm64 and Linux x86_64 as well (measured over 76 programs for SBPF v0 and 14 for v1 and
@@ -11,15 +9,17 @@ import { setting, settingName } from "../environment.js";
 // division.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import type { BuildManifest, ContainerIdentity, Sbpf } from "../compiler/index.js";
 
 export const DOCKER_PLATFORM = "linux/amd64";
 const PACKAGE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const DOCKERFILE = path.join(PACKAGE_ROOT, "docker/Dockerfile");
+const LEGACY_DOCKERFILE = DOCKERFILE + ".typesol";
 /** The release records the package ships (releases/<version>.json): the TypeSOL versions an image can install. */
 export const RELEASES_DIR = path.join(PACKAGE_ROOT, "releases");
 /**
@@ -304,56 +304,149 @@ export function imageLabels(dockerfileSha: string, record: ReleaseRecord, lockSh
   };
 }
 
+/** Snapshot only the compiler's static module graph and runtime, never the user's project or node_modules. */
+export function nativeInputs(root = PACKAGE_ROOT) {
+  const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  const version: string = pkg.version;
+  const lockPath = "docker/typehelm.lock.json";
+  const lock = readFileSync(path.join(root, lockPath));
+  const locked = JSON.parse(lock.toString("utf8")).packages["node_modules/typescript"];
+  if (pkg.name !== "@typehelm/cli" || !VERSION.test(version) || locked?.version !== pkg.dependencies.typescript || !locked?.integrity?.startsWith("sha512-"))
+    throw new DockerError("TypeHelm compiler package and docker/typehelm.lock.json disagree. Check the compiler version and TypeScript dependency.");
+  const files = new Map<string, Buffer>();
+  const pkgRoot = realpathSync(root);
+  function load(file: string) {
+    const resolved = realpathSync(path.join(pkgRoot, file));
+    if (resolved !== path.join(pkgRoot, file)) throw new DockerError(`Unexpected symlink in the compiler package: ${file}`);
+    const bytes = readFileSync(resolved);
+    files.set(file, bytes);
+    return bytes;
+  }
+  const modules = new Set(["dist/compiler/index.js", "dist/tools/clientgen.js"]);
+  for (const file of modules) {
+    if (!/^dist\/(?:[\w-]+\/)*[\w-]+\.js$/.test(file)) throw new DockerError(`Invalid compiler module path: ${file}`);
+    const js = load(file).toString("utf8").replaceAll("\r\n", "\n");
+    files.set(file, Buffer.from(js));
+    for (const { fileName } of ts.preProcessFile(js, true, true).importedFiles) {
+      if (fileName.startsWith(".")) modules.add(path.posix.join(path.posix.dirname(file), fileName));
+      else if (!fileName.startsWith("node:") && fileName !== "typescript") throw new DockerError(`Unpinned compiler dependency: ${fileName}`);
+    }
+  }
+  for (const file of ["lib/typesol.d.ts", "runtime/typesol_rt.h", "runtime/typesol_builtins.c", "runtime/LICENSE-compiler-builtins.txt", "LICENSE", "NOTICE"])
+    load(file);
+  const descriptor = { name: pkg.name, version, type: "module", private: true, dependencies: { typescript: locked.version } };
+  files.set("package.json", Buffer.from(JSON.stringify(descriptor) + "\n"));
+  const checksums = [...files.keys()]
+    .sort()
+    .map((file) => `${sha256(files.get(file)!)}  ${file}\n`)
+    .join("");
+  return {
+    files,
+    checksums,
+    compiler: { version, sha256: sha256(checksums) },
+    lock,
+    deps: { path: lockPath, sha256: sha256(lock), source: "package" as const },
+  };
+}
+
+/** The digest includes the exact compiler files as well as the recipe and dependency lock. */
+export function ensureTypeHelmImage(expected?: BuildManifest, log: (s: string) => void = console.error): BuildImage {
+  needDocker();
+  const { files, checksums, compiler, lock, deps } = nativeInputs();
+  const recipe = readFileSync(DOCKERFILE, "utf8");
+  const dockerfile = sha256(recipe);
+  const previous = expected?.container;
+  if (
+    expected &&
+    (expected.compiler !== compiler.version ||
+      (previous &&
+        (previous.typehelm?.version !== compiler.version ||
+          previous.typehelm.sha256 !== compiler.sha256 ||
+          previous.dockerfile !== dockerfile ||
+          previous.deps?.sha256 !== deps.sha256)))
+  ) {
+    throw new DockerError("This TypeHelm compiler or Docker environment differs from the deployed manifest. Use the checkout that produced the build.");
+  }
+  const labels = {
+    "org.typehelm.compiler.sha256": compiler.sha256,
+    "org.typehelm.deps.sha256": deps.sha256,
+    "org.typehelm.dockerfile.sha256": dockerfile,
+  };
+  const tag = `typehelm-build:${compiler.version}-${sha256(JSON.stringify(labels)).slice(0, 16)}`;
+  const id = pinnedImage(tag, recipe, labels, { COMPILER_SHA256: compiler.sha256, LOCK_SHA256: deps.sha256 }, log, (ctx) => {
+    writeFileSync(path.join(ctx, "package-lock.json"), lock);
+    writeFileSync(path.join(ctx, "compiler.sha256"), checksums);
+    for (const [file, bytes] of files) {
+      const dest = path.join(ctx, "compiler", file);
+      mkdirSync(path.dirname(dest), { recursive: true });
+      writeFileSync(dest, bytes);
+    }
+  });
+  return { tag, identity: { platform: DOCKER_PLATFORM, image: id, dockerfile, ...dockerfileInputs(recipe), typehelm: compiler, deps } };
+}
+
+function pinnedImage(
+  tag: string,
+  recipe: string,
+  labels: Record<string, string>,
+  args: Record<string, string>,
+  log: (s: string) => void,
+  populate: (ctx: string) => void,
+): string {
+  const cached = imageId(tag, labels);
+  if (cached) return cached;
+  log(`  image     building ${tag} (${DOCKER_PLATFORM})`);
+  const ctx = mkdtempSync(path.join(os.tmpdir(), "typehelm-image-"));
+  try {
+    writeFileSync(path.join(ctx, "Dockerfile"), recipe);
+    populate(ctx);
+    const r = spawnSync(
+      "docker",
+      [
+        "build",
+        "--platform",
+        DOCKER_PLATFORM,
+        ...Object.entries(args).flatMap(([k, v]) => ["--build-arg", `${k}=${v}`]),
+        ...Object.entries(labels).flatMap(([k, v]) => ["--label", `${k}=${v}`]),
+        "-t",
+        tag,
+        ctx,
+      ],
+      { stdio: ["ignore", 2, 2] },
+    );
+    if (r.error || r.status !== 0)
+      throw new DockerError(
+        `docker build of ${tag} failed (${r.error?.message ?? `exit ${r.status}`}; its output is above). Nothing was built: --docker never falls back to the local toolchain.`,
+      );
+  } finally {
+    rmSync(ctx, { recursive: true, force: true });
+  }
+  const id = imageId(tag, labels);
+  if (!id) throw new DockerError(`docker build reported success, but ${tag} is not there`);
+  return id;
+}
+
 /**
  * The image for `version`, built first when this machine has none (`typesol-build:<version>-<Dockerfile sha256>`).
  * Progress goes to stderr. Building needs the network (base images, release files, npm); running it does not.
  */
-export function ensureImage(version: string, found?: FoundRecord, log: (s: string) => void = (s) => console.error(s)): BuildImage {
+export function ensureImage(
+  version: string,
+  found?: FoundRecord,
+  log: (s: string) => void = (s) => console.error(s),
+): BuildImage & { identity: { typesol: NonNullable<ContainerIdentity["typesol"]> } } {
   needDocker();
   const { record, bytes, source } = found ?? releaseRecord(version);
   if (record.version !== version) throw new DockerError(`the release record is of TypeSOL ${record.version}, not ${version}`);
   const deps = dependencyLock(record);
-  const dockerfile = readFileSync(DOCKERFILE, "utf8");
+  const dockerfile = readFileSync(LEGACY_DOCKERFILE, "utf8");
   const dockerfileSha = sha256(dockerfile);
   const tag = `${IMAGE}:${version}-${dockerfileSha.slice(0, 12)}`;
   const labels = imageLabels(dockerfileSha, record, deps.lock.sha256);
-  let id = imageId(tag, labels);
-  if (!id) {
-    const shown = path.relative(process.cwd(), DOCKERFILE);
-    log(`  image     building ${tag} (${DOCKER_PLATFORM}) from ${shown.startsWith("..") ? DOCKERFILE : shown}`);
-    log(`            once per TypeSOL version: about 750 MB of downloads, then the toolchain is checked and unpacked (minutes)`);
-    const ctx = mkdtempSync(path.join(os.tmpdir(), "typesol-image-"));
-    try {
-      copyFileSync(DOCKERFILE, path.join(ctx, "Dockerfile"));
-      writeFileSync(path.join(ctx, "release.json"), bytes);
-      // Empty when the lock is the one in the version's own tarball: the image takes it from there, once checked.
-      writeFileSync(path.join(ctx, "deps.lock.json"), deps.bytes ?? "");
-      const r = spawnSync(
-        "docker",
-        [
-          "build",
-          "--platform",
-          DOCKER_PLATFORM,
-          "--build-arg",
-          `TYPESOL_VERSION=${version}`,
-          ...Object.entries(labels).flatMap(([k, v]) => ["--label", `${k}=${v}`]),
-          "-t",
-          tag,
-          ctx,
-        ],
-        // docker's progress on stderr: stdout stays the command's own report.
-        { stdio: ["ignore", 2, 2] },
-      );
-      if (r.error || r.status !== 0)
-        throw new DockerError(
-          `docker build of ${tag} failed (${r.error?.message ?? `exit ${r.status}`}; its output is above). Nothing was built: --docker never falls back to the local toolchain.`,
-        );
-    } finally {
-      rmSync(ctx, { recursive: true, force: true });
-    }
-    id = imageId(tag, labels);
-    if (!id) throw new DockerError(`docker build reported success, but ${tag} is not there`);
-  }
+  const id = pinnedImage(tag, dockerfile, labels, { TYPESOL_VERSION: version }, log, (ctx) => {
+    writeFileSync(path.join(ctx, "release.json"), bytes);
+    writeFileSync(path.join(ctx, "deps.lock.json"), deps.bytes ?? "");
+  });
   const { base, downloads } = dockerfileInputs(dockerfile);
   return {
     tag,
@@ -387,6 +480,10 @@ function imageId(tag: string, labels: Record<string, string>): string | undefine
   }
   const differ = Object.entries(labels).filter(([k, v]) => found[k] !== v);
   if (!differ.length) return id;
+  if (labels["org.typehelm.compiler.sha256"])
+    throw new DockerError(
+      `The cached image ${tag} has unexpected TypeHelm labels: ${differ.map(([key]) => key).join(", ")}. Check the image before rebuilding.`,
+    );
   throw new DockerError(
     `the local image ${tag} was not built from this release record and dependency lock (${differ
       .map(([k, v]) => `${k}: the image has ${found[k] ?? "none"}, this record ${v}`)
@@ -447,24 +544,28 @@ export function containerBuild(image: BuildImage, root: string, jobs: ContainerJ
       containerUser(),
       ...limits(),
       ...mounts,
-      image.tag,
+      image.identity.image,
       "node",
-      "/opt/typesol/container-build.mjs",
+      image.identity.typehelm ? "/opt/typehelm/container-build.mjs" : "/opt/typesol/container-build.mjs",
       JSON.stringify(inside),
     ],
     { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 64 * 1024 * 1024 },
   );
-  const line = r.stdout?.split("\n").find((l) => l.startsWith("TYPESOL_RESULT "));
+  const marker = image.identity.typehelm ? "TYPEHELM_RESULT " : "TYPESOL_RESULT ";
+  const line = r.stdout?.split("\n").find((l) => l.startsWith(marker));
   if (r.error || r.status !== 0 || !line)
     throw new DockerError(
       `the container build failed (${r.error?.message ?? `exit ${r.status}`}; the compiler's output is above). ` +
         `The container sees only ${src} (read-only at /src): an import from outside it is not there.`,
     );
-  const built = JSON.parse(line.slice("TYPESOL_RESULT ".length)) as { name: string }[];
+  const built = JSON.parse(line.slice(marker.length)) as { name: string }[];
+  if (built.length !== jobs.length) throw new DockerError("The container returned an unexpected number of programs.");
   return built.map((b, i) => {
     const job = jobs[i]!;
     const manifestPath = path.join(job.outDir, `${b.name}.build.json`);
     const manifest = { ...(JSON.parse(readFileSync(manifestPath, "utf8")) as BuildManifest), container: image.identity };
+    if (image.identity.typehelm && (manifest.compilerPackage !== "@typehelm/cli" || manifest.compiler !== image.identity.typehelm.version))
+      throw new DockerError("The build manifest does not match the TypeHelm compiler in this image.");
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
     return { name: b.name, soPath: path.join(job.outDir, `${b.name}.so`), manifestPath, manifest };
   });
@@ -504,7 +605,12 @@ export function sourceRevision(dir: string): { commit: string; clean: boolean } 
 }
 
 /** The `typesol verify` command that repeats a container verify: the arguments and every option that changes the result. */
-export function repeatCommand(args: string[], v: Record<string, unknown>, version: string, cli: "typehelm" | "typesol" = "typesol"): string {
+export function repeatCommand(
+  args: string[],
+  v: Record<string, unknown>,
+  version?: string,
+  cli: "typehelm" | "typesol" = version ? "typesol" : "typehelm",
+): string {
   const opt = (name: string) => (typeof v[name] === "string" ? [`--${name}`, shellQuote(v[name] as string)] : []);
   return [
     `${cli} verify`,
@@ -515,8 +621,7 @@ export function repeatCommand(args: string[], v: Record<string, unknown>, versio
     ...opt("sbpf"),
     ...opt("manifest"),
     "--docker",
-    "--typesol-version",
-    version,
+    ...(version ? ["--typesol-version", version] : []),
     ...opt("release-record"),
   ].join(" ");
 }

@@ -57,29 +57,19 @@ redeploy to that address.
 
 ### Reproducing a build with Docker
 
-The container maps TypeHelm imports for the pinned TypeSOL compiler. To reproduce an existing deployment,
-use the original source commit and compiler version. See the [Docker options](cli.md#build---docker-and-verify---docker).
+Run the native TypeHelm compiler in a local linux/amd64 image with the pinned toolchain.
 
 ```sh
 npx --no-install typehelm build --docker
 ```
 
-The same files, built inside a container instead of with your platform-tools. The container is made on your machine
-from `docker/Dockerfile`, which ships in the package; every input is pinned: the Node and busybox base images by their
-linux/amd64 digests, the Agave 3.1.10 and platform-tools v1.52 release files by sha256, the TypeSOL package (the
-version your project uses) by its release record, `releases/<version>.json`: the npm tarball's sha512 integrity and
-sha1 shasum and every file's sha256, checked before it is installed, and its npm dependencies (TypeScript, the
-compiler's front end, among them) by that version's lock, `docker/deps/<version>.lock.json`, which `npm ci` installs
-checking every package's integrity, with no install scripts. The lock of a version ships in the package of that
-version (and in later ones); the locks of 0.43.0, 0.44.0 and 0.44.1, released before locks existed, were resolved
-from the npm registry on 2026-11-12, so their integrity values are what the registry served then, not what an image
-built at their release installed. The first `--docker` build of a TypeSOL version
-builds the image (about 750 MB of downloads, a few minutes; Docker must be running, `typehelm doctor` shows it); later
-ones take seconds. The build runs with no network, the project mounted read-only, the output directory writable,
-with no capabilities, as your uid and gid (root for a root caller). `my_app.build.json` then records the container:
-the platform, the Dockerfile's sha256, the pinned base images and downloads, the TypeSOL tarball's hashes, the commit
-its release record names, where the record came from (with the record's sha256), the dependency lock and its sha256,
-and the local image id.
+The first build downloads the base images, Agave, platform-tools and TypeScript. The CLI supplies the
+compiled TypeHelm modules and runtime from the installed package. The program builds offline with the
+project mounted read-only. Both import names work directly.
+
+Save the program source, the TypeHelm checkout and `my_app.build.json`. The manifest identifies the
+compiler files by `container.typehelm.sha256` and records the Dockerfile, dependency lock and toolchain.
+See the [Docker options](cli.md#build---docker-and-verify---docker) for details.
 
 Deploy that `my_app.so` with the Solana CLI, `solana program deploy target/my_app/my_app.so --program-id
 target/deploy/my_app-keypair.json --use-rpc` (with your `--url`). What replaces the container build: `typehelm deploy`
@@ -90,19 +80,9 @@ the ones `my_app.build.json` records and the `.so` is the one it records, on any
 container's binary. After a local build, `typehelm build --docker` again before deploying. Commit the source, keep
 `my_app.build.json`, and publish the commit and that file with the program id.
 
-The container uses the upstream TypeSOL compiler. `--typesol-version <v>` picks another. Only versions with a release record can be installed (0.43.0 and later).
-A package carries the records of the releases before it, because a release's record is written after it is
-published; for a release the package does not record (the newest one, or a later one asked for), `--docker` fetches
-`releases/<version>.json` from the repository's main branch
-(`https://raw.githubusercontent.com/typesol-lang/typesol/main/releases/<version>.json`, unauthenticated HTTPS), prints
-where it came from and its sha256, and records both in `my_app.build.json` (`container.typesol.record`). The check is
-then two independent sources agreeing: the tarball npm serves must be the one the repository's record describes, so a
-tampered package would have to be matched by a tampered repository. That holds for a fetched record and for a
-`--release-record` file; for a version whose record ships in the running package, the record came from npm too (in
-an earlier package), so the check is then against what npm served before. Offline, or when the repository has no
-record for that version, it is an error that names `--release-record <file>`, which passes the record yourself (from
-a checkout, `releases/<version>.json`). Between `npm publish` and the commit of the release's record the repository
-answers HTTP 404: `--release-record` is the way then.
+For a historical TypeSOL deployment, keep its original source and release record. An explicit
+`--typesol-version <v>` selects the legacy compiler. Use `--release-record <file>` to provide the record
+locally if needed.
 
 ## 3. A wallet with SOL
 
@@ -157,14 +137,14 @@ npx --no-install typehelm verify my_app
 
 `verify` rebuilds the program from `programs/my_app.ts`, reads the deployed one at the address in `typehelm.json` from
 the cluster in your Solana CLI config, and compares the bytes. `match` means anyone with your source and the same
-TypeSOL version and toolchain gets exactly the program on chain (from 0.45.0 on, on any of the hosts measured: macOS arm64, Linux arm64 with the platform-tools `linux-aarch64` package as in [troubleshooting.md](troubleshooting.md#linux-arm64-the-agave-installer-fails-with-a-404), Linux x86_64; with 0.44.1 or earlier, a
+compiler version and toolchain gets exactly the program on chain (from 0.45.0 on, on any of the hosts measured: macOS arm64, Linux arm64 with the platform-tools `linux-aarch64` package as in [troubleshooting.md](troubleshooting.md#linux-arm64-the-agave-installer-fails-with-a-404), Linux x86_64; with 0.44.1 or earlier, a
 program with 128-bit or signed division also needs the same kind of host). It also prints the upgrade authority and checks the IDL you published in step 5.
 
 A match says only that the deployed bytes are what this source and this compiler build. It does not say that the
 program, or the compiler, is correct, and it does not hold after the next upgrade: whoever holds the upgrade authority
 it prints can replace the program at any time.
 
-### Verifying someone else's legacy TypeSOL program
+### Verifying someone else's program
 
 With the source at the deployed commit, the program id and, ideally, the deployer's `<name>.build.json`:
 
@@ -173,22 +153,15 @@ git clone <repository> && cd <repository> && git checkout <commit>
 npx --no-install typehelm verify my_app --address <program id> --url mainnet-beta --docker --manifest my_app.build.json
 ```
 
-`--docker` rebuilds in the same container recipe, built on your machine from the Dockerfile and checked inputs. The
-TypeSOL version is the deployed build's (from the manifest whose binary hash is the deployed bytes'), or
-`--typesol-version <v>`; months later, the current `@typesol/cli` installs the old version in the container, checked
-against its release record. On a match it prints what was verified: the program, the source directory and its git
-commit (and whether it has uncommitted changes), the TypeSOL version and tarball, the commit its record names and
-where the record came from, the dependency lock and its sha256, the clang and platform-tools, the container's
-Dockerfile sha256, base images and downloads, and the command that repeats it (with every option given that changes
-the result: `--address`, `--url`, `--config`, `--sbpf`, `--manifest`, `--release-record`). A program built with
-0.44.x on macOS or Linux arm64 that calls 128-bit or signed division does not match a `--docker` rebuild (those
-versions' binaries depended on the host package; [troubleshooting](troubleshooting.md)). On a mismatch it shows the
-toolchain of each side that is known, as without `--docker`. Exit codes: 0 match, 3 mismatch.
+`verify --docker` selects the compiler using the manifest whose binary hash matches the deployed bytes.
+For TypeHelm, use the checkout that produced the recorded compiler digest. For TypeSOL, the CLI
+rebuilds with the recorded upstream release. Without a matching manifest, the default is TypeHelm.
+Use `--typesol-version <v>` to select an older release explicitly.
 
-What this is not: the container is built locally from pinned inputs, not pulled from a published image, so the first
-verification downloads the inputs and builds it. Its local image id can differ between machines; the Dockerfile's
-sha256 and the pinned inputs are what to compare. The result is not registered with an external verified-build
-registry: the evidence is the command and its output, which anyone can rerun.
+A match prints the compiler identity, source revision when available, toolchain and repeat command.
+The local Docker image ID can differ across machines. Compare the Dockerfile and compiler hashes.
+Exit code 0 means a match and 3 means a mismatch. See [troubleshooting](troubleshooting.md) for
+historical 0.44.x builds that depend on the host architecture.
 
 ## 7. Call it
 

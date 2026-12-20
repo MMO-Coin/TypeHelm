@@ -110,13 +110,13 @@ compiler builtins themselves are tested by `test/language/builtins.test.ts`: eac
 against platform-tools' compiler-builtins on edge cases and a seeded random set (`FUZZ_SEED`, `BUILTINS_RANDOM`), run as
 SBF in LiteSVM for SBPF v0, v1 and v2, with each call's compute units compared to compiler-builtins' (never more).
 With the default seed that is 84,741 to 91,289 calls per multiplication or division function and 59,506 per shift on
-v0, and 41,506 to 73,289 on v1 and v2. The container itself is tested by `test/cli/docker.test.ts` with
-`TYPEHELM_DOCKER_TESTS=1` (off in CI: the first image build downloads about 750 MB); without Docker the same file
-checks the Dockerfile's tarball and dependency-lock scripts on crafted inputs.
+v0, and 41,506 to 73,289 on v1 and v2. Run `TYPEHELM_DOCKER_TESTS=1 pnpm vitest run test/cli/docker.test.ts`
+to test native builds, historical TypeSOL releases and binary verification. The legacy
+`TYPESOL_DOCKER_TESTS=1` setting still works. Without Docker, the same file checks compiler inputs, cached image labels and the legacy tarball and dependency checks.
 
 ### The npm tarball
 
-The examples below verify historical TypeSOL releases. TypeHelm uses `@typehelm/cli`, `releases/typehelm/` and `docker/deps/typehelm/`. The CLI remains private while the first release is in preparation.
+The examples below verify historical TypeSOL releases. TypeHelm uses `@typehelm/cli`, `releases/typehelm/` and `docker/deps/typehelm/`. The native Docker compiler uses a separate TypeScript-only lock in `docker/typehelm.lock.json`. The CLI remains private while the first release is in preparation.
 
 For TypeSOL releases from 0.43.0 on, `releases/<version>.json` in the repository describes the package on npm: the tag and its commit, the
 tarball's size, sha1 shasum and sha512 integrity (the registry's `dist.shasum` and `dist.integrity`), and the sha256

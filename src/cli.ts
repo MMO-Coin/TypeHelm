@@ -49,12 +49,14 @@ import {
   chooseTypesolVersion,
   containerBuild,
   ensureImage,
+  ensureTypeHelmImage,
   findReleaseRecord,
   needDocker,
   repeatCommand,
   shellQuote,
   sourceRevision,
   type BuildImage,
+  type RecordSource,
 } from "./tools/docker.js";
 import {
   cliRpc,
@@ -106,10 +108,9 @@ const SBPF = `--sbpf v0|v1|v2      SBPF version (default v0, or "sbpf" in ${CONF
 const TOOLCHAIN_STRICT =
   "--toolchain-strict   refuse to build with platform-tools other than the tested ones (default: one warning); also TYPEHELM_TOOLCHAIN=strict (legacy TYPESOL_TOOLCHAIN=strict)";
 const DOCKER_HELP = [
-  '--docker             reproduce legacy sources that import "typesol" in a pinned TypeSOL container',
-  "                     (linux/amd64, Agave 3.1.10, platform-tools v1.52, checked against releases/<version>.json)",
-  "--typesol-version <v>  the TypeSOL version inside the container (default: this one; for verify, the deployed build's manifest's)",
-  "--release-record <file>  the releases/<v>.json to check that version's tarball against (default: this package's, else the repository's)",
+  '--docker             run this TypeHelm compiler in Docker with "typehelm" or "typesol" imports',
+  "--typesol-version <v>  reproduce a historical build with the specified upstream TypeSOL compiler",
+  "--release-record <file>  use a legacy TypeSOL release record to check the upstream tarball",
 ].join("\n  ");
 const DOCKER_OPTIONS = { docker: { type: "boolean" }, "typesol-version": { type: "string" }, "release-record": { type: "string" } } as const;
 const STACK_AUTO_HELP = [
@@ -295,7 +296,7 @@ const COMMANDS: Record<string, Command> = {
       mustExist(file);
       if (!v.quiet && process.stdout.isTTY) log(banner());
       const outDir = (v.out as string | undefined) ?? path.join(path.dirname(file), "target");
-      // The program is named after its entry file. With --docker the container's TypeSOL compiles it, not this one.
+      // With --docker the container compiles the entry file.
       const name = v.docker ? path.basename(file).replace(/\.ts$/, "") : generate(file).model.name;
       const given = v["program-id"] as string | undefined;
       // A keypair given by name must be there: creating one in its place would give the program a new address.
@@ -598,8 +599,8 @@ const COMMANDS: Record<string, Command> = {
       "manifest whose binary hash is the deployed one's (--manifest, <deployed>.build.json next to a given .so, or the",
       "local build's). A program on chain carries no record of what built it: keep the .build.json with the deployment.",
       "--manifest <file>   the <name>.build.json of the build that was deployed",
-      "With --docker the rebuild runs in the pinned container, with the TypeSOL version of the deployed build's manifest",
-      "(when one is known) unless --typesol-version is given; on a match it prints what was verified, for anyone to repeat.",
+      "Docker uses TypeHelm by default. A matching historical manifest or --typesol-version selects the legacy compiler.",
+      "On a match, verify prints the compiler identity and the command to repeat the build.",
       DOCKER_HELP,
     ].join("\n  "),
     options: {
@@ -659,7 +660,7 @@ const COMMANDS: Record<string, Command> = {
       let root: string | undefined;
       try {
         if (v.docker) {
-          image = await buildImage(v, ws?.root, known.deployed ? { version: known.deployed.manifest.compiler, from: relPath(known.deployed.file) } : undefined);
+          image = await buildImage(v, ws?.root, known.deployed);
           root = ws && name ? ws.root : path.dirname(path.resolve(entry));
           const [r] = containerBuild(image, root, [{ entry, outDir: dir, address, sbpf }]);
           rebuilt = r!.manifest;
@@ -913,8 +914,12 @@ function verifiedLines(o: {
     `  verified  ${o.what} is what ${relPath(path.resolve(o.entry))} builds to in the pinned build container:`,
     `    source     ${o.root}${rev ? ` (git ${rev.commit}${rev.clean ? "" : ", with uncommitted changes"})` : " (not a git checkout)"}`,
     ...(o.rebuilt.typehelmImports ? ['    imports    Docker mapped "typehelm" to "typesol" for the pinned compiler.'] : []),
-    `    TypeSOL    ${id.typesol.version}, npm tarball shasum ${id.typesol.shasum}, as releases/${id.typesol.version}.json records it (the record names commit ${id.typesol.commit})`,
-    `    record     ${recordLine(id.typesol.record) ?? `releases/${id.typesol.version}.json`}`,
+    ...(id.typehelm
+      ? [`    TypeHelm   ${id.typehelm.version}, compiler SHA-256 ${id.typehelm.sha256}`]
+      : [
+          `    TypeSOL    ${id.typesol.version}, npm tarball shasum ${id.typesol.shasum}, as releases/${id.typesol.version}.json records it (the record names commit ${id.typesol.commit})`,
+          `    record     ${recordLine(id.typesol.record) ?? `releases/${id.typesol.version}.json`}`,
+        ]),
     ...(id.deps
       ? [
           `    deps       ${id.deps.path} sha256 ${id.deps.sha256} (${id.deps.source === "package" ? "this package's" : "the checked tarball's"}), installed with npm ci`,
@@ -924,12 +929,12 @@ function verifiedLines(o: {
     `    container  ${id.platform}, Dockerfile sha256 ${id.dockerfile}, local image ${id.image}`,
     ...id.base.map((b) => `    base       ${b}`),
     ...id.downloads.map((d) => `    download   ${d.url.split("/").pop()} sha256 ${d.sha256}`),
-    `    repeat     ${repeatCommand(o.args, o.v, id.typesol.version, o.rebuilt.typehelmImports ? "typehelm" : "typesol")}`,
+    `    repeat     ${repeatCommand(o.args, o.v, id.typesol?.version, id.typehelm || o.rebuilt.typehelmImports ? "typehelm" : "typesol")}`,
   ];
 }
 
 /** Where a container build's release record came from, in one line. */
-function recordLine(r: BuildImage["identity"]["typesol"]["record"]): string | undefined {
+function recordLine(r: RecordSource | undefined): string | undefined {
   if (!r) return undefined;
   const where =
     r.kind === "package"
@@ -946,13 +951,26 @@ function dockerOptions(v: Record<string, unknown>): void {
     if (v[o] !== undefined && !v.docker) throw new UsageError(`--${o} applies to container builds: add --docker`);
 }
 
-/**
- * The build image for --docker, built first if needed, with the TypeSOL version chosen for it (said on stderr). The
- * version's release record is this package's, the --release-record file, or (a release newer than this package) the
- * repository's.
- */
-async function buildImage(v: Record<string, unknown>, projectRoot: string | undefined, deployed?: { version: string; from: string }): Promise<BuildImage> {
-  const { version, why } = chooseTypesolVersion({ given: v["typesol-version"] as string | undefined, deployed, projectRoot, cliVersion: COMPILER_VERSION });
+/** Import names do not choose the compiler. Only explicit legacy flags or a matching historical manifest do. */
+async function buildImage(
+  v: Record<string, unknown>,
+  projectRoot: string | undefined,
+  deployed?: { manifest: BuildManifest; file: string },
+): Promise<BuildImage> {
+  const manifest = deployed?.manifest;
+  const legacy =
+    manifest && (manifest.container?.typesol || (!manifest.container?.typehelm && !manifest.compilerPackage) || manifest.compilerPackage === "@typesol/cli");
+  if (!legacy && v["typesol-version"] === undefined && v["release-record"] === undefined) {
+    const image = ensureTypeHelmImage(manifest);
+    console.error(`  container ${image.tag}: TypeHelm ${COMPILER_VERSION}, ${image.identity.platform}`);
+    return image;
+  }
+  const { version, why } = chooseTypesolVersion({
+    given: v["typesol-version"] as string | undefined,
+    deployed: deployed && legacy ? { version: deployed.manifest.compiler, from: relPath(deployed.file) } : undefined,
+    projectRoot,
+    cliVersion: COMPILER_VERSION,
+  });
   needDocker(); // before any download: without Docker there is nothing to check a record for
   const found = await findReleaseRecord(version, { file: v["release-record"] as string | undefined });
   const image = ensureImage(version, found);
@@ -963,6 +981,7 @@ async function buildImage(v: Record<string, unknown>, projectRoot: string | unde
 /** The container build's environment in one line, for the build's report. */
 function containerLine(image: BuildImage): string {
   const id = image.identity;
+  if (id.typehelm) return `  built in  ${id.platform} container ${image.tag} (TypeHelm ${id.typehelm.version}, compiler SHA-256 ${id.typehelm.sha256})`;
   return `  built in  ${id.platform} container ${image.tag} (Dockerfile sha256 ${id.dockerfile.slice(0, 16)}…, TypeSOL ${id.typesol.version} tarball ${id.typesol.shasum}${id.deps ? `, dependency lock ${id.deps.sha256.slice(0, 16)}…` : ""}); recorded in each .build.json`;
 }
 

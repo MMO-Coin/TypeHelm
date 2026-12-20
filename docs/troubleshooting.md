@@ -214,15 +214,18 @@ such record, so keep the build manifest of every deployment.
 start docker`). `typehelm doctor` has a `docker` row. Nothing is built without it; drop `--docker` to build with your own
 platform-tools.
 
-### `docker build of typesol-build:… failed`
+### Docker image build failed
 
-The first `--docker` build makes the image, which needs the network: the base images from Docker Hub, the Agave and
-platform-tools release files from GitHub, the TypeSOL tarball from npm. A `checksum` error means a downloaded file is
-not the one the Dockerfile pins (retry; if it persists, report it). `typehelm tarball check: integrity …` means the
-tarball npm served is not the one `releases/<version>.json` records: do not use that version until it is explained.
-`typehelm dependency lock: …` means the lock does not describe the package's dependencies or names a package without a
-registry integrity; an `EINTEGRITY` error from `npm ci` means a downloaded dependency is not the one the lock records:
-the same.
+The first build downloads the base images from Docker Hub, the Agave and platform-tools archives
+from GitHub and TypeScript from npm. Check network access and the reported checksum. If a checksum
+keeps failing, report the mismatch before using the image. The legacy image also downloads the
+TypeSOL tarball and checks it against its release record.
+
+### The TypeHelm compiler or Docker environment differs from the deployed manifest
+
+Use the original TypeHelm checkout, install its locked dependencies and run `pnpm build`.
+Compare the recorded compiler, Dockerfile and dependency lock hashes. A matching version number
+alone does not identify a compiler build.
 
 ### `the local image typesol-build:… was not built from this release record and dependency lock`
 
@@ -238,7 +241,7 @@ provides the x86_64 emulation (QEMU or Rosetta); other Docker installs may need 
 
 ### `no release record for TypeSOL <version>` / `could not fetch the release record`
 
-The container installs only versions whose tarball has a record: the package's own, or `releases/<version>.json` on the
+The legacy container installs only TypeSOL versions whose tarball has a record: the package's own, or `releases/<version>.json` on the
 repository's main branch, which `--docker` fetches for a release newer than the package. Offline (or behind a proxy that
 blocks raw.githubusercontent.com), pass the record yourself with `--release-record releases/<version>.json` from a
 checkout, or choose a version the package records with `--typesol-version`. HTTP 404 means the repository has no record

@@ -86,10 +86,10 @@ export interface BuildManifest {
  * machine can build the same environment and compare. `image` is this machine's local image id; it can differ between
  * machines that built the same Dockerfile (layer dates), so it identifies the image used, not the environment.
  */
-export interface ContainerIdentity {
+interface ContainerBase {
   /** The container platform: `linux/amd64` (before 0.45.0 some programs' binaries depended on the platform-tools host package). */
   platform: string;
-  /** sha256 of docker/Dockerfile. */
+  /** SHA-256 of the native or legacy Dockerfile. */
   dockerfile: string;
   /** The local image id (`sha256:…`). */
   image: string;
@@ -97,25 +97,25 @@ export interface ContainerIdentity {
   base: string[];
   /** The Agave and platform-tools release files, with the sha256 the Dockerfile requires of them. */
   downloads: { url: string; sha256: string }[];
-  /**
-   * The TypeSOL package installed in the image, as its release record (releases/<version>.json) describes it, and where
-   * that record came from (this package, a --release-record file, or the repository's main branch) with its sha256
-   * (recorded from 0.45.0 on).
-   */
-  typesol: {
-    version: string;
-    shasum: string;
-    integrity: string;
-    commit: string;
-    record?: { kind: "package" | "file" | "repository"; location: string; sha256: string };
-  };
-  /**
-   * The TypeSOL package's npm dependencies, installed by `npm ci` from this lock (every package checked against the
-   * integrity it records): `docker/deps/<version>.lock.json`, its sha256, and whether it came from the running
-   * package or from the version's own (checked) tarball (recorded from 0.45.0 on).
-   */
+  /** Older TypeSOL manifests predate dependency lock records. */
   deps?: { path: string; sha256: string; source: "package" | "tarball" };
 }
+
+/** The native compiler's file digest or the historical TypeSOL release record. */
+export type ContainerIdentity = ContainerBase &
+  (
+    | { typehelm: { version: string; sha256: string }; typesol?: never }
+    | {
+        typehelm?: never;
+        typesol: {
+          version: string;
+          shasum: string;
+          integrity: string;
+          commit: string;
+          record?: { kind: "package" | "file" | "repository"; location: string; sha256: string };
+        };
+      }
+  );
 
 const sha256 = (data: Buffer | string) => createHash("sha256").update(data).digest("hex");
 
@@ -265,7 +265,7 @@ export function describeToolchain(m: Pick<BuildManifest, "clang" | "platformTool
     shortClang(m.clang),
     `platform-tools ${m.platformTools ?? "unknown"}`,
     m.host ? `${m.host.os}-${m.host.arch}` : "host unknown",
-    `${m.compilerPackage === "@typehelm/cli" && !m.container ? "TypeHelm" : "TypeSOL"} ${m.compiler}`,
+    `${m.compilerPackage === "@typehelm/cli" && !m.container?.typesol ? "TypeHelm" : "TypeSOL"} ${m.compiler}`,
     ...(m.clang === TESTED_TOOLCHAIN.clang ? ["the tested toolchain"] : []),
     ...(m.container ? [`in the build container (Dockerfile ${m.container.dockerfile.slice(0, 12)}…)`] : []),
   ].join(", ");

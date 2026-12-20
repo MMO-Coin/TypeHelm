@@ -12,7 +12,7 @@ error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, 
 | `typehelm init [<dir>] [--name <program>] [--template counter\|vault\|escrow] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
 | `typehelm new <program> [--template counter\|vault\|escrow]` | In a project: add a program, `programs/<program>.ts` and `tests/<program>.test.ts` from the template, and its entry in `typehelm.json`. Refuses to overwrite files or reuse a name, and to write through a symbolic link inside the project (a linked `programs/` or `tests/`, or a link where a new file goes). |
 | `typehelm doctor [--url <rpc>] [--config <cli config>]` | Check what building, testing and deploying need: Node.js, the platform-tools (and a `toolchain` row: the tested ones, or untested with both versions), the Solana CLI, Docker (optional: only `--docker` builds need it; it says when they run emulated), its keypair, the RPC (`--url`, a cluster moniker, or the CLI config) and the keypair's balance there, and the project. Each problem is printed with the command that fixes it. The last line says what is ready (building and testing, or also deploying) and what the warnings concern. Exit code 1 when building is impossible (Node.js or the platform-tools missing); deploy pieces are warnings. |
-| `typehelm build [<program>…] [--sbpf v0\|v1\|v2] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the TypeSOL, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPEHELM_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
+| `typehelm build [<program>…] [--sbpf v0\|v1\|v2] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the compiler, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPEHELM_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
 | `typehelm build <file.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--docker …] [--quiet]` | Outside a project (or a file that is not one of its programs): build that file. Its keypair is `--program-id`, which must exist, or `<out>/<name>-keypair.json`, created on the first build. A project program's `.ts` builds as that program. |
 | `typehelm check [<program>… \| <file.ts>] [--json] [--stdin \| --files]` | Type-check and validate without building. In a project, no argument checks every program (or those named) and exits 1 if any has errors. `--json` prints `{ ok, diagnostics: [{ file, line, column, message }] }`, always (a missing file or unreadable `--files` input is a diagnostic too, exit 1 or 2); `--stdin` checks the text given on stdin as that file (its imports come from disk); `--files` reads `{ "files": { "<absolute path>": "<text>", … } }` from stdin and checks with those texts instead of the disk (an editor's unsaved buffers). |
 | `typehelm clone [<address>…] [--url <rpc>] [--config <cli config>] [--out <dir>]` | Copy cluster accounts and programs for the tests (Anchor's `[test.validator.clone]`): each account to `<address>.json` (lamports, owner, data), each program to `<address>.so` (its ELF, from the ProgramData account for upgradeable programs), in `tests/accounts` (`"accounts"` in `typehelm.json`) or `--out`. Without addresses it clones the project's `"clone"` list. `testProgram` loads that directory into its LiteSVM; commit it so the tests run offline. |
@@ -77,35 +77,39 @@ commands that set up the platform-tools' `linux-aarch64` package).
 
 ## build --docker and verify --docker
 
-Both commands accept `"typehelm"` and `"typesol"` imports. You can migrate a multi-file program one file
-at a time. The container parses each source and maps `"typehelm"` module names to `"typesol"` in a temporary
-copy for the pinned upstream compiler. It leaves comments, string values and your working files alone.
-Programs that use only legacy imports go directly to the upstream compiler.
+Both commands run the **native TypeHelm compiler** from the CLI package you are using. It reads
+`"typehelm"` and `"typesol"` imports directly. You can migrate a multi-file program one file at a time.
+If you work from a checkout, run `pnpm build` after changing the compiler.
 
-In `<name>.build.json`, `sources` records the SHA-256 hashes of your original files. When Docker maps an
-import, `typehelmImports` records the hash of each changed file as the compiler read it. The Dockerfile
-hash covers the mapping code. Keep the source commit and build manifest together to reproduce a build.
+```sh
+typehelm build counter.ts --docker
+typehelm verify counter.ts target/counter.so --docker --manifest target/counter.build.json
+```
 
-`--docker` builds in a container made on your machine from `docker/Dockerfile` (shipped in the package): linux/amd64
-on every machine (emulated on arm64), Node 24, the platform-tools v1.52 of Agave 3.1.10, and a TypeSOL version from
-npm whose tarball is checked against `releases/<version>.json` (sha512 integrity, sha1 shasum, every file's sha256)
-before it is installed, with its npm dependencies installed by `npm ci` from `docker/deps/<version>.lock.json` (every
-package checked against the lock's integrity; the package's lock, or the version's own tarball's). Every input is
-pinned by digest, checksum or integrity. The image is `typesol-build:<version>-<first 12
-of the Dockerfile's sha256>`, built the first time it is needed (progress on stderr; about 750 MB of downloads) and
-reused after. Builds run with `--network none`, the sources read-only (the project root, or a single file's
-directory: imports from outside it are not there), the output directory writable, no capabilities, a read-only root
-file system, as your uid and gid (root for a root caller, still without capabilities). The written files are the
-ones `build` writes; `<name>.build.json` adds `container` (platform, Dockerfile sha256, base images, downloads, the
-TypeSOL tarball's hashes and the commit its record names, where the release record came from and the record's sha256,
-the dependency lock with its sha256, the local image id). An image is reused only when its labels carry this
-record's integrity, shasum, commit and file list and this lock's sha256; an image of the same tag made from other
-values is an error that names it (remove it to build from this record).
+The CLI builds a local `typehelm-build` image from `docker/Dockerfile`. The image contains the compiled
+TypeHelm modules, declarations, runtime and the TypeScript version pinned in `docker/typehelm.lock.json`.
+It uses Node 24 and Agave 3.1.10 with platform-tools v1.52 on linux/amd64. The first build downloads
+the base images, toolchain and TypeScript. Later builds reuse the image when its labels match the compiler,
+Dockerfile and dependency lock. Programs compile offline with read-only sources and a writable output directory.
+Imports must stay within the mounted project root or the entry file's directory for a standalone build.
 
-| Option | |
+Keep the compiler checkout, program source and `<name>.build.json` together. The manifest records
+`compilerPackage` as `@typehelm/cli`, the compiler version and the original source hashes.
+`container.typehelm.sha256` identifies the exact compiler files. A matching native Docker manifest
+requires the same compiler digest, Dockerfile and lock. Rebuild from the original checkout if they differ.
+
+### Reproducing historical TypeSOL builds
+
+When the manifest matches the binary and identifies TypeSOL, `verify --docker` selects the legacy
+image automatically. This also covers older manifests without a compiler package name. To select an
+upstream release explicitly, run `typehelm build counter.ts --docker --typesol-version 0.51.0`.
+This uses `docker/Dockerfile.typesol` and the `typesol-build` image. The legacy recipe can map TypeHelm
+imports in a temporary copy. Only those builds record the mapped hashes in `typehelmImports`.
+
+| Legacy option | Effect |
 | --- | --- |
-| `--typesol-version <v>` | The TypeSOL in the container. The default is the compiler version in this checkout. If a legacy project has a different version in `node_modules/typesol`, specify the desired version explicitly. For `verify`, the default comes from the deployed build manifest when available (`--manifest`, `<deployed>.build.json`, or the local build's whose binary hash is the deployed one's). |
-| `--release-record <file>` | The record to check that version's tarball against. Default: the package's (a package ships the records of the releases before it: a record is written after its release is published), else `releases/<version>.json` fetched from the repository's main branch over HTTPS (said on stderr; where it came from and the sha256 of its bytes go into `container.typesol.record`), so that the npm tarball is checked against a second, independent source (as with a file given here; a record the package ships came from npm too). Offline, or for a version the repository has no record of, an error names this option. Versions before 0.43.0 have no record and are refused. |
+| `--typesol-version <v>` | Select an upstream compiler with a release record, starting at 0.43.0. This overrides automatic compiler selection. |
+| `--release-record <file>` | Check the legacy tarball against a specific release record. Otherwise the CLI uses its bundled record or fetches the missing record from the upstream repository. |
 
 Without Docker, with its daemon stopped or when the image build fails, `--docker` is an error and nothing is built;
 it never falls back to the local toolchain. `TYPEHELM_DOCKER_CPUS` and `TYPEHELM_DOCKER_MEMORY` (e.g. `2`, `4g`) limit

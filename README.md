@@ -73,9 +73,9 @@ New projects use `typehelm.json` and import from `"typehelm"`. The CLI also acce
 program with `node dist/bin.js check path/to/program.ts` without changing its dependencies.
 
 The runtime, IDL marker, environment variables and release records keep their upstream names for compatibility.
-Both `typehelm build --docker` and `typehelm verify --docker` accept `"typehelm"` and `"typesol"` imports,
-even in the same program. The [pinned container](docs/cli.md#build---docker-and-verify---docker)
-maps TypeHelm imports in a temporary copy and leaves your files untouched.
+Docker runs this checkout's native TypeHelm compiler. Both `typehelm build --docker` and
+`typehelm verify --docker` read `"typehelm"` and `"typesol"` imports directly, even in the same program.
+For an older deployment, see [reproducing a TypeSOL build](docs/cli.md#build---docker-and-verify---docker).
 
 ## Status
 

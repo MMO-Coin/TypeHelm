@@ -9,7 +9,7 @@
  *   node scripts/release-check.ts <version> --verify --tarball <file.tgz> [--write]
  *   node scripts/release-check.ts <version> --lock                     write docker/deps/typehelm/<version>.lock.json
  *
- * --lock writes the dependency lock of a version for the build container (docker/Dockerfile installs a version's npm
+ * --lock writes the dependency lock of a version for the build container (docker/Dockerfile.typesol installs a version's npm
  * dependencies with `npm ci` from it, every package checked against its integrity): an npm lockfile (v3) of the
  * package's runtime dependencies only, resolved from the npm registry now. The dependencies are package.json's when it
  * has that version (the release being prepared: run it before the release commit, which includes the file), else the
@@ -215,7 +215,7 @@ const canonical = (o: Record<string, string> | undefined) => JSON.stringify(Obje
 /**
  * Why a dependency lock cannot be installed as the container installs it, or [] when it can: lockfile v3, its root
  * the given dependencies (the package's), and every package from the npm registry with a sha512 integrity (what
- * docker/Dockerfile's install-deps.mjs requires).
+ * docker/Dockerfile.typesol's install-deps.mjs requires).
  */
 export function lockProblems(text: string, dependencies: Record<string, string>): string[] {
   let lock: {

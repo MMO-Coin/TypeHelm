@@ -1,30 +1,5 @@
-# The pinned build environment of `typesol build --docker` and `typesol verify --docker` (docs/mainnet.md).
-#
-# Every input is pinned: the base images by digest, the Agave and platform-tools release files by sha256 (BuildKit
-# refuses a download whose checksum differs), the TypeSOL package by its release record (releases/<version>.json,
-# copied into the build context as release.json): the npm tarball's sha512 integrity and sha1 shasum, and every file's
-# sha256; and its npm dependencies by their lock (docker/deps/<version>.lock.json, copied as deps.lock.json, or an empty
-# deps.lock.json to take the one in the version's own tarball), which `npm ci` installs with every package's integrity
-# checked. Anyone can build the same environment from this file (from the package's or the repository's root):
-#
-#   mkdir ctx && cp docker/Dockerfile ctx/ && cp releases/0.44.1.json ctx/release.json && cp docker/deps/0.44.1.lock.json ctx/deps.lock.json
-#   docker build --platform linux/amd64 --build-arg TYPESOL_VERSION=0.44.1 -t typesol-build:0.44.1 ctx
-#
-# The image is not published anywhere: it is built locally from these inputs. Its image id can differ between machines
-# (BuildKit and Docker versions, layer dates), so a build records this file's sha256 and the pinned inputs, which do
-# not. Docker Engine 23 or later (BuildKit, with ADD --checksum and heredocs) builds it.
-#
-# The toolchain is the one TypeSOL is tested with (TESTED_TOOLCHAIN in src/compiler/toolchain.ts): Agave 3.1.10,
-# platform-tools v1.52. Only the C SDK (headers and linker script, text) is taken from the Agave release; the compiler
-# runs clang and ld.lld from platform-tools directly, so cargo-build-sbf and the Solana CLI are not installed.
-#
-# One architecture, linux/amd64, on every machine (emulated on arm64 hosts), so that the environment is one recipe.
-# From TypeSOL 0.45.0 on the programs measured build to the same bytes on macOS arm64, Linux arm64 and Linux x86_64
-# too (76 for SBPF v0, 14 for v1 and v2; CI checks a set of them on every change); 0.44.1 and earlier linked the
-# platform-tools compiler-builtins library, which each host package lays out differently, so a program with 128-bit
-# or signed division got other bytes from each (docs/stability.md has both measurements). Every base image below is
-# pinned by its linux/amd64 manifest digest, not by a multi-platform index.
-
+# Native TypeHelm build environment. The CLI supplies only the compiler, runtime,
+# declarations, dependency lock and checksums. Program sources are mounted at run time.
 # Unpacking: busybox's tar reads .tar.bz2, which the slim Node image cannot without installing bzip2.
 FROM busybox:1.37.0-glibc@sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4 AS sdk
 ADD --checksum=sha256:a7205ff29bcf0f7199740225ecae2b85a28ea9668892d5ec21bd9749882984a1 \
@@ -48,209 +23,42 @@ RUN test "$(uname -m)" = x86_64 || { echo "this image is linux/amd64 only (docke
     && ln -s /opt/solana/v1.52/platform-tools /opt/solana/platform-tools-sdk/sbf/dependencies/platform-tools \
     && touch /opt/solana/platform-tools-sdk/sbf/dependencies/platform-tools-v1.52.md \
     && /opt/solana/v1.52/platform-tools/llvm/bin/clang --version | head -1
-ENV TYPESOL_SBF_SDK=/opt/solana/platform-tools-sdk/sbf
+ENV TYPEHELM_SBF_SDK=/opt/solana/platform-tools-sdk/sbf
 
-# The tarball check: the tarball npm serves for TYPESOL_VERSION must be the one release.json records, byte for byte
-# (sha512 integrity and sha1 shasum), and each file in it must have the recorded sha256.
-COPY <<'EOF' /opt/typesol/check-tarball.mjs
-import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+WORKDIR /opt/typehelm
+COPY compiler/package.json package-lock.json ./
+ARG LOCK_SHA256
+RUN echo "$LOCK_SHA256  package-lock.json" | sha256sum -c - \
+    && npm ci --ignore-scripts --no-audit --no-fund --omit=dev \
+    && npm cache clean --force
+
+COPY compiler/ ./
+COPY compiler.sha256 ./
+ARG COMPILER_SHA256
+RUN echo "$COMPILER_SHA256  compiler.sha256" | sha256sum -c - \
+    && sha256sum -c compiler.sha256
+
+COPY <<'EOF' /opt/typehelm/container-build.mjs
 import path from "node:path";
-const [record, tgz, unpacked, version] = process.argv.slice(2);
-const r = JSON.parse(readFileSync(record, "utf8"));
-const fail = (m) => {
-  console.error(`typesol tarball check: ${m}`);
-  process.exit(1);
-};
-if (r.version !== version) fail(`release.json is the record of ${r.version}, not ${version}`);
-const data = readFileSync(tgz);
-const integrity = `sha512-${createHash("sha512").update(data).digest("base64")}`;
-const shasum = createHash("sha1").update(data).digest("hex");
-if (integrity !== r.tarball.integrity) fail(`integrity ${integrity}, the record has ${r.tarball.integrity}`);
-if (shasum !== r.tarball.shasum) fail(`shasum ${shasum}, the record has ${r.tarball.shasum}`);
-const walk = (d) => readdirSync(d).flatMap((f) => (statSync(path.join(d, f)).isDirectory() ? walk(path.join(d, f)) : [path.join(d, f)]));
-const files = new Map(walk(unpacked).map((f) => [path.relative(unpacked, f), createHash("sha256").update(readFileSync(f)).digest("hex")]));
-for (const f of r.files) if (files.get(f.path) !== f.sha256) fail(`${f.path}: sha256 ${files.get(f.path) ?? "missing"}, the record has ${f.sha256}`);
-if (files.size !== r.files.length) fail(`the tarball has ${files.size} files, the record ${r.files.length}`);
-console.log(`typesol tarball check: @typesol/cli@${version} ${shasum}, ${files.size} files as recorded (the record names commit ${r.commit})`);
-EOF
+import { build } from "./dist/compiler/index.js";
+import { writeClient } from "./dist/tools/clientgen.js";
 
-# Adapt only module specifiers in the entry's dependency graph. The caller mounts /src read-only.
-# Keep the adapter in this recipe so the Dockerfile digest also pins the import mapping.
-COPY <<'EOF' /opt/typesol/imports.mjs
-import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
-const hash = bytes => createHash("sha256").update(bytes).digest("hex");
-
-export function prepare(ts, root, entry) {
-  const files = new Map();
-  const visit = file => {
-    if (files.has(file)) return;
-    if (!file.startsWith(root + path.sep) || !realpathSync(file).startsWith(root + path.sep))
-      throw new Error(`Import outside the mounted source directory: ${file}`);
-    const bytes = readFileSync(file);
-    const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" :
-      bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
-    const text = new TextDecoder(encoding).decode(bytes);
-    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
-    const source = { bytes, original: hash(bytes) };
-    files.set(file, source);
-    const edits = [];
-    for (const stmt of sf.statements) {
-      if (!ts.isImportDeclaration(stmt) && !ts.isExportDeclaration(stmt)) continue;
-      const spec = stmt.moduleSpecifier;
-      if (!spec || !ts.isStringLiteral(spec)) continue;
-      if (spec.text === "typehelm") {
-        edits.push(spec);
-      } else if (spec.text.startsWith("./") || spec.text.startsWith("../")) {
-        // Match resolveRelative in src/compiler/analyze.ts, including .js imports of TypeScript files.
-        const base = path.resolve(path.dirname(file), spec.text.replace(/\.js$/, ""));
-        const target = [base, base + ".ts", path.join(base, "index.ts")].find(f => f.endsWith(".ts") && ts.sys.fileExists(f));
-        if (target) visit(target);
-      }
-    }
-    if (edits.length) {
-      let mapped = text;
-      for (const spec of edits.reverse())
-        mapped = mapped.slice(0, spec.getStart(sf) + 1) + "typesol" + mapped.slice(spec.end - 1);
-      source.bytes = Buffer.from(mapped);
-      source.compiled = hash(source.bytes);
-    }
-  };
-  visit(entry);
-  if (![...files.values()].some(f => f.compiled)) return { entry };
-
-  const dir = mkdtempSync(path.join(tmpdir(), "typehelm-"));
-  const staged = file => path.join(dir, path.relative(root, file));
-  for (const [file, source] of files) {
-    mkdirSync(path.dirname(staged(file)), { recursive: true });
-    writeFileSync(staged(file), source.bytes);
-  }
-  return {
-    entry: staged(entry),
-    dir,
-    record(manifest) {
-      manifest.typehelmImports = {};
-      for (const [file, source] of files) {
-        const key = path.relative(path.dirname(entry), file);
-        if (hash(readFileSync(file)) !== source.original || manifest.sources[key] !== (source.compiled ?? source.original))
-          throw new Error(`${key} changed during the container build. Run the build again.`);
-        if (source.compiled) {
-          manifest.typehelmImports[key] = source.compiled;
-          manifest.sources[key] = source.original;
-        }
-      }
-    },
-  };
-}
-EOF
-
-# The script a container build runs: the given programs built with this image's TypeSOL, through its public API
-# (typesol/compiler and typesol/client, there since before 0.43.0), so one recipe serves every recorded version.
-COPY <<'EOF' /opt/typesol/container-build.mjs
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import ts from "typescript";
-import { prepare } from "./imports.mjs";
-const root = "/opt/typesol/node_modules/@typesol/cli";
-const { build } = await import(`${root}/dist/compiler/index.js`);
-const { writeClient } = await import(`${root}/dist/tools/clientgen.js`);
-const path = await import("node:path");
 const results = [];
-for (const j of JSON.parse(process.argv[2])) {
-  let input;
+for (const job of JSON.parse(process.argv[2])) {
   try {
-    input = prepare(ts, "/src", j.entry);
-    const res = build(input.entry, j.out, j.address, { sbpf: j.sbpf, profile: j.profile });
-    const client = path.join(j.out, `${res.model.name}.client.ts`);
-    // Upstream client generators recognize fixed layouts by the original IDL description.
-    writeClient(res.idl, client);
-    if (input.record) {
-      rmSync(res.manifestPath);
-      input.record(res.manifest);
-      res.idl.metadata.description = "Built with TypeHelm";
-      writeFileSync(res.idlPath, JSON.stringify(res.idl, null, 2) + "\n");
-      writeFileSync(res.cPath, readFileSync(res.cPath, "utf8").replace(/^\/\* Generated by TypeSOL /, "/* Generated by TypeHelm "));
-      writeFileSync(client, readFileSync(client, "utf8").replace(/^\/\/ Client for [^\n]*/,
-        line => line.replace("generated by TypeSOL", "generated by TypeHelm").replaceAll("`typesol ", "`typehelm ")));
-      writeFileSync(res.manifestPath, JSON.stringify(res.manifest, null, 2) + "\n");
-    }
-    results.push({ name: res.model.name, so: res.soPath, manifest: res.manifestPath });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    console.error(input?.dir ? message.replaceAll(input.dir + "/", "/src/") : message);
+    const { model, idl } = build(job.entry, job.out, job.address, { sbpf: job.sbpf, profile: job.profile });
+    writeClient(idl, path.join(job.out, model.name + ".client.ts"));
+    results.push({ name: model.name });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
-  } finally {
-    if (input?.dir) rmSync(input.dir, { recursive: true, force: true });
   }
 }
-console.log(`TYPESOL_RESULT ${JSON.stringify(results)}`);
+console.log("TYPEHELM_RESULT " + JSON.stringify(results));
 EOF
 
-# The dependency install: the npm lockfile of the TypeSOL version's runtime dependencies (docker/deps/<version>.lock.json),
-# from the build context when the running package ships it, else from the version's own tarball, checked above. When
-# both are there they must be the same bytes. The lock must describe exactly the dependencies the tarball's
-# package.json declares, and every package in it must come from the npm registry with an integrity value, which
-# `npm ci` then checks each download against: nothing is resolved at build time.
-COPY <<'EOF' /opt/typesol/install-deps.mjs
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-const [given, unpacked, version, out] = process.argv.slice(2);
-const fail = (m) => {
-  console.error(`typesol dependency lock: ${m}`);
-  process.exit(1);
-};
-const rel = `docker/deps/${version}.lock.json`;
-const fromContext = existsSync(given) && readFileSync(given).length ? readFileSync(given) : undefined;
-const fromTarball = existsSync(`${unpacked}/${rel}`) ? readFileSync(`${unpacked}/${rel}`) : undefined;
-if (fromContext && fromTarball && !fromContext.equals(fromTarball)) fail(`the package's ${rel} and the tarball's differ`);
-const bytes = fromContext ?? fromTarball;
-if (!bytes) fail(`no ${rel}, in the build context or in the tarball`);
-const lock = JSON.parse(bytes.toString("utf8"));
-if (lock.lockfileVersion !== 3) fail(`lockfileVersion ${lock.lockfileVersion}, expected 3`);
-const root = lock.packages?.[""];
-const declared = JSON.parse(readFileSync(`${unpacked}/package.json`, "utf8")).dependencies ?? {};
-const canonical = (o) => JSON.stringify(Object.keys(o ?? {}).sort().map((k) => [k, o[k]]));
-if (canonical(root?.dependencies) !== canonical(declared)) fail(`the lock is for ${canonical(root?.dependencies)}, the package declares ${canonical(declared)}`);
-const entries = Object.entries(lock.packages).filter(([p]) => p !== "");
-for (const [p, e] of entries) {
-  if (e.link) fail(`${p} is a link`);
-  if (!/^https:\/\/registry\.npmjs\.org\//.test(e.resolved ?? "")) fail(`${p} resolves to ${e.resolved ?? "nothing"}, not the npm registry`);
-  if (!/^sha512-/.test(e.integrity ?? "")) fail(`${p} has no sha512 integrity`);
-}
-writeFileSync(`${out}/package-lock.json`, bytes);
-writeFileSync(`${out}/package.json`, JSON.stringify({ name: root.name, version: root.version, private: true, dependencies: root.dependencies }, null, 2) + "\n");
-console.log(`typesol dependency lock: ${rel} (${fromContext ? "the package's" : "the tarball's"}), ${entries.length} packages, each with its integrity`);
-EOF
-
-ARG TYPESOL_VERSION
-COPY release.json deps.lock.json /opt/typesol/ctx/
-# The TypeSOL tarball, checked against the release record, then its dependencies with `npm ci` from the lock (npm checks
-# every package's integrity; no install scripts run), then the checked files moved to node_modules/@typesol/cli
-# without a second resolution.
-RUN test -n "$TYPESOL_VERSION" || { echo "--build-arg TYPESOL_VERSION=<version> is required" >&2; exit 1; } \
-    && mkdir -p /tmp/typesol/unpacked && cd /tmp/typesol \
-    && npm pack "@typesol/cli@${TYPESOL_VERSION}" --pack-destination /tmp/typesol --silent \
-    && tar -xzf "typesol-cli-${TYPESOL_VERSION}.tgz" -C unpacked --strip-components=1 \
-    && node /opt/typesol/check-tarball.mjs /opt/typesol/ctx/release.json "typesol-cli-${TYPESOL_VERSION}.tgz" unpacked "$TYPESOL_VERSION" \
-    && node /opt/typesol/install-deps.mjs /opt/typesol/ctx/deps.lock.json unpacked "$TYPESOL_VERSION" /opt/typesol \
-    && cd /opt/typesol \
-    && npm ci --omit=peer --omit=optional --ignore-scripts --no-audit --no-fund --silent \
-    && mkdir -p /opt/typesol/node_modules/@typesol \
-    && mv /tmp/typesol/unpacked /opt/typesol/node_modules/@typesol/cli \
-    && chmod 755 /opt/typesol/node_modules/@typesol/cli/dist/cli.js \
-    && ln -s /opt/typesol/node_modules/@typesol/cli/dist/cli.js /usr/local/bin/typesol \
-    && rm -rf /tmp/typesol /root/.npm \
-    && typesol --version
-
-LABEL org.opencontainers.image.title="typesol-build" \
-      org.opencontainers.image.description="TypeSOL ${TYPESOL_VERSION} with Agave 3.1.10 platform-tools v1.52, built from pinned inputs" \
-      org.opencontainers.image.source="https://github.com/typesol-lang/typesol" \
-      org.typesol.version="${TYPESOL_VERSION}"
-
-# A build runs as the caller's uid and gid (passed by the CLI; this user where there is none), without network or
-# capabilities, on a read-only root file system; HOME points at the writable /tmp.
+LABEL org.opencontainers.image.title="typehelm-build" \
+      org.opencontainers.image.source="https://github.com/MMO-Coin/TypeHelm"
 USER node
 ENV HOME=/tmp
 WORKDIR /src

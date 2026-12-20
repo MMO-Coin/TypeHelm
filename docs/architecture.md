@@ -68,8 +68,8 @@ program.so + program.build.json (manifest: versions, sha256 of sources and binar
 | `src/testing.ts` | `typehelm/testing`: LiteSVM test helpers for projects (accounts by name from the IDL, plain values). |
 | `src/tools/onchain.ts` | `typehelm verify --address`: a deployed program's ELF, authority and deploy slot under loader v2, v3 or v4. |
 | `src/tools/profile.ts` | Turns `--profile` logs into compute units per source line. |
-| `src/tools/docker.ts` | `build --docker` / `verify --docker`: the TypeSOL version and its release record (the package's, a file, or fetched from the repository), the image from `docker/Dockerfile` (built when missing), the locked-down container run, the container's identity in the manifest. |
-| `docker/Dockerfile` | The pinned build environment (linux/amd64, platform-tools v1.52, a recorded TypeSOL tarball); shipped in the package with `releases/`. |
+| `src/tools/docker.ts` | Selects native TypeHelm or a historical compiler, hashes the build inputs and runs the container with read-only sources. |
+| `docker/Dockerfile` | Native TypeHelm on linux/amd64 with pinned TypeScript and platform-tools v1.52. Historical builds use `docker/Dockerfile.typesol`. |
 | `src/bin.ts` | The `typehelm` command: checks the Node.js version (`src/node-version.ts`, no imports) before it loads `src/cli.ts`. |
 | `src/cli.ts` | Command parsing. Every command has strict options, `--help`, and exit codes 0 (success), 1 (failure), 2 (usage error) and 3 (verify mismatch). |
 

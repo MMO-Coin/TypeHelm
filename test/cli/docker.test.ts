@@ -1,7 +1,7 @@
 // `build --docker` and `verify --docker`. Without Docker: the Dockerfile pins every input, the package ships it and
 // the release records, the TypeSOL version is chosen as documented, and a missing Docker, a stopped daemon or a failed
 // image build is an error that builds nothing (never a local build instead), shown with fake `docker` commands.
-// With Docker (TYPESOL_DOCKER_TESTS=1, kept out of the normal suite and CI: the first image build downloads about
+// With Docker (TYPEHELM_DOCKER_TESTS=1, kept out of the normal suite and CI: the first image build downloads about
 // 750 MB and takes minutes): counter built in the container and locally gives the same bytes, and `verify --docker`
 // matches a .so and rejects a changed one.
 import { spawnSync } from "node:child_process";
@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { COMPILER_VERSION, TESTED_TOOLCHAIN } from "../../src/compiler/index.ts";
+import { setting } from "../../src/environment.ts";
 import { dockerCheck } from "../../src/tools/doctor.ts";
 import {
   chooseTypesolVersion,
@@ -22,10 +23,12 @@ import {
   dockerfileInputs,
   dockerStatus,
   ensureImage,
+  ensureTypeHelmImage,
   findReleaseRecord,
   type FetchText,
   imageLabels,
   lockedVersions,
+  nativeInputs,
   recordedVersions,
   RELEASES_URL,
   releaseRecord,
@@ -35,7 +38,8 @@ import { lockProblems } from "../../scripts/release-check.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const CLI = path.join(ROOT, "dist/cli.js");
-const DOCKERFILE = readFileSync(path.join(ROOT, "docker/Dockerfile"), "utf8");
+const NATIVE = readFileSync(path.join(ROOT, "docker/Dockerfile"), "utf8");
+const DOCKERFILE = readFileSync(path.join(ROOT, "docker/Dockerfile.typesol"), "utf8");
 const dirs: string[] = [];
 const tmp = () => {
   const d = realpathSync(mkdtempSync(path.join(os.tmpdir(), "typesol-docker-")));
@@ -71,6 +75,41 @@ function script(name: string) {
 }
 
 describe("the build container's recipe", () => {
+  it("pins the native compiler and its runtime without collecting project files or installing TypeSOL", () => {
+    const { files, compiler, checksums, lock } = nativeInputs();
+    expect(compiler.version).toBe(COMPILER_VERSION);
+    expect(compiler.sha256).toBe(createHash("sha256").update(checksums).digest("hex"));
+    expect([...files.keys()]).toEqual(
+      expect.arrayContaining(["dist/compiler/index.js", "dist/tools/clientgen.js", "lib/typesol.d.ts", "runtime/typesol_rt.h"]),
+    );
+    for (const file of files.keys()) expect(file).toMatch(/^(dist\/.*\.js|runtime\/[^/]+|lib\/typesol\.d\.ts|package\.json|LICENSE|NOTICE)$/);
+    expect(JSON.parse(files.get("package.json")!.toString()).name).toBe("@typehelm/cli");
+    expect(lockProblems(lock.toString(), { typescript: ts.version }), "native dependency lock").toEqual([]);
+    expect(dockerfileInputs(NATIVE)).toEqual(dockerfileInputs(DOCKERFILE));
+    expect(NATIVE).toContain("sha256sum -c compiler.sha256");
+    expect(NATIVE).toContain("npm ci --ignore-scripts");
+    expect(NATIVE).not.toMatch(/@typesol\/cli|npm pack|imports\.mjs/);
+  });
+
+  it("refuses a cached native image with a different compiler, recipe or lock", () => {
+    const { compiler, deps } = nativeInputs();
+    const labels = {
+      "org.typehelm.compiler.sha256": compiler.sha256,
+      "org.typehelm.deps.sha256": deps.sha256,
+      "org.typehelm.dockerfile.sha256": createHash("sha256").update(NATIVE).digest("hex"),
+    };
+    const saved = process.env.PATH;
+    try {
+      for (const key of Object.keys(labels)) {
+        const stale = JSON.stringify({ ...labels, [key]: "stale" });
+        process.env.PATH = fakeDocker(`case "$1" in version) echo "29.0.0 linux/amd64";; image) echo 'sha256:feed linux/amd64 ${stale}';; *) exit 9;; esac`);
+        expect(() => ensureTypeHelmImage()).toThrow(`unexpected TypeHelm labels: ${key}`);
+      }
+    } finally {
+      process.env.PATH = saved;
+    }
+  });
+
   it("maps imports without editing program data and detects a source changed during a build", async () => {
     const { prepare } = await import(pathToFileURL(script("imports.mjs")).href);
     const root = tmp();
@@ -374,6 +413,10 @@ describe("--docker without a working Docker", () => {
     expect(existsSync(path.join(dir, "target"))).toBe(false); // no local build in its place, not even a keypair
 
     const failing = fakeDocker('case "$1" in version) echo "29.0.0 linux/amd64";; image) exit 1;; build) echo "pull failed" >&2; exit 17;; esac');
+    const native = run(["build", "counter.ts", "--docker"], dir, { PATH: failing });
+    expect(native.status).toBe(1);
+    expect(native.stderr).toMatch(/docker build of typehelm-build:.* failed \(exit 17/);
+    expect(native.stderr).not.toContain("typesol-build:");
     // A recorded version: the record is the package's, nothing is fetched.
     const broken = run(["build", "counter.ts", "--docker", "--typesol-version", recordedVersions().at(-1)!], dir, { PATH: failing });
     expect(broken.status).toBe(1);
@@ -405,16 +448,56 @@ describe("--docker without a working Docker", () => {
 });
 
 // Opt-in: the image build needs the network the first time, and an emulated linux/amd64 on arm64 machines.
-const wanted = process.env.TYPESOL_DOCKER_TESTS === "1";
+const wanted = setting("DOCKER_TESTS") === "1";
 const docker = wanted ? dockerStatus() : undefined;
-const reason = !wanted ? "set TYPESOL_DOCKER_TESTS=1 to run" : docker && !docker.ok ? `Docker is unavailable: ${docker.reason}` : "";
+const reason = !wanted ? "set TYPEHELM_DOCKER_TESTS=1 to run" : docker && !docker.ok ? `Docker is unavailable: ${docker.reason}` : "";
 // The container holds a released TypeSOL; the local side compares only when this checkout is that release.
 const version = recordedVersions().includes(COMPILER_VERSION) ? COMPILER_VERSION : recordedVersions().at(-1)!;
 
 describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`, () => {
   beforeAll(() => {
+    ensureTypeHelmImage();
     ensureImage(version); // built once (minutes), reused after
   }, 3_600_000);
+
+  it.each(["typehelm", "typesol"] as const)("uses native TypeHelm by default for %s imports, including verification", (module) => {
+    const dir = counter(module);
+    const source = sha256(path.join(dir, "counter.ts"));
+    const build = run(["build", "counter.ts", "--docker", "--quiet"], dir);
+    expect(build.status, build.stderr).toBe(0);
+    expect(build.stdout).toContain("container typehelm-build:");
+    const file = path.join(dir, "target/counter.build.json");
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    const { compiler, deps } = nativeInputs();
+    expect(manifest).toMatchObject({
+      compilerPackage: "@typehelm/cli",
+      compiler: COMPILER_VERSION,
+      sources: { "counter.ts": source },
+      container: { typehelm: compiler, dockerfile: createHash("sha256").update(NATIVE).digest("hex"), deps },
+    });
+    expect(manifest.container.typesol).toBeUndefined();
+    expect(manifest.typehelmImports).toBeUndefined();
+    expect(sha256(path.join(dir, "counter.ts"))).toBe(source);
+    const local = run(["build", "counter.ts", "--out", "local", "--program-id", "target/counter-keypair.json", "--quiet"], dir);
+    expect(local.status, local.stderr).toBe(0);
+    for (const name of ["counter.so", "counter.c", "counter.json", "counter.client.ts"])
+      expect(sha256(path.join(dir, "target", name)), name).toBe(sha256(path.join(dir, "local", name)));
+    const args = ["verify", "counter.ts", "target/counter.so", "--docker"];
+    const verified = run(args, dir);
+    expect(verified.status, verified.stderr).toBe(0);
+    expect(verified.stdout).toContain(compiler.sha256);
+    expect(verified.stdout).toContain("repeat     typehelm verify counter.ts target/counter.so --docker");
+    expect(verified.stdout).not.toContain("--typesol-version");
+    manifest.container.typehelm.sha256 = "0".repeat(64);
+    writeFileSync(file, JSON.stringify(manifest));
+    expect(run(args, dir).stderr).toContain("differs from the deployed manifest");
+    const changed = readFileSync(path.join(dir, "target/counter.so"));
+    changed[0x200] ^= 0xff;
+    writeFileSync(path.join(dir, "changed.so"), changed);
+    const mismatch = run(["verify", "counter.ts", "changed.so", "--docker"], dir);
+    expect(mismatch.status).toBe(3);
+    expect(mismatch.stdout).toContain(`TypeHelm ${COMPILER_VERSION}`);
+  });
 
   it.each(["typehelm", "typesol"] as const)("builds the %s counter to the same bytes locally and in Docker", (module) => {
     const dir = counter(module);
@@ -450,18 +533,22 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
     if (module === "typehelm") expect(sha256(path.join(dir, "docker/counter.client.ts"))).toBe(sha256(path.join(dir, "local/counter.client.ts")));
   });
 
-  it("maps only module specifiers in a mixed program and records both sets of hashes", () => {
+  it.each([false, true])("supports mixed programs and records mapped hashes only for legacy images (legacy=%s)", (legacy) => {
     const dir = tmp();
     const entry = path.join(dir, "counter.ts");
     const helper = path.join(dir, "math.ts");
     writeFileSync(entry, `import { type u64 } from "typesol";\nimport { twice } from "./math.js";\nexport function double(n: u64): u64 { return twice(n); }\n`);
     const text = `// from "typehelm"\nimport { type u64 } from 'typehelm';\nexport function twice(n: u64): u64 { return n + n; }\n`;
     writeFileSync(helper, text);
-    const result = run(["build", "counter.ts", "--docker", "--quiet"], dir);
+    const result = run(["build", "counter.ts", "--docker", "--quiet", ...(legacy ? ["--typesol-version", version] : [])], dir);
     expect(result.status, result.stderr).toBe(0);
     const manifest = JSON.parse(readFileSync(path.join(dir, "target/counter.build.json"), "utf8"));
     expect(manifest.sources).toMatchObject({ "counter.ts": sha256(entry), "math.ts": sha256(helper) });
-    expect(manifest.typehelmImports).toEqual({ "math.ts": createHash("sha256").update(text.replace("'typehelm'", "'typesol'")).digest("hex") });
+    if (legacy) expect(manifest.typehelmImports).toEqual({ "math.ts": createHash("sha256").update(text.replace("'typehelm'", "'typesol'")).digest("hex") });
+    else {
+      expect(manifest.compilerPackage).toBe("@typehelm/cli");
+      expect(manifest.typehelmImports).toBeUndefined();
+    }
     expect(readFileSync(helper, "utf8")).toBe(text);
     expect(JSON.parse(readFileSync(path.join(dir, "target/counter.json"), "utf8")).metadata.description).toBe("Built with TypeHelm");
   });

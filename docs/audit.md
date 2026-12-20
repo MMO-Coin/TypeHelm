@@ -37,10 +37,8 @@ Linux x86_64 packages lays out differently, made a program with 128-bit or signe
 each. From 0.45.0 on the builtins are TypeSOL's own C, compiled with the program, and the programs measured build to
 the same bytes on the three hosts (measured with 0.45.0: the 76 programs then in the sources for SBPF v0, 14 for v1
 and v2;
-[stability.md](stability.md#what-builds-the-same-bytes-where)). The reference environment for binaries is the
-`--docker` build container (`docker/Dockerfile`, linux/amd64; base images by digest, release files by sha256, the
-TypeSOL tarball by its release record and its npm dependencies by a lock whose every integrity `npm ci` checks), which
-`typehelm verify --docker` rebuilds in.
+[stability.md](stability.md#what-builds-the-same-bytes-where)). The reference environment for these historical binaries used the upstream TypeSOL compiler.
+Current Docker builds use TypeHelm by default. See the [compiler selection rules](cli.md#build---docker-and-verify---docker).
 
 ## What to check
 

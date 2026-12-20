@@ -46,12 +46,9 @@ Meant to stay as they are; a change before 1.0 would be a breaking change listed
 - **A build says what made it.** `<name>.build.json` records the TypeHelm, TypeScript, clang and platform-tools versions,
   the host, the SBPF version and the sha256 of every source and of the binary. `typehelm verify` uses it to say, on a
   mismatch, whether the toolchains differ. A program on chain records none of this: keep the file with the deployment.
-- **A deployed program anyone can rebuild.** `typehelm build --docker` builds in a container made from
-  `docker/Dockerfile` (in the package), whose inputs are all pinned: base images by digest, the Agave and
-  platform-tools release files by sha256, the TypeSOL tarball by its `releases/<version>.json`. `typesol verify
-  --docker` rebuilds there and says what it verified. The image is built locally from those inputs; no image is
-  published, and the result is not registered with any external verified-build registry
-  ([docs/mainnet.md](mainnet.md#6-verify)).
+- **Docker builds.** `typehelm build --docker` records the native TypeHelm compiler digest, Dockerfile
+  and dependency lock. Keep the exact compiler checkout to [verify the build](mainnet.md#6-verify).
+  Historical TypeSOL builds use the legacy image and the original release record.
 - **Fixes come as patches of the latest minor.** From 0.44.0 on, a release that only fixes soundness or security
   defects is a patch (0.44.1, …) with no new language surface, and its notes carry the binary diff against the
   previous release ([SECURITY.md](../SECURITY.md#fix-releases)). Older minors are not maintained.
