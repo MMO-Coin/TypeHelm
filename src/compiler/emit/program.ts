@@ -29,7 +29,16 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   const directV3 = !!opts.sbpfV3 && !opts.profile && model.constants.get("SBPF_V3_DIRECT")?.value === true;
   const only = model.instructions[0],
     first = only?.accounts[0];
-  const earlySigner = directV3 && model.instructions.length === 1 && !only.fallback && first?.kind.kind === "signer" && !first.optional && !first.group;
+  // With compact errors, keeping the check in the handler produces a
+  // smaller dispatch path. Both paths check the count before the signature.
+  const earlySigner =
+    directV3 &&
+    model.constants.get("COMPACT_ERRORS")?.value !== true &&
+    model.instructions.length === 1 &&
+    !only.fallback &&
+    first?.kind.kind === "signer" &&
+    !first.optional &&
+    !first.group;
   opts = { ...opts, directV3, earlySigner, mathScales: math ? new Set() : undefined };
   model.ownerCache = makesNativeViews(model);
 

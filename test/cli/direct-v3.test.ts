@@ -66,9 +66,14 @@ export function calc(x:u64,y:u64):u64 {
       fixture(async (file, dir) => {
         const programId = (await generateKeyPairSigner()).address;
         const source = imports + "export function inc(a:Signer,b:Signer,v:u64):u64 {return v+1n;}";
-        for (const flags of [math, math + direct]) {
+        const compact = math + "const COMPACT_ERRORS = true;\n";
+        let compactBinary: string | undefined;
+        for (const flags of [math, math + direct, compact, compact + direct]) {
           writeFileSync(file, source + flags);
           const out = build(file, dir, programId, { sbpf: "v3" });
+          if (flags === compact) compactBinary = out.manifest.binary;
+          if (flags === compact + direct) expect(out.manifest.binary).toBe(compactBinary);
+          expect(out.c.includes("ts_check_signer(params.ka[0])")).toBe(flags === math + direct);
           const svm = new LiteSVM();
           svm.addProgramFromFile(programId, out.soPath);
           const idl = out.idl as unknown as Idl;
