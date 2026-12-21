@@ -140,11 +140,15 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
     "SBPF_V3_CLAIM",
     "SBPF_V3_OPS",
     "SBPF_V3_SETTLE",
+    "SBPF_V3_PACK",
     "SBPF_V3_RAW",
   ]) {
     const flag = model.constants.get(name);
     if (flag && typeof flag.value !== "boolean") reporter.error(analysis.sourceFile, `${name} must be true or false`);
   }
+  const hot = model.constants.get("SBPF_V3_HOT");
+  if (model.constants.get("SBPF_V3_PACK")?.value === true && hot && (typeof hot.value !== "bigint" || hot.value < 0n || hot.value > 0x7fffffffn))
+    reporter.error(analysis.sourceFile, "SBPF_V3_HOT must be a selector from 0 to 2147483647");
   if (model.constants.get("OPTIMIZE_CU")?.value === true) {
     out.push("#define TS_OPTIMIZE_CU 1");
     if (model.instructions.length === 1 && model.instructions[0]!.accounts.length === 1) out.push("#define TS_SINGLE_ACCOUNT 1");

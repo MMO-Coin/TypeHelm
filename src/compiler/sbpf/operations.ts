@@ -219,11 +219,12 @@ function plan(code: Instruction[], start: number, end: number, input: number, wi
 // A raw input starts in r1. Leaf arms can keep it there, while an arm
 // that calls out needs the usual callee-saved copy. Require the selector
 // and header to leave both registers intact all the way to each arm.
-function delayCopy(code: Instruction[], start: number, arms: [number, number][], drop: Set<number>) {
+function delayCopy(code: Instruction[], start: number, arms: [number, number][], drop: Set<number>, pack: boolean) {
   const save = new Set<number>();
   const copy = code.findIndex((i) => i.op === MOV && i.dst === 6 && i.src === 1);
   if (copy < 0 || copy >= start || arms.at(-1)?.[1] !== code.length - 1) return;
   const swap = new Set<number>();
+  const guards: [Instruction, Instruction, number][] = [];
   let pos = copy + 1;
   for (const [a, b] of arms) {
     for (; pos < a; pos++) {
@@ -242,19 +243,57 @@ function delayCopy(code: Instruction[], start: number, arms: [number, number][],
       let mask = i.op === JA ? 0 : (live[p + 1] ?? 0);
       if (i.target !== undefined) mask |= live[i.target];
       if (!drop.has(p)) {
+        if (pack && i.op === CALL) mask |= 0x3f;
         if (writes(i.op)) mask &= ~(1 << i.dst);
         if (readsDst(i.op)) mask |= 1 << i.dst;
         if (readsSrc(i.op)) mask |= 1 << i.src;
       }
       live[p] = mask;
     }
-    if (calls) save.add(a);
-    else {
+    if (calls) {
+      // Keep the input in r1 through straight-line validation. Unbound
+      // failure edges exit the program. Stop before a branch can skip
+      // the save, either register changes, or a call consumes r1.
+      let at = a;
+      while (pack && at < b) {
+        const i = code[at];
+        if (i.target !== undefined || i.op === CALL || i.op === JA) break;
+        if (!drop.has(at)) {
+          // A wide bound can temporarily occupy r1 even when the
+          // comparison is its only use. Choose a dead scratch register
+          // and defer rewriting until every arm has been checked.
+          if (i.op === WIDE && i.dst === 1 && at + 2 <= b && !drop.has(at + 1)) {
+            const guard = code[at + 1];
+            const free = [2, 3, 4, 5, 7, 8, 9].find((r) => !(live[at] & (1 << r)));
+            if (
+              free !== undefined &&
+              jump(guard.op) &&
+              guard.target === undefined &&
+              readsSrc(guard.op) &&
+              guard.src === 1 &&
+              guard.dst !== 1 &&
+              guard.dst !== 6 &&
+              !(live[at + 2] & 2)
+            ) {
+              guards.push([i, guard, free]);
+              at += 2;
+              continue;
+            }
+          }
+          if (writes(i.op) && (i.dst === 1 || i.dst === 6)) break;
+          if ((readsSrc(i.op) && i.src === 1) || (readsDst(i.op) && i.dst === 1)) break;
+          swap.add(at);
+        }
+        at++;
+      }
+      save.add(at);
+    } else {
       if (live[a] & 2) return;
       for (let p = a; p <= b; p++) swap.add(p);
     }
   }
   if (save.size === arms.length) return;
+  for (const [literal, guard, reg] of guards) literal.dst = guard.src = reg;
   drop.add(copy);
   const rename = (r: number) => (r === 1 ? 6 : r === 6 ? 1 : r);
   for (const p of swap) {
@@ -267,7 +306,7 @@ function delayCopy(code: Instruction[], start: number, arms: [number, number][],
 
 // A branch may enter a dispatch arm after its selector comparisons.
 // Only color a closed suffix with no external entry past its first slot.
-export function optimizeOperations(code: Instruction[], start: number, input: number) {
+export function optimizeOperations(code: Instruction[], start: number, input: number, pack = false) {
   if (code.some((i, p) => p >= start && ((i.op === CALL && i.src === 0 && i.imm !== (0xa226d3eb | 0)) || (i.target !== undefined && i.target <= p)))) return;
   const drop = new Set<number>();
   const arms: [number, number][] = [];
@@ -297,7 +336,7 @@ export function optimizeOperations(code: Instruction[], start: number, input: nu
         else drop.add(k);
       }
   }
-  const delayed = input ? delayCopy(code, start, arms, drop) : undefined;
+  const delayed = input ? delayCopy(code, start, arms, drop, pack) : undefined;
   const position: number[] = [];
   let count = 0;
   for (const [p, i] of code.slice().entries()) {

@@ -3,13 +3,16 @@ import { CALL, EXIT, IMM, JA, MOV, WIDE, readsDst, readsSrc, writes, type Instru
 // This pass runs on the direct emitter's acyclic body, before arithmetic
 // subroutines and error exits are appended. Only compiler-private words can
 // become registers. Account pointers, CPI buffers and return data stay put.
-export function liveRegisters(code: Instruction[], start: number) {
+export function liveRegisters(code: Instruction[], start: number, pack = false) {
   const live = new Uint16Array(code.length + 1);
   const busy = new Uint16Array(code.length);
   for (let p = code.length - 1; p >= start; p--) {
     const i = code[p];
     const after = (i.op === EXIT || i.op === JA ? 0 : live[p + 1]) | (i.target === undefined ? 0 : live[i.target]);
-    const uses = i.op === CALL ? 0x3f : i.op === EXIT ? 1 : (readsDst(i.op) ? 1 << i.dst : 0) | (readsSrc(i.op) ? 1 << i.src : 0);
+    // A CPI takes r1..r5 and returns r0. Internal math routines may
+    // also read r0, so keep their full input mask.
+    const args = pack && i.src === 0 && i.imm === (0xa22b9c85 | 0) ? 0x3e : 0x3f;
+    const uses = i.op === CALL ? args : i.op === EXIT ? 1 : (readsDst(i.op) ? 1 << i.dst : 0) | (readsSrc(i.op) ? 1 << i.src : 0);
     const defs = i.op === CALL ? 0x3f : writes(i.op) ? 1 << i.dst : 0;
     live[p] = uses | (after & ~defs);
     busy[p] = after | defs;
@@ -17,7 +20,7 @@ export function liveRegisters(code: Instruction[], start: number) {
   return { live, busy };
 }
 
-export function promote(code: Instruction[], start: number, words: Set<number>) {
+export function promote(code: Instruction[], start: number, words: Set<number>, pack = false, foldedInput = false) {
   // A canonical PDA search has a back edge. Optimize only the acyclic
   // suffix, provided no branch enters the middle of it. Earlier slots
   // may already have a value at entry and must retain their addresses.
@@ -41,7 +44,9 @@ export function promote(code: Instruction[], start: number, words: Set<number>) 
       list.push(p);
     }
   }
-  const { busy } = liveRegisters(code, start);
+  const { busy } = liveRegisters(code, start, pack);
+  // With raw argument offsets folded into r6, r7 is free across calls.
+  const candidates = pack && foldedInput ? [9, 8, 7, 6, 5, 4, 3, 2, 1, 0] : [9, 8, 6, 5, 4, 3, 2, 1, 0];
   // Prefer frequently read locals with short lifetimes. A register is
   // available only if every successor can keep it until the next definition.
   const weight = (r: number[]) => r.length / Math.sqrt(1 + r[r.length - 1] - r[0]);
@@ -67,7 +72,7 @@ export function promote(code: Instruction[], start: number, words: Set<number>) 
       }
     }
     if (needed[first] || !points.length) continue;
-    const r = [9, 8, 6, 5, 4, 3, 2, 1, 0].find((x) => !(blocked & (1 << x)));
+    const r = candidates.find((x) => !(blocked & (1 << x)));
     if (r === undefined) continue;
     for (const p of points) busy[p] |= 1 << r;
     for (const p of positions) {
@@ -77,12 +82,12 @@ export function promote(code: Instruction[], start: number, words: Set<number>) 
       else Object.assign(i, { op: i.op === 0x7a ? IMM : MOV, dst: r, off: 0 });
     }
   }
-  eliminateCopies(code, start);
+  eliminateCopies(code, start, pack);
 }
 
 // A non-destructive use of a copy can read the original register until
 // either value changes. Never carry a copy across a join or a call.
-function eliminateCopies(code: Instruction[], start: number) {
+function eliminateCopies(code: Instruction[], start: number, pack: boolean) {
   const labels = new Set(code.map((i) => i.target));
   const same = new Map<number, number>();
   for (let p = start; p < code.length; p++) {
@@ -95,7 +100,7 @@ function eliminateCopies(code: Instruction[], start: number) {
       if (i.op === MOV) same.set(i.dst, i.src);
     }
   }
-  const { live } = liveRegisters(code, start);
+  const { live } = liveRegisters(code, start, pack);
   const index = new Map<number, number>();
   let n = start;
   for (let p = start; p < code.length; p++) {

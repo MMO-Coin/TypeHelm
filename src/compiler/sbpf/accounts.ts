@@ -8,7 +8,7 @@ import { IMM, JA, MOV, type Instruction } from "./isa.js";
 const TOKEN = Buffer.from("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9", "hex");
 const TOKEN22 = Buffer.from("06ddf6e1ee758fde18425dbce46ccddab61afc4d83b90d27febdf928d8a18bfc", "hex");
 
-export function accounts(a: Assembler, model: ProgramModel, division = false, settlement = false) {
+export function accounts(a: Assembler, model: ProgramModel, division = false, settlement = false, pack = false) {
   const { ins, bind, literal, fail, ptr, reserve, code } = a;
   const ix = model.instructions[0],
     count = ix.accounts.length,
@@ -51,6 +51,9 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   // On multi-account settlement paths keep the key address in the
   // account table. Both the exact walk and duplicate walk use this origin.
   const bias = settlement && abi && distinct && !raw ? 8 : 0;
+  // A matching four-byte prefix proves uniqueness and writability together.
+  // Any other flag combination restarts the walk before validation.
+  const packed = (p: AccountParam) => pack && bias && p.index > 0 && isWritable(p.kind) && (p.kind.kind === "token" || p.kind.kind === "account");
   const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
   function signer(base: number, offset: number) {
     ins(0x71, 0, base, 0, offset);
@@ -76,8 +79,8 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
       ins(MOV, cursor, 6);
       for (const [i, p] of ix.accounts.entries()) {
         if (i) {
-          ins(0x71, 3, cursor, 0, -bias);
-          slow.push(ins(0x55, 3, 0, 255));
+          ins(packed(p) ? 0x61 : 0x71, 3, cursor, 0, -bias);
+          slow.push(ins(0x55, 3, 0, packed(p) ? 0x100ff : 255));
           ins(0x7b, 10, cursor, 0, table + 8 * i);
         }
         const k = p.kind;
@@ -263,23 +266,29 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   function exactRecords() {
     return abi ? ins(0x25, 9, 0, limit) : ins(0x15, 9, 0, 256);
   }
-  function token() {
+  const unusual: { edge: Instruction; index: number }[] = [];
+  function token(lengthMismatch?: Instruction) {
     const other = classicMismatch(40);
     // The fast walk already observed each exact length. A duplicate,
     // extension or extra account uses the normal checks in source order.
-    const sized = fusion && distinct ? exactRecords() : undefined;
-    ins(0x79, 0, 1, 0, 80 - bias);
-    fail(ins(0x55, 0, 0, 165), 3003, "not an initialized token account");
-    if (sized) {
-      bind(sized);
+    if (lengthMismatch) {
+      unusual.push({ edge: lengthMismatch, index: deferred.length });
       deferred.push({ edges: other, resume: code.length });
     } else {
-      const classic = ins(JA);
-      bind(...other);
-      ins(IMM, 5, 0, otherOwners.length);
-      const edge = ins(JA);
-      otherOwners.push({ edge, resume: code.length });
-      bind(classic);
+      const sized = fusion && distinct ? exactRecords() : undefined;
+      ins(0x79, 0, 1, 0, 80 - bias);
+      fail(ins(0x55, 0, 0, 165), 3003, "not an initialized token account");
+      if (sized) {
+        bind(sized);
+        deferred.push({ edges: other, resume: code.length });
+      } else {
+        const classic = ins(JA);
+        bind(...other);
+        ins(IMM, 5, 0, otherOwners.length);
+        const edge = ins(JA);
+        otherOwners.push({ edge, resume: code.length });
+        bind(classic);
+      }
     }
     ins(0x71, 0, 1, 0, 88 + 108 - bias);
     fail(ins(0x15, 0), 3003, "not an initialized token account");
@@ -293,6 +302,20 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
       bind(...edges);
       ins(IMM, 5, 0, otherOwners.length);
       otherOwners.push({ edge: ins(JA), resume });
+    }
+    if (unusual.length) {
+      // On the general walk a nonstandard length still needs the original
+      // owner error before the length error. r5 selects the token resume.
+      const tests: Instruction[] = [];
+      for (const { edge, index } of unusual) {
+        bind(edge);
+        ins(IMM, 5, 0, index);
+        tests.push(ins(JA));
+      }
+      bind(...tests);
+      const alternative = different(40, TOKEN);
+      fail(ins(JA), 3003, "not an initialized token account");
+      bind(...alternative);
     }
     bind(...otherOwners.map((o) => o.edge));
     const wrong = different(40, TOKEN22);
@@ -323,9 +346,18 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
       ins(0x71, 2, base, 0, 1 - bias);
       fail(ins(0x15, 2), 3010, "account must sign");
     }
+    const validated = packed(p) ? exactRecords() : undefined;
+    let lengthMismatch: Instruction | undefined;
     if (isWritable(k)) {
       ins(0x71, 0, base, 0, 2 - bias);
       fail(ins(0x15, 0), 2000, "account must be writable (mut)");
+    }
+    if (validated) {
+      if (k.kind === "token") {
+        ins(0x79, 0, 1, 0, 80 - bias);
+        lengthMismatch = ins(0x55, 0, 0, 165);
+      }
+      bind(validated);
     }
     if (k.kind === "account") {
       const s = k.struct;
@@ -368,7 +400,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
         literal(3, disc);
         fail(ins(0x5d, 2, 3), 3002, "account discriminator mismatch");
       }
-    } else if (k.kind === "token" && !k.init) token();
+    } else if (k.kind === "token" && !k.init) token(lengthMismatch);
     else if (k.kind === "system" || (k.kind === "tokenProgram" && k.flavor === "token")) {
       for (const b of k.kind === "system" ? different(8, Buffer.alloc(32)) : classicMismatch(8)) fail(b, 3008, "unexpected program address");
     } else check(k.kind === "signer" || (k.kind === "info" && !k.systemOwned));
@@ -398,6 +430,6 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     ins(JA).target = resume;
     checkOtherOwners();
   }
-  return { named, record, fields, table, finish, rawOffset, bias };
+  return { named, record, fields, table, finish, rawOffset, bias, pack };
 }
 export type Accounts = ReturnType<typeof accounts>;

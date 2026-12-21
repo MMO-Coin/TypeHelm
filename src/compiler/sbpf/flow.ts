@@ -53,12 +53,13 @@ function lower(model: ProgramModel) {
   const claim = division && model.constants.get("SBPF_V3_CLAIM")?.value === true;
   const operations = claim && model.constants.get("SBPF_V3_OPS")?.value === true;
   const settlement = operations && model.constants.get("SBPF_V3_SETTLE")?.value === true;
+  const pack = settlement && model.constants.get("SBPF_V3_PACK")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
-  const ac = accounts(a, model, division, settlement);
+  const ac = accounts(a, model, division, settlement, pack);
   const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations);
   const bodyStart = a.code.length;
   let searches = 0;
@@ -571,6 +572,8 @@ function lower(model: ProgramModel) {
         unsignedLiteral(r.right) <= 0x7fffffffn
       ) {
         expr(l.left, 0);
+        // Test the live operand in place so later uses can keep its register.
+        if (pack && !truth) return [ins(0x15, 0), ins(0x25, 0, 0, Number(unsignedLiteral(r.right)))];
         ins(0x07, 0, 0, -1);
         return [ins(truth ? 0xa5 : 0x35, 0, 0, Number(unsignedLiteral(r.right)))];
       }
@@ -779,6 +782,13 @@ function lower(model: ProgramModel) {
         a.code.length = start + 1;
       }
     }
+    // An explicitly preferred interior singleton can be pulled out of
+    // the tree. Equality proves the bounds. The two outer arms retain
+    // both error guards, and no code is duplicated.
+    const hint = pack && outputs.length ? model.constants.get("SBPF_V3_HOT")?.value : undefined;
+    const hot = typeof hint === "bigint" ? arms.findIndex((arm) => arm.lo === arm.hi && BigInt(arm.lo) === hint) : -1;
+    const balance = pack && ac.rawOffset && outputs.length && lower && upper && hot < 0;
+    let leftEnd = 0;
     function emit(lo: number, hi: number) {
       if (hi - lo === 1) {
         const arm = arms[lo];
@@ -807,7 +817,15 @@ function lower(model: ProgramModel) {
       const half = 2 ** (Math.ceil(Math.log2(width)) - 1);
       // Break a three-way tie in source interval order. The first
       // interval takes one test and the other two take two each.
-      const mid = settlement && outputs.length && width === 3 ? lo + 1 : abi ? lo + Math.min(half, width - Math.ceil(half / 2)) : (lo + hi) >> 1;
+      let mid = settlement && outputs.length && width === 3 ? lo + 1 : abi ? lo + Math.min(half, width - Math.ceil(half / 2)) : (lo + hi) >> 1;
+      // Count the lower error as a leaf when the left subtree is
+      // full. Split interior ties to the left and keep the right edge
+      // short for the upper bound.
+      if (balance) {
+        if (lo === 0 && width >= 8 && width === half * 2) mid = half - 1;
+        else if (lo > 0 && hi <= leftEnd) mid = lo + (width === 3 ? 2 : Math.floor(width / 2));
+        if (lo === 0 && hi === arms.length) leftEnd = mid;
+      }
       // In the leftmost pair, a matching first selector proves the lower
       // bound. Only the second leaf needs to reject a value below it.
       if (settlement && lower && lo === 0 && width === 2 && arms.length > 2 && arms[0].lo === arms[0].hi) {
@@ -824,6 +842,12 @@ function lower(model: ProgramModel) {
       emit(lo, mid);
       bind(right);
       emit(mid, hi);
+    }
+    if (!first && hot > 0 && hot < arms.length - 1) {
+      const rest = ins(0x55, 0, 0, arms[hot].lo);
+      emit(hot, hot + 1);
+      bind(rest);
+      arms = arms.filter((_, i) => i !== hot);
     }
     if (first) {
       const rest = ins(0x55, 0, 0, arms[0].lo);
@@ -927,8 +951,9 @@ function lower(model: ProgramModel) {
       if (!wrap || !literalIs(wrap.right, 1n) || !excess || !named(excess.left, x.text) || !limit || !literalIs(limit.left, MAX) || !named(limit.right, y.text))
         return false;
     }
-    expr(x, 0);
-    expr(y, 1);
+    // Use the last addend as the destructive operand when the first is also an output.
+    expr(pack ? y : x, 0);
+    expr(pack ? x : y, 1);
     ins(0x0f, 0, 1);
     if (clamp) {
       const ok = ins(0x3d, 0, 1);
@@ -1063,8 +1088,8 @@ function lower(model: ProgramModel) {
       } else if (((i.op === 0x79 || i.op === 0x71) && i.src === 6) || ((i.op === 0x7a || i.op === 0x7b) && i.dst === 6)) i.off += 8;
     }
   }
-  if (fusion) promote(a.code, bodyStart, privateWords);
-  if (operations) optimizeOperations(a.code, bodyStart, ac.rawOffset);
+  if (fusion) promote(a.code, bodyStart, privateWords, pack, !!ac.rawOffset);
+  if (operations) optimizeOperations(a.code, bodyStart, ac.rawOffset, pack);
   if (settlement && !raw) optimizeSettlement(a.code, bodyStart);
   math.finish();
   ac.finish();

@@ -31,8 +31,8 @@ export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression, ca
     out = reserve(32),
     ignored = reserve();
   const parts = reserve((seeds.length + 3) * 16);
-  function slice(i: number, len: number) {
-    ins(0x7b, 10, 1, 0, parts + i * 16);
+  function slice(i: number, len: number, reg = 1) {
+    ins(0x7b, 10, reg, 0, parts + i * 16);
     ins(0x7a, 10, 0, len, parts + i * 16 + 8);
   }
   for (const [i, s] of seeds.entries()) {
@@ -40,7 +40,12 @@ export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression, ca
       ins(IMM, 1, 0, constant(s.bytes));
       slice(i, s.bytes.length);
     } else {
-      ac.record(ac.named(s.account), 1);
+      const account = ac.named(s.account);
+      if (ac.pack && ac.bias && !account.index) {
+        slice(i, 32, 6);
+        continue;
+      }
+      ac.record(account, 1);
       ptr(1, 1, 8 - ac.bias);
       slice(i, 32);
     }
