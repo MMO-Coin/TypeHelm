@@ -1,4 +1,4 @@
-import { CALL, EXIT, IMM, JA, MOV, WIDE, readsDst, readsSrc, writes, type Instruction } from "./isa.js";
+import { CALL, EXIT, IMM, JA, MOV, WIDE, jump, readsDst, readsSrc, writes, type Instruction } from "./isa.js";
 
 // This pass runs on the direct emitter's acyclic body, before arithmetic
 // subroutines and error exits are appended. Only compiler-private words can
@@ -89,6 +89,31 @@ export function promote(code: Instruction[], start: number, words: Set<number>, 
 // either value changes. Never carry a copy across a join or a call.
 function eliminateCopies(code: Instruction[], start: number, pack: boolean) {
   const labels = new Set(code.map((i) => i.target));
+  if (pack && code.some((i) => i.op === CALL && i.src === 0 && i.imm === (0xa22b9c85 | 0))) {
+    const { live } = liveRegisters(code, start);
+    // The final CPI use of an account pointer can advance the pointer
+    // itself. Stop at every join, call or branch. The temporary must
+    // die here as well, before any other instruction reads its value.
+    for (let p = start; p < code.length; p++) {
+      const copy = code[p];
+      if (copy.op !== MOV || copy.src !== 6 || copy.dst !== 2 || live[p + 1] & (1 << 6)) continue;
+      let end = p + 1;
+      while (end < code.length && !labels.has(end)) {
+        const i = code[end];
+        if (i.op === CALL || i.op === EXIT || jump(i.op) || i.dst === 6 || i.src === 6) break;
+        if (writes(i.op) && i.dst === 2 && i.op !== 0x07) break;
+        end++;
+      }
+      if (live[end] & (1 << 2)) continue;
+      for (let j = p + 1; j < end; j++) {
+        const i = code[j];
+        if (i.dst === 2 && readsDst(i.op)) i.dst = 6;
+        if (i.src === 2 && readsSrc(i.op)) i.src = 6;
+      }
+      // Copy elimination below removes the identity and remaps jumps.
+      copy.dst = 6;
+    }
+  }
   const same = new Map<number, number>();
   for (let p = start; p < code.length; p++) {
     const i = code[p];

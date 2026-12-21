@@ -719,6 +719,51 @@ export function total(a:Mut<TokenAccount>,b:Mut<TokenAccount>):u64{return a.amou
     expect(customError(await run())).toBe(3007);
   });
 });
+describe("packed token validation", () => {
+  it.each([false, true])("resumes at the correct token on the general walk, legacy loader %s", async (legacy) => {
+    const d = await deploy(
+      `import {type AccountInfo,type Mut,type TokenAccount,type u64} from "typehelm";
+export function total(header:AccountInfo,a:Mut<TokenAccount>,b:Mut<TokenAccount>):u64{return a.amount+b.amount;}`,
+      pack + compact,
+      "direct",
+      legacy,
+    );
+    const header = await key(),
+      a = await key(),
+      b = await key();
+    d.set(header, Buffer.alloc(8));
+    const put = (address: Address, owner: Address, len: number, tag = 2) => {
+      const data = Buffer.alloc(len);
+      data.writeBigUInt64LE(address === a ? 11n : 13n, 64);
+      data[108] = 1;
+      if (len > 165) data[165] = tag;
+      d.set(address, data, owner);
+    };
+    const run = (writable = true, second = b) =>
+      send(d.svm, d.payer, [ix(d, "total", {}, [{ address: header }, { address: a, writable: true }, { address: second, writable }])]);
+    for (const len of [165, 180]) {
+      put(a, TOKEN_2022, len);
+      put(b, TOKEN_PROGRAM, 165);
+      expect(
+        Buffer.from(
+          expectOk(await run())
+            .returnData()
+            .data(),
+        ).readBigUInt64LE(),
+      ).toBe(24n);
+      put(b, TOKEN_2022, len);
+      expectOk(await run());
+      expect(customError(await run(true, a))).toBe(2040);
+      put(b, d.programId, 164);
+      expect(customError(await run(false))).toBe(2000);
+      expect(customError(await run())).toBe(3007);
+      put(b, TOKEN_PROGRAM, 180);
+      expect(customError(await run())).toBe(3003);
+      put(a, TOKEN_2022, 180, 1);
+      expect(customError(await run(false))).toBe(3003);
+    }
+  });
+});
 describe("bounded v3 dispatch", () => {
   it.each([
     dispatch,

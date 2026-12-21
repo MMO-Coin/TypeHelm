@@ -54,6 +54,10 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   // A matching four-byte prefix proves uniqueness and writability together.
   // Any other flag combination restarts the walk before validation.
   const packed = (p: AccountParam) => pack && bias && p.index > 0 && isWritable(p.kind) && (p.kind.kind === "token" || p.kind.kind === "account");
+  // Share one slow validator when every token has the same writable
+  // requirement. Mixed and read-only token lists use per-account checks.
+  const tokens = ix.accounts.filter((p) => p.kind.kind === "token");
+  const sharedTokens = tokens.length >= 2 && tokens.every(packed);
   const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
   function signer(base: number, offset: number) {
     ins(0x71, 0, base, 0, offset);
@@ -266,14 +270,17 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   function exactRecords() {
     return abi ? ins(0x25, 9, 0, limit) : ins(0x15, 9, 0, 256);
   }
-  const unusual: { edge: Instruction; index: number }[] = [];
-  function token(lengthMismatch?: Instruction) {
+  function token() {
+    if (sharedTokens && !cached) {
+      tokenId();
+      cached = true;
+    }
+    const slow = sharedTokens ? ins(0xb5, 9, 0, limit) : undefined;
     const other = classicMismatch(40);
     // The fast walk already observed each exact length. A duplicate,
     // extension or extra account uses the normal checks in source order.
-    if (lengthMismatch) {
-      unusual.push({ edge: lengthMismatch, index: deferred.length });
-      deferred.push({ edges: other, resume: code.length });
+    if (slow) {
+      deferred.push({ edges: [slow, ...other], resume: code.length });
     } else {
       const sized = fusion && distinct ? exactRecords() : undefined;
       ins(0x79, 0, 1, 0, 80 - bias);
@@ -300,24 +307,27 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     const done = reduce ? undefined : ins(JA);
     for (const { edges, resume } of deferred) {
       bind(...edges);
-      ins(IMM, 5, 0, otherOwners.length);
+      ins(IMM, sharedTokens ? 0 : 5, 0, otherOwners.length);
       otherOwners.push({ edge: ins(JA), resume });
     }
-    if (unusual.length) {
-      // On the general walk a nonstandard length still needs the original
-      // owner error before the length error. r5 selects the token resume.
-      const tests: Instruction[] = [];
-      for (const { edge, index } of unusual) {
-        bind(edge);
-        ins(IMM, 5, 0, index);
-        tests.push(ins(JA));
-      }
-      bind(...tests);
-      const alternative = different(40, TOKEN);
-      fail(ins(JA), 3003, "not an initialized token account");
-      bind(...alternative);
-    }
     bind(...otherOwners.map((o) => o.edge));
+    let classic: Instruction | undefined;
+    if (sharedTokens) {
+      // Both entries have the classic id in r2..r5. Keep the resume
+      // index out of those registers until the owner is known.
+      const index = reserve();
+      ins(0x7b, 10, 0, 0, index);
+      ins(0x71, 0, 1, 0, 2 - bias);
+      fail(ins(0x15, 0), 2000, "account must be writable (mut)");
+      cached = true;
+      const alternative = classicMismatch(40);
+      ins(0x79, 0, 1, 0, 80 - bias);
+      fail(ins(0x55, 0, 0, 165), 3003, "not an initialized token account");
+      ins(0x79, 0, 10, 0, index);
+      classic = ins(JA);
+      bind(...alternative);
+      ins(0x79, 5, 10, 0, index);
+    }
     const wrong = different(40, TOKEN22);
     ins(0x79, 4, 1, 0, 80 - bias);
     const base = ins(0x15, 4, 0, 165);
@@ -333,6 +343,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     bind(base, extended);
     ins(MOV, 0, 5);
     tokenId();
+    if (classic) bind(classic);
     for (const [i, o] of otherOwners.entries()) ins(i === otherOwners.length - 1 ? JA : 0x15, 0, 0, i === otherOwners.length - 1 ? 0 : i).target = o.resume;
     if (done) bind(done);
   }
@@ -346,18 +357,11 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
       ins(0x71, 2, base, 0, 1 - bias);
       fail(ins(0x15, 2), 3010, "account must sign");
     }
-    const validated = packed(p) ? exactRecords() : undefined;
-    let lengthMismatch: Instruction | undefined;
-    if (isWritable(k)) {
+    if (isWritable(k) && !(sharedTokens && k.kind === "token")) {
+      const validated = packed(p) ? exactRecords() : undefined;
       ins(0x71, 0, base, 0, 2 - bias);
       fail(ins(0x15, 0), 2000, "account must be writable (mut)");
-    }
-    if (validated) {
-      if (k.kind === "token") {
-        ins(0x79, 0, 1, 0, 80 - bias);
-        lengthMismatch = ins(0x55, 0, 0, 165);
-      }
-      bind(validated);
+      if (validated) bind(validated);
     }
     if (k.kind === "account") {
       const s = k.struct;
@@ -400,7 +404,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
         literal(3, disc);
         fail(ins(0x5d, 2, 3), 3002, "account discriminator mismatch");
       }
-    } else if (k.kind === "token" && !k.init) token(lengthMismatch);
+    } else if (k.kind === "token" && !k.init) token();
     else if (k.kind === "system" || (k.kind === "tokenProgram" && k.flavor === "token")) {
       for (const b of k.kind === "system" ? different(8, Buffer.alloc(32)) : classicMismatch(8)) fail(b, 3008, "unexpected program address");
     } else check(k.kind === "signer" || (k.kind === "info" && !k.systemOwned));
