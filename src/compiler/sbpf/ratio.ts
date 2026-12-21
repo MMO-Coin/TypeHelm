@@ -4,20 +4,23 @@ import { CALL, EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 // Internal v3 calling convention: r1, r2, r3 are the two factors and
 // divisor. Return the quotient in r0 and an error code in r1. The VM
 // preserves r6..r9. All scratch values here live in registers.
-export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false, reduce = false, specialize = false) {
+export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false, reduce = false, specialize = false, pool = false) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
   const wide: Instruction[] = [];
+  const positive: Instruction[] = [];
   const shares: Instruction[] = [];
   const residuals: Instruction[] = [];
+  const positiveShares: Instruction[] = [];
   const powers = new Map<number, Instruction[]>();
   function power(unit: number) {
     let sites = powers.get(unit);
     if (!sites) powers.set(unit, (sites = []));
     sites.push(ins(CALL, 0, 1));
   }
-  function share(residual: boolean) {
-    (residual ? residuals : shares).push(ins(CALL, 0, 1));
+  function share(residual: boolean, positiveShare: boolean) {
+    const entry = positiveShare ? positiveShares : residual ? residuals : shares;
+    entry.push(ins(CALL, 0, 1));
   }
   const decimals = new Map<number, Instruction[]>();
   const bounded = new Map<number, Instruction[]>();
@@ -38,7 +41,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
       ins(0x5f, dst, 8);
     }
   }
-  function emit(scale: bigint | undefined, ceil: boolean, square = false) {
+  function emit(scale: bigint | undefined, ceil: boolean, square = false, nonzero = false) {
     let unit = 10n;
     if (scale && !ceil) while (unit * unit < scale) unit *= 10n;
     if (!ceil && scale === unit * unit && 2n * scale + unit <= 0xffffffffffffffffn && unit <= 0x7fffffffn) {
@@ -49,9 +52,9 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     } else {
       if (ceil) needsCeil = true;
       ins(IMM, 4, 0, ceil ? 1 : 0);
-      wide.push(ins(CALL, 0, 1));
+      (nonzero ? positive : wide).push(ins(CALL, 0, 1));
     }
-    if (scale === undefined || scale === 0n) fail(ins(0x15, 1, 0, 5101), 5101, "division by zero");
+    if (!nonzero && (scale === undefined || scale === 0n)) fail(ins(0x15, 1, 0, 5101), 5101, "division by zero");
     fail(ins(0x55, 1), 5100, "arithmetic overflow");
   }
   function ok() {
@@ -115,32 +118,46 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
   // Divide the upper word r5 followed by one 32-bit digit by the
   // normalized divisor (high r9, low r6). As in ts_div_digit, the
   // estimate can be at most two too large. Stop on a remainder carry.
-  function digit(input: number) {
-    ins(MOV, 1, 5);
-    ins(0x3f, 1, 9);
+  function digit(input: number, quotient: number, high: boolean) {
+    ins(MOV, quotient, 5);
+    ins(0x3f, quotient, 9);
     const rem = decode ? 5 : 2;
     if (!decode) ins(MOV, 2, 5);
     ins(0x9f, rem, 9);
     ins(0x67, rem, 0, 32);
     ins(0x4f, rem, input);
     const retry = code.length;
-    const oversized = ins(0x2d, 1, 8);
-    ins(MOV, 7, 1);
+    const oversized = ins(0x2d, quotient, 8);
+    ins(MOV, 7, quotient);
     ins(0x2f, 7, 6);
     const exact = ins(0xbd, 7, rem);
+    const corrected: Instruction[] = [];
+    if (pool) {
+      // A normalized divisor bounds the trial digit to at most two
+      // above the quotient. Once the digit fits in 32 bits its product
+      // fits too. The deficit tells us whether to subtract one or two.
+      ins(0x07, quotient, 0, -1);
+      ins(0x1f, 7, rem);
+      if (high) ins(MOV, rem, 3);
+      const once = ins(0xbd, 7, 3);
+      ins(0x07, quotient, 0, -1);
+      // The caller subtracts r7 modulo 2^64 to get the remainder.
+      if (high) ins(0x0f, rem, 3);
+      corrected.push(once, ins(JA));
+    }
     bind(oversized);
-    ins(0x07, 1, 0, -1);
+    ins(0x07, quotient, 0, -1);
     ins(MOV, 7, 9);
     ins(0x67, 7, 0, 32);
     ins(0x0f, rem, 7);
     ins(0x3d, rem, 7).target = retry;
-    if (decode && input === 4) {
+    if (decode && high) {
       // On carry the corrected digit fits without another comparison.
       // Recompute its low product, which the carry test overwrote.
-      ins(MOV, 7, 1);
+      ins(MOV, 7, quotient);
       ins(0x2f, 7, 6);
     }
-    bind(exact);
+    bind(exact, ...corrected);
   }
   function upperProduct(maskReady = false) {
     if (!maskReady) {
@@ -214,9 +231,24 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     // For x <= d and d > 0, multiply x and d by floor(MAX/d)
     // before forming the product. Both scaled values fit in u64, the
     // divisor is normalized, and floor(x*y/d) cannot exceed y.
-    if (shares.length || residuals.length) {
+    const hasWide = wide.length + positive.length > 0;
+    let shared: number | undefined;
+    if (shares.length || residuals.length || positiveShares.length) {
       const exits: Instruction[] = [];
       const narrow: Instruction[] = [];
+      const products: Instruction[] = [];
+      if (positiveShares.length) {
+        // x is nonzero here. Divide the low word by x to test for a
+        // lost high word, including when the second factor is zero.
+        bind(...positiveShares);
+        ins(MOV, 0, 2);
+        ins(0x2f, 0, 1);
+        ins(MOV, 5, 0);
+        ins(0x3f, 5, 1);
+        products.push(ins(0x5d, 5, 2));
+        ins(0x3f, 0, 3);
+        ins(EXIT);
+      }
       if (residuals.length) {
         // d minus a redeemed amount can be tiny even with a large d.
         // Use the low word only after a successful exactness check.
@@ -228,7 +260,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
         ins(0x3f, 5, 2);
         narrow.push(ins(0x1d, 5, 1));
       }
-      bind(...shares);
+      bind(...shares, ...products);
       ins(MOV, 0, 2);
       exits.push(ins(0x15, 2), ins(0x1d, 1, 3));
       ins(0xb4, 8, 0, -1);
@@ -239,7 +271,11 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
       ins(0x2f, 3, 4);
       ins(0x2f, 0, 1);
       upperProduct(true);
+      // Use one normalized division routine for both entry points.
+      // Only wide callers read r1 as a status code.
+      if (pool && hasWide) shared = code.length;
       normalizedDivision();
+      if (shared !== undefined) ins(IMM, 1);
       bind(...exits);
       ins(EXIT);
       // With x <= d <= UINT32_MAX the remainder product fits in u64.
@@ -257,9 +293,10 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
         ins(EXIT);
       }
     }
-    if (!wide.length) return;
+    if (!hasWide) return;
     bind(...wide);
-    const zero = ins(0x15, 3);
+    const zero = wide.length ? ins(0x15, 3) : undefined;
+    bind(...positive);
     if (fusion) {
       // Test the product before splitting into four partial products.
       // Round with the remainder, so adding d-1 cannot wrap the low word.
@@ -352,12 +389,19 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(0x0f, 5, 4);
     ins(0x2f, 0, 1);
     ins(0x2f, 3, 1);
-    bind(normalized);
-    normalizedDivision();
-    ok();
-    bind(zero);
-    ins(IMM, 1, 0, 5101);
-    ins(EXIT);
+    if (shared !== undefined) {
+      normalized.target = shared;
+      ins(JA).target = shared;
+    } else {
+      bind(normalized);
+      normalizedDivision();
+      ok();
+    }
+    if (zero) {
+      bind(zero);
+      ins(IMM, 1, 0, 5101);
+      ins(EXIT);
+    }
     bind(overflow);
     ins(IMM, 1, 0, 5100);
     ins(EXIT);
@@ -367,10 +411,13 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(MOV, 9, 3);
     ins(0x77, 9, 0, 32);
     low(6, 3);
-    ins(MOV, 4, 0);
-    ins(0x77, 4, 0, 32);
+    // In pool mode r2 holds each input digit, leaving r4 and r0
+    // available as the final high and low quotient registers.
+    const input = pool ? 2 : 4;
+    ins(MOV, input, 0);
+    ins(0x77, input, 0, 32);
     const small = ins(0xad, 5, 9);
-    digit(4);
+    digit(input, pool ? 4 : 1, true);
     if (decode) {
       // r5 already contains (high % divisorHigh) << 32 | digit,
       // including corrections. Subtract only quotient * divisorLow.
@@ -379,7 +426,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
       ins(0x67, 5, 0, 32);
       ins(0x4f, 5, 4);
     }
-    ins(MOV, 4, 1);
+    if (!pool) ins(MOV, 4, 1);
     ins(0x67, 4, 0, 32);
     if (!decode) {
       ins(0x2f, 1, 3);
@@ -388,13 +435,13 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     const second = ins(JA);
     bind(small);
     ins(0x67, 5, 0, 32);
-    ins(0x4f, 5, 4);
+    ins(0x4f, 5, input);
     ins(IMM, 4);
     bind(second);
-    low(0, 0);
-    digit(0);
-    ins(MOV, 0, 4);
-    ins(0x4f, 0, 1);
+    low(pool ? 2 : 0, 0);
+    digit(pool ? 2 : 0, pool ? 0 : 1, false);
+    if (!pool) ins(MOV, 0, 4);
+    ins(0x4f, 0, pool ? 4 : 1);
   }
   return { emit, fixed, finish, share, power };
 }

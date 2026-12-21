@@ -13,7 +13,8 @@ const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.rewar
 const checked = "\nconst OPTIMIZE_CU = true;\n";
 const math = process.argv.includes("--math-v3");
 const fast = process.argv.includes("--fast-v3");
-const fixed = process.argv.includes("--fixed-v3");
+const pool = process.argv.includes("--pool-v3");
+const fixed = pool || process.argv.includes("--fixed-v3");
 const abi = fixed || process.argv.includes("--abi-v3");
 const reduce = abi || process.argv.includes("--reduce-v3");
 const decode = reduce || process.argv.includes("--decode-v3");
@@ -27,7 +28,8 @@ assert(
   [
     fast,
     math,
-    fixed,
+    pool,
+    process.argv.includes("--fixed-v3"),
     process.argv.includes("--abi-v3"),
     process.argv.includes("--reduce-v3"),
     process.argv.includes("--decode-v3"),
@@ -52,7 +54,8 @@ const backend =
   (decode ? "const SBPF_V3_DECODE = true;\n" : "") +
   (reduce ? "const SBPF_V3_REDUCE = true;\n" : "") +
   (abi ? "const SBPF_V3_ABI = true;\n" : "") +
-  (fixed ? "const SBPF_V3_FIXED = true;\n" : "");
+  (fixed ? "const SBPF_V3_FIXED = true;\n" : "") +
+  (pool ? "const SBPF_V3_POOL = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {

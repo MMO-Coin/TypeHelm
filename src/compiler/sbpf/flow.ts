@@ -46,6 +46,7 @@ function lower(model: ProgramModel) {
   const reduce = decode && model.constants.get("SBPF_V3_REDUCE")?.value === true;
   const abi = reduce && model.constants.get("SBPF_V3_ABI")?.value === true;
   const specialize = abi && model.constants.get("SBPF_V3_FIXED")?.value === true;
+  const pool = specialize && model.constants.get("SBPF_V3_POOL")?.value === true;
   const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
@@ -53,7 +54,7 @@ function lower(model: ProgramModel) {
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model);
-  const math = ratios(a, fusion, dispatch, decode, reduce, specialize);
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool);
   const bodyStart = a.code.length;
   const privateWords = new Set<number>();
   function temporary(n = 1) {
@@ -414,15 +415,17 @@ function lower(model: ProgramModel) {
       ins(0x0f, 0, 1);
       if (r !== 0) ins(MOV, r, 0);
       out = { lo: 0n, hi: x.hi };
-    } else if (!ceil && d.lo > 0n && capped(left, denom)) {
+    } else if (!ceil && (d.lo > 0n || (pool && x.lo > 0n)) && capped(left, denom)) {
+      // A positive share bounded by the supply proves a nonzero divisor.
+      // Keep the narrow product probe for these newly proven ratios.
       let factor = right;
       while (ts.isParenthesizedExpression(factor)) factor = factor.expression;
-      math.share(ts.isBinaryExpression(factor) && factor.operatorToken.kind === K.MinusToken);
+      math.share(ts.isBinaryExpression(factor) && factor.operatorToken.kind === K.MinusToken, d.lo === 0n);
       if (r !== 0) ins(MOV, r, 0);
       out = { lo: 0n, hi: y.hi };
     } else {
       if (immediate) literal(3, fixed);
-      math.emit(scale, ceil, fusion && square);
+      math.emit(scale, ceil, fusion && square, pool && d.lo > 0n);
       if (fusion && d.lo > 0n && (x.hi <= d.lo || y.hi <= d.lo)) out = { lo: 0n, hi: x.hi <= d.lo ? y.hi : x.hi };
       if (r !== 0) ins(MOV, r, 0);
     }
