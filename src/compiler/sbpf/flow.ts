@@ -47,14 +47,15 @@ function lower(model: ProgramModel) {
   const abi = reduce && model.constants.get("SBPF_V3_ABI")?.value === true;
   const specialize = abi && model.constants.get("SBPF_V3_FIXED")?.value === true;
   const pool = specialize && model.constants.get("SBPF_V3_POOL")?.value === true;
+  const division = pool && model.constants.get("SBPF_V3_DIV")?.value === true;
   const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
-  const ac = accounts(a, model);
-  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool);
+  const ac = accounts(a, model, division);
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division);
   const bodyStart = a.code.length;
   const privateWords = new Set<number>();
   function temporary(n = 1) {
@@ -323,6 +324,40 @@ function lower(model: ProgramModel) {
       for (let i = 0; i < r; i++) ins(0x79, i, 10, 0, base + i * 8);
     };
   }
+  // If q=floor(a*y/d), then ceil(q*d/y)=a-floor((a*y-q*d)/y).
+  // Record q only for mirrored ratios of immutable instruction inputs.
+  // Initialize the slot at their common block so a skipped floor cannot
+  // supply a quotient. Zero is reserved for the ordinary path.
+  type Cached = { offset: number; amount: ts.Identifier };
+  const record = new Map<ts.CallExpression, Cached>();
+  const inverse = new Map<ts.CallExpression, Cached>();
+  const initial = new Map<ts.Block, number[]>();
+  if (division) {
+    const floors = new Map<string, ts.CallExpression>();
+    const arg = (e: ts.Expression): e is ts.Identifier => ts.isIdentifier(e) && slots.get(e.text)?.base === 7;
+    function visit(node: ts.Node) {
+      if (ts.isCallExpression(node) && node.arguments.length === 3) {
+        const [x, y, d] = node.arguments;
+        if (arg(y) && arg(d)) {
+          if (builtin(node) === "mulDiv" && arg(x)) floors.set(y.text + ":" + d.text, node);
+          if (builtin(node) === "mulDivCeil") {
+            const first = floors.get(d.text + ":" + y.text);
+            if (first && !record.has(first)) {
+              const scope = ts.findAncestor(first, (parent) => ts.isBlock(parent) && parent.end >= node.end);
+              if (!scope || !ts.isBlock(scope)) return;
+              const offset = temporary();
+              const item = { offset, amount: first.arguments[0] as ts.Identifier };
+              record.set(first, item);
+              inverse.set(node, item);
+              initial.set(scope, [...(initial.get(scope) ?? []), offset]);
+            }
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(ix.node.body);
+  }
   function ratio(n: ts.CallExpression, r: number, ceil: boolean): Range {
     const restore = save(r);
     const [left, right, denom] = n.arguments;
@@ -425,7 +460,25 @@ function lower(model: ProgramModel) {
       out = { lo: 0n, hi: y.hi };
     } else {
       if (immediate) literal(3, fixed);
+      const cached = ceil && d.lo > 0n && x.lo > 0n && !helper && inverse.get(n);
+      let done: Instruction | undefined;
+      if (cached) {
+        ins(0x79, 5, 10, 0, cached.offset);
+        const miss = ins(0x5d, 1, 5);
+        read(place(cached.amount), 0);
+        // The exact remainder is smaller than d. Subtracting the
+        // low products modulo 2^64 therefore recovers it in full.
+        ins(MOV, 4, 0);
+        ins(0x2f, 4, 3);
+        ins(0x2f, 1, 2);
+        ins(0x1f, 4, 1);
+        ins(0x3f, 4, 3);
+        ins(0x1f, 0, 4);
+        done = ins(JA);
+        bind(miss);
+      }
       math.emit(scale, ceil, fusion && square, pool && d.lo > 0n);
+      if (done) bind(done);
       if (fusion && d.lo > 0n && (x.hi <= d.lo || y.hi <= d.lo)) out = { lo: 0n, hi: x.hi <= d.lo ? y.hi : x.hi };
       if (r !== 0) ins(MOV, r, 0);
     }
@@ -450,7 +503,10 @@ function lower(model: ProgramModel) {
       check((fn === "mulDiv" || fn === "mulDivCeil") && n.arguments.length === 3);
       if (finance) {
         fractions++;
-        return ratio(n, r, fn === "mulDivCeil");
+        const result = ratio(n, r, fn === "mulDivCeil");
+        const cache = record.get(n);
+        if (cache) ins(0x7b, 10, r, 0, cache.offset);
+        return result;
       }
       const rate = unsignedLiteral(n.arguments[1]),
         scale = unsignedLiteral(n.arguments[2]);
@@ -581,6 +637,7 @@ function lower(model: ProgramModel) {
         return false;
     }
   }
+  const checks = new Set<Instruction>();
   function call(n: ts.CallExpression) {
     check(!helper);
     const args = n.arguments;
@@ -592,7 +649,10 @@ function lower(model: ProgramModel) {
       const def = model.errors.find((e) => e.msg === msg && e.name.startsWith("RequireFailed"));
       check(def && def.code >= 6000 && def.code <= 0x7fffffff);
       if (fusion && proven(args[0])) return;
-      for (const edge of condition(args[0])) fail(edge, def.code, `Error ${def.code} ${def.name}: ${msg} (${location(n)})`, true);
+      for (const edge of condition(args[0])) {
+        checks.add(edge);
+        fail(edge, def.code, `Error ${def.code} ${def.name}: ${msg} (${location(n)})`, true);
+      }
       refine(args[0]);
     } else if (fn === "requirePda") {
       check(args.length === 3 && ts.isIdentifier(args[0]) && ts.isIdentifier(args[2]));
@@ -667,9 +727,37 @@ function lower(model: ProgramModel) {
       }
     }
     expr(selector, 0);
+    // In a sorted tree only the two outer leaves can receive an
+    // out-of-domain selector. Move the original error branches there
+    // before any user code. Keep both guards when another path joins.
+    let lower: Instruction | undefined, upper: Instruction | undefined;
+    if (division && !first && arms.length > 1 && a.code.length >= bodyStart + 5) {
+      const start = a.code.length - 5;
+      const [x, lo, y, hi, z] = a.code.slice(start);
+      if (
+        [x, y, z].every((i) => i.op === 0x79 && i.dst === 0 && i.src === 7 && i.off === z.off) &&
+        lo.op === 0xa5 &&
+        lo.imm === arms[0].lo &&
+        hi.op === 0x25 &&
+        hi.imm === arms.at(-1)!.hi &&
+        checks.has(lo) &&
+        checks.has(hi) &&
+        lo.dst === 0 &&
+        hi.dst === 0 &&
+        lo.target === undefined &&
+        hi.target === undefined &&
+        !a.code.some((i) => i.target !== undefined && i.target > start)
+      ) {
+        lower = lo;
+        upper = hi;
+        a.code.length = start + 1;
+      }
+    }
     function emit(lo: number, hi: number) {
       if (hi - lo === 1) {
         const arm = arms[lo];
+        if (lower && lo === 0) a.code.push(lower);
+        if (upper && hi === arms.length) a.code.push(upper);
         for (const i of initializers) a.code.push({ ...i });
         ranges = new Map(entry);
         ranges.set(selector.text, { lo: BigInt(arm.lo), hi: BigInt(arm.hi) });
@@ -706,9 +794,48 @@ function lower(model: ProgramModel) {
     bind(...exits);
     ranges = joined ?? entry;
   }
+  // Match two adjacent floor assignments with the same immutable share
+  // and supply. Compute both before writing either local. In particular,
+  // neither right-hand side may read the first assignment's destination.
+  function pair(first: ts.Statement, second: ts.Statement) {
+    function assignment(stmt: ts.Statement) {
+      if (!ts.isExpressionStatement(stmt) || !ts.isBinaryExpression(stmt.expression)) return;
+      const { left, operatorToken, right } = stmt.expression;
+      if (operatorToken.kind !== K.EqualsToken || !ts.isIdentifier(left) || !slots.get(left.text)?.writable) return;
+      if (!ts.isCallExpression(right) || builtin(right) !== "mulDiv" || right.arguments.length !== 3) return;
+      const [x, y, d] = right.arguments;
+      if (!ts.isIdentifier(x) || !ts.isIdentifier(d) || !capped(x, d) || !ranges.get(d.text)?.lo) return;
+      return { x, y, d, name: left.text };
+    }
+    const p = assignment(first),
+      q = assignment(second);
+    if (!p || !q || p.name === q.name || p.x.text !== q.x.text || p.d.text !== q.d.text || !ts.isIdentifier(p.y) || slots.get(p.y.text)?.writable !== false)
+      return false;
+    let z = q.y;
+    while (ts.isParenthesizedExpression(z)) z = z.expression;
+    if (!ts.isBinaryExpression(z) || z.operatorToken.kind !== K.MinusToken || !ts.isIdentifier(z.left) || z.left.text !== p.d.text || !capped(z.right, z.left))
+      return false;
+    expr(p.x, 1);
+    const bound = expr(p.y, 2);
+    const supply = expr(p.d, 3);
+    expr(z.right, 4);
+    math.pair();
+    write(slots.get(p.name)!, 0);
+    write(slots.get(q.name)!, 1);
+    ranges.set(p.name, { lo: 0n, hi: bound.hi });
+    ranges.set(q.name, { lo: 0n, hi: supply.hi });
+    fractions += 2;
+    return true;
+  }
   function statement(stmt: ts.Statement) {
     if (ts.isBlock(stmt)) {
-      for (const [index, s] of stmt.statements.entries()) {
+      for (const offset of initial.get(stmt) ?? []) ins(0x7a, 10, 0, 0, offset);
+      for (let index = 0; index < stmt.statements.length; index++) {
+        const s = stmt.statements[index];
+        if (division && !helper && index + 1 < stmt.statements.length && pair(s, stmt.statements[index + 1])) {
+          index++;
+          continue;
+        }
         if (decode && stmt === ix.node.body && !ix.returns && ts.isIfStatement(s)) {
           const plan = partition(s, ranges, abi);
           if (plan && plan.arms.length <= 16) {
@@ -811,7 +938,18 @@ function lower(model: ProgramModel) {
   statement(ix.node.body);
   if (ix.returns) fail(ins(JA), 5114, ix.name + " ended without returning a value");
   else success();
+  if (division) reuseCheckedInputs(a.code, bodyStart);
   if (finance) reuseArguments(a.code, bodyStart, dispatch ? ac.table : undefined);
+  if (ac.rawOffset) {
+    // Fold the two symbolic base registers before allocating scratch
+    // registers, while r6 and r7 refer only to the raw loader record.
+    for (const i of a.code) {
+      if ((i.op === 0x79 || i.op === 0x71) && i.src === 7) {
+        i.src = 6;
+        i.off += ac.rawOffset;
+      } else if (((i.op === 0x79 || i.op === 0x71) && i.src === 6) || ((i.op === 0x7a || i.op === 0x7b) && i.dst === 6)) i.off += 8;
+    }
+  }
   if (fusion) promote(a.code, bodyStart, privateWords);
   math.finish();
   ac.finish();
@@ -865,4 +1003,51 @@ function reuseArguments(code: Instruction[], start: number, table?: number) {
   position.set(code.length, length);
   code.length = length;
   for (const i of code) if (i.target !== undefined && i.target >= start) i.target = position.get(i.target)!;
+}
+// Keep immutable inputs in the registers used by an immediately following
+// arithmetic call. Only cross simple checks whose sole exit is an unbound
+// error edge. Joins, stores and all other instructions stop the scan.
+function reuseCheckedInputs(code: Instruction[], start: number) {
+  const labels = new Set(code.map((i) => i.target));
+  const load = (i: Instruction) => i.op === 0x79 && i.src === 7;
+  for (let end = start + 4; end < code.length; end++) {
+    if (code[end].op !== CALL || code[end].src !== 1 || labels.has(end)) continue;
+    const args = new Map<number, number>();
+    let p = end;
+    if (code[p - 1].op === IMM && code[p - 1].dst === 4) p--;
+    while (p > start && load(code[p - 1]) && code[p - 1].dst >= 1 && code[p - 1].dst <= 4) {
+      p--;
+      args.set(code[p].off, code[p].dst);
+    }
+    if (args.size !== 3 && args.size !== 4) continue;
+    if (end - p !== args.size + (code[end - 1].op === IMM ? 1 : 0) || new Set(args.values()).size !== args.size) continue;
+    if (![1, 2, 3].every((reg) => [...args.values()].includes(reg))) continue;
+    let first = p;
+    while (first >= start + 2) {
+      const jump = code[first - 1];
+      if (jump.target !== undefined || jump.dst !== 0 || ![0xb5, 0xa5, 0x15, 0x55, 0x2d, 0x3d, 0xad, 0xbd].includes(jump.op)) break;
+      const right = (jump.op & 8) !== 0;
+      const i = first - (right ? 3 : 2);
+      if (i < start || !load(code[i]) || code[i].dst !== 0 || !args.has(code[i].off)) break;
+      if (right && (!load(code[i + 1]) || code[i + 1].dst !== 1 || jump.src !== 1 || !args.has(code[i + 1].off))) break;
+      first = i;
+    }
+    if (first === p || code.slice(first + 1, end).some((_, i) => labels.has(first + 1 + i))) continue;
+    const offsets = code.slice(first, p).map((i) => i.off);
+    const seen = new Set<number>();
+    for (let i = first; i < end; i++) {
+      const current = code[i];
+      if (load(current)) {
+        if (seen.has(current.off)) Object.assign(current, { op: MOV, src: 0, dst: 0, off: 0 });
+        else {
+          seen.add(current.off);
+          current.dst = args.get(current.off)!;
+        }
+      } else if (i < p) {
+        const right = (current.op & 8) !== 0;
+        current.dst = args.get(offsets[i - first - (right ? 2 : 1)])!;
+        if (right) current.src = args.get(offsets[i - first - 1])!;
+      }
+    }
+  }
 }

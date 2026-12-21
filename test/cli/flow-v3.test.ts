@@ -20,6 +20,7 @@ const reduce = decode + "const SBPF_V3_REDUCE=true;\n";
 const abi = reduce + "const SBPF_V3_ABI=true;\n";
 const fixed = abi + "const SBPF_V3_FIXED=true;\n";
 const pool = fixed + "const SBPF_V3_POOL=true;\n";
+const div = pool + "const SBPF_V3_DIV=true;\n";
 const raw = abi + "const SBPF_V3_RAW=true;\n";
 const compact = "\nconst SBPF_V3_NATIVE=true;\nconst COMPACT_ERRORS=true;\n";
 const max = (1n << 64n) - 1n;
@@ -113,41 +114,47 @@ describe("direct v3 account and transfer lowering", () => {
     fixed + compact,
     pool,
     pool + compact,
+    div,
+    div + compact,
     ...(llvm ? ["\nconst SBPF_V3_DIRECT=true;\n"] : []),
   ]) {
-    const mode = flags.startsWith(pool)
+    const mode = flags.startsWith(div)
       ? flags.includes("COMPACT")
-        ? "pool compact"
-        : "pool"
-      : flags.startsWith(fixed)
+        ? "division compact"
+        : "division"
+      : flags.startsWith(pool)
         ? flags.includes("COMPACT")
-          ? "fixed compact"
-          : "fixed"
-        : flags.startsWith(abi)
+          ? "pool compact"
+          : "pool"
+        : flags.startsWith(fixed)
           ? flags.includes("COMPACT")
-            ? "packed compact"
-            : "packed"
-          : flags.startsWith(reduce)
+            ? "fixed compact"
+            : "fixed"
+          : flags.startsWith(abi)
             ? flags.includes("COMPACT")
-              ? "reduce compact"
-              : "reduce"
-            : flags.startsWith(decode)
+              ? "packed compact"
+              : "packed"
+            : flags.startsWith(reduce)
               ? flags.includes("COMPACT")
-                ? "decode compact"
-                : "decode"
-              : flags.startsWith(dispatch)
+                ? "reduce compact"
+                : "reduce"
+              : flags.startsWith(decode)
                 ? flags.includes("COMPACT")
-                  ? "dispatch compact"
-                  : "dispatch"
-                : flags.startsWith(fusion)
+                  ? "decode compact"
+                  : "decode"
+                : flags.startsWith(dispatch)
                   ? flags.includes("COMPACT")
-                    ? "fused compact"
-                    : "fused"
-                  : flags === flow
-                    ? "direct"
-                    : flags.includes("COMPACT")
-                      ? "native compact"
-                      : "LLVM fallback";
+                    ? "dispatch compact"
+                    : "dispatch"
+                  : flags.startsWith(fusion)
+                    ? flags.includes("COMPACT")
+                      ? "fused compact"
+                      : "fused"
+                    : flags === flow
+                      ? "direct"
+                      : flags.includes("COMPACT")
+                        ? "native compact"
+                        : "LLVM fallback";
     it("branches, reads live balances and rolls back a failed transfer in " + mode, async () => {
       const d = await deploy(payment, flags, mode === "LLVM fallback" ? "fallback" : "direct");
       const { svm, payer, set } = d;
@@ -204,7 +211,7 @@ describe("direct v3 account and transfer lowering", () => {
     });
   }
 
-  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool])(
+  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div])(
     "checks every token owner and extension before reading amounts, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -241,7 +248,7 @@ export function total(a:TokenAccount,b:TokenAccount):u64 {return a.amount+b.amou
       }
     },
   );
-  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool])(
+  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div])(
     "checks canonical PDA seeds, signs a token transfer and reads the updated amount, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -366,26 +373,30 @@ describe("direct v3 financial arithmetic", () => {
     fixed + compact,
     pool,
     pool + compact,
+    div,
+    div + compact,
   ]) {
     it(
       "matches BigInt for high words, quotient correction, ties and ceiling carries " +
         (flags.includes("COMPACT") ? "after" : "before") +
         " register allocation" +
-        (flags.startsWith(pool)
-          ? " with pool division"
-          : flags.startsWith(fixed)
-            ? " with fixed-point specialization"
-            : flags.startsWith(abi)
-              ? " with packed ELF"
-              : flags.startsWith(reduce)
-                ? " with reduction"
-                : flags.startsWith(decode)
-                  ? " with decode"
-                  : flags.startsWith(dispatch)
-                    ? " with dispatch"
-                    : flags.startsWith(fusion)
-                      ? " with fusion"
-                      : ""),
+        (flags.startsWith(div)
+          ? " with paired division"
+          : flags.startsWith(pool)
+            ? " with pool division"
+            : flags.startsWith(fixed)
+              ? " with fixed-point specialization"
+              : flags.startsWith(abi)
+                ? " with packed ELF"
+                : flags.startsWith(reduce)
+                  ? " with reduction"
+                  : flags.startsWith(decode)
+                    ? " with decode"
+                    : flags.startsWith(dispatch)
+                      ? " with dispatch"
+                      : flags.startsWith(fusion)
+                        ? " with fusion"
+                        : ""),
       async () => {
         const d = await deploy(wide, flags);
         const { svm, payer } = d;
@@ -467,7 +478,7 @@ export function run(x:u64,y:u64):u64{
       else expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(value);
     }
   });
-  it.each([finance + compact, dispatch + compact, decode + compact, reduce + compact, abi + compact, fixed + compact, pool + compact])(
+  it.each([finance + compact, dispatch + compact, decode + compact, reduce + compact, abi + compact, fixed + compact, pool + compact, div + compact])(
     "refreshes transfer accounts and amounts, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -538,6 +549,8 @@ describe("direct v3 register promotion and fused math", () => {
     fixed + compact,
     pool,
     pool + compact,
+    div,
+    div + compact,
   ])("keeps live locals across branches, squares, and ratios, profile %#", async (flags) => {
     const d = await deploy(
       `import { type u64, mulDiv, mulDivCeil } from "typesol";
@@ -571,7 +584,7 @@ export function calc(x:u64,y:u64,d:u64):u64 {
       }
     }
   });
-  it.each([fusion + compact, dispatch + compact, decode + compact, reduce + compact, abi + compact, fixed + compact, pool + compact])(
+  it.each([fusion + compact, dispatch + compact, decode + compact, reduce + compact, abi + compact, fixed + compact, pool + compact, div + compact])(
     "validates every record when a fixed stride fails or an account repeats, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -621,11 +634,24 @@ export function total(a:Mut<TokenAccount>,b:Mut<TokenAccount>):u64{return a.amou
   );
 });
 describe("bounded v3 dispatch", () => {
-  it.each([dispatch, dispatch + compact, decode, decode + compact, reduce, reduce + compact, abi, abi + compact, fixed, fixed + compact, pool, pool + compact])(
-    "preserves first-match order, joins and exact division, profile %#",
-    async (flags) => {
-      const d = await deploy(
-        `import {type u64,require,mulDiv} from "typesol";
+  it.each([
+    dispatch,
+    dispatch + compact,
+    decode,
+    decode + compact,
+    reduce,
+    reduce + compact,
+    abi,
+    abi + compact,
+    fixed,
+    fixed + compact,
+    pool,
+    pool + compact,
+    div,
+    div + compact,
+  ])("preserves first-match order, joins and exact division, profile %#", async (flags) => {
+    const d = await deploy(
+      `import {type u64,require,mulDiv} from "typesol";
 export function calc(op:u64,x:u64,y:u64):u64{
  require(op>0n && op<=9n,"op");
  require(x<=1000000000000000000n && y<=1000000000000000000n,"scale");
@@ -640,25 +666,24 @@ export function calc(op:u64,x:u64,y:u64):u64{
  else{z=x/8n;}
  return z+1n;
 }`,
-        flags,
-      );
-      const scale = 10n ** 18n;
-      for (const x of [0n, 1n, 4294967295n, 4294967296n, scale - 1n, scale, scale + 1n]) {
-        for (const y of [0n, scale - 1n, scale]) {
-          for (let op = 0; op <= 10; op++) {
-            const tx = await send(d.svm, d.payer, [ix(d, "calc", { op: new BN(op), x: new BN(x.toString()), y: new BN(y.toString()) }, [])]);
-            if (op === 0 || op > 9) expect(customError(tx)).toBe(6000);
-            else if (x > scale) expect(customError(tx)).toBe(6001);
-            else if (op === 8) expect(customError(tx)).toBe(5100);
-            else {
-              const value = [0n, (x * y) / scale, x >> 32n, x + 3n, x + 4n, x, y, (x * x) / scale, 0n, x / 8n][op];
-              expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(value + (op === 7 ? 0n : 1n));
-            }
+      flags,
+    );
+    const scale = 10n ** 18n;
+    for (const x of [0n, 1n, 4294967295n, 4294967296n, scale - 1n, scale, scale + 1n]) {
+      for (const y of [0n, scale - 1n, scale]) {
+        for (let op = 0; op <= 10; op++) {
+          const tx = await send(d.svm, d.payer, [ix(d, "calc", { op: new BN(op), x: new BN(x.toString()), y: new BN(y.toString()) }, [])]);
+          if (op === 0 || op > 9) expect(customError(tx)).toBe(6000);
+          else if (x > scale) expect(customError(tx)).toBe(6001);
+          else if (op === 8) expect(customError(tx)).toBe(5100);
+          else {
+            const value = [0n, (x * y) / scale, x >> 32n, x + 3n, x + 4n, x, y, (x * x) / scale, 0n, x / 8n][op];
+            expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(value + (op === 7 ? 0n : 1n));
           }
         }
       }
-    },
-  );
+    }
+  });
   it("reloads the length for extra accounts and oversized state", async () => {
     const d = await deploy(
       cell +
@@ -707,7 +732,7 @@ export function twice(from:Mut<Signer>,to:Mut<AccountInfo>,system:SystemProgram,
     expect(balance() - before).toBe(11n);
   });
 });
-describe.each([decode, reduce, abi, fixed, pool])("direct loader inputs, profile %#", (profile) => {
+describe.each([decode, reduce, abi, fixed, pool, div])("direct loader inputs, profile %#", (profile) => {
   it.each([false, true])("keeps error precedence and checks extra records, simulated zero r2 %s", async (legacy) => {
     const d = await deploy(payment + "\nconst MAX_ACCOUNTS=32n;\n", profile, "direct", legacy);
     const { svm, payer } = d;
@@ -769,7 +794,7 @@ export function calc(s:Mut<Cell>,op:u64,x:u64):void{
 });
 
 describe("reduced v3 code", () => {
-  it.each([reduce, reduce + compact, abi, abi + compact, fixed, fixed + compact, pool, pool + compact])(
+  it.each([reduce, reduce + compact, abi, abi + compact, fixed, fixed + compact, pool, pool + compact, div, div + compact])(
     "rounds bounded rates and preserves the wide floor path, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -832,34 +857,37 @@ describe("untagged v3 ABI", () => {
     `
 export function add(s:Mut<Cell>,n:u64):void {s.value+=n;}
 `;
-  it.each([raw, raw + compact, raw + "const SBPF_V3_FIXED=true;"])("uses exact input and state sizes and validates the owner, profile %#", async (flags) => {
-    const d = await deploy(calc, flags);
-    expect(d.idl.instructions[0].discriminator).toEqual([]);
-    expect(d.idl.accounts![0].discriminator).toEqual([]);
-    const state = await key();
-    const input = ix(d, "add", { n: new BN(9) }, [{ address: state, writable: true }]);
-    const data = Buffer.alloc(8);
-    data.writeBigUInt64LE(9n);
-    expect(Buffer.from(input.data!)).toEqual(data);
-    const run = (buf = data) => send(d.svm, d.payer, [{ ...input, data: Uint8Array.from(buf) }]);
-    const current = () => Buffer.from(acct(d.svm, state).data).readBigUInt64LE();
-    d.set(state, bytes(7n).subarray(8));
-    expectOk(await run());
-    expect(current()).toBe(16n);
-    for (const len of [0, 7, 9, 16]) expect(customError(await run(Buffer.alloc(len)))).toBe(102);
-    expect(customError(await send(d.svm, d.payer, [ix(d, "add", { n: new BN(1) }, [{ address: state }])]))).toBe(2000);
-    expect(customError(await send(d.svm, d.payer, [ix(d, "add", { n: new BN(1) }, [{ address: state, writable: true }, { address: state }])]))).toBe(3005);
-    expect(current()).toBe(16n);
-    for (const len of [7, 9, 16]) {
-      d.set(state, Buffer.alloc(len));
-      expect(customError(await run())).toBe(3003);
-    }
-    d.set(state, Buffer.alloc(8), SYSTEM_PROGRAM);
-    expect(customError(await run())).toBe(3007);
-    d.set(state, bytes(max).subarray(8));
-    expect(customError(await run())).toBe(5100);
-    expect(current()).toBe(max);
-  });
+  it.each([raw, raw + compact, raw + "const SBPF_V3_FIXED=true;", div + "const SBPF_V3_RAW=true;"])(
+    "uses exact input and state sizes and validates the owner, profile %#",
+    async (flags) => {
+      const d = await deploy(calc, flags);
+      expect(d.idl.instructions[0].discriminator).toEqual([]);
+      expect(d.idl.accounts![0].discriminator).toEqual([]);
+      const state = await key();
+      const input = ix(d, "add", { n: new BN(9) }, [{ address: state, writable: true }]);
+      const data = Buffer.alloc(8);
+      data.writeBigUInt64LE(9n);
+      expect(Buffer.from(input.data!)).toEqual(data);
+      const run = (buf = data) => send(d.svm, d.payer, [{ ...input, data: Uint8Array.from(buf) }]);
+      const current = () => Buffer.from(acct(d.svm, state).data).readBigUInt64LE();
+      d.set(state, bytes(7n).subarray(8));
+      expectOk(await run());
+      expect(current()).toBe(16n);
+      for (const len of [0, 7, 9, 16]) expect(customError(await run(Buffer.alloc(len)))).toBe(102);
+      expect(customError(await send(d.svm, d.payer, [ix(d, "add", { n: new BN(1) }, [{ address: state }])]))).toBe(2000);
+      expect(customError(await send(d.svm, d.payer, [ix(d, "add", { n: new BN(1) }, [{ address: state, writable: true }, { address: state }])]))).toBe(3005);
+      expect(current()).toBe(16n);
+      for (const len of [7, 9, 16]) {
+        d.set(state, Buffer.alloc(len));
+        expect(customError(await run())).toBe(3003);
+      }
+      d.set(state, Buffer.alloc(8), SYSTEM_PROGRAM);
+      expect(customError(await run())).toBe(3007);
+      d.set(state, bytes(max).subarray(8));
+      expect(customError(await run())).toBe(5100);
+      expect(current()).toBe(max);
+    },
+  );
   it("does not silently build a tagged binary for an unsupported raw program", async () => {
     await expect(deploy(payment, raw)).rejects.toThrow(/SBPF_V3_RAW/);
     await expect(deploy(calc, flow + "const SBPF_V3_RAW=true;")).rejects.toThrow(/SBPF_V3_RAW/);
@@ -873,27 +901,94 @@ describe("specialized v3 ratios", () => {
     const tx = await send(d.svm, d.payer, [ix(d, "calc", { x: val(x), y: val(y), z: val(z) }, [])]);
     return tx instanceof FailedTransactionMetadata ? customError(tx) : Buffer.from(tx.returnData().data()).readBigUInt64LE();
   };
-  it.each([fixed, fixed + compact, pool, pool + compact])("matches full-width receipt and remaining-share quotients, profile %#", async (flags) => {
+  it.each([div, div + compact])("shares the divisor across receipt amounts at limb boundaries, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
         `
 export function calc(x:u64,y:u64,z:u64):u64{
  require(z>0n,"denominator");
  require(x<=z,"amount");
- if(y<=z)return mulDiv(x,(z-y),z);
- return mulDiv(x,y,z);
+ let p=0n;
+ let q=0n;
+ p=mulDiv(x,y,z);
+ q=mulDiv(x,(z-x),z);
+ return p+q;
 }`,
       flags,
     );
-    const word = 1n << 32n;
-    for (const z of [0n, 1n, 2n, word - 1n, word, word + 1n, (1n << 63n) - 1n, 1n << 63n, max - 1n, max]) {
-      for (const x of new Set([0n, z / 2n, z ? z - 1n : 0n, z, max]))
-        for (const y of new Set([0n, 1n, z / 2n, z, word, max])) {
-          expect(await run(d, x, y, z)).toBe(!z ? 6000 : x > z ? 6001 : (x * (y <= z ? z - y : y)) / z);
-        }
+    for (const shift of [0n, 21n, 32n, 42n, 63n, 64n]) {
+      const w = 1n << shift;
+      for (const z of [w - 1n, w, w + 1n].filter((n) => n <= max))
+        for (const x of new Set([0n, z / 2n, z ? z - 1n : 0n, z, max]))
+          for (const y of new Set([0n, 1n, z / 2n, z, max])) expect(await run(d, x, y, z)).toBe(!z ? 6000 : x > z ? 6001 : (x * y) / z + (x * (z - x)) / z);
     }
   });
-  it.each([pool, pool + compact])("uses a positive share to prove supply and keeps the proof local, profile %#", async (flags) => {
+  it.each([div, div + compact])("checks the selected share before reusing a deposit remainder, profile %#", async (flags) => {
+    const d = await deploy(
+      prelude +
+        `
+export function calc(x:u64,y:u64,z:u64):u64{
+ let k=1n;
+ if(z>0n){k=mulDiv(x,y,z);}
+ if(k>y){k=y;}
+ require(k>0n,"zero");
+ require(y>0n,"supply");
+ return mulDivCeil(k,z,y);
+}`,
+      flags,
+    );
+    for (const x of [0n, 1n, 7n, 1n << 42n, max - 1n, max])
+      for (const y of [0n, 1n, 3n, 1n << 32n, max])
+        for (const z of [0n, 1n, 5n, 1n << 42n, max - 1n, max]) {
+          const k = z ? (x * y) / z : 1n;
+          const q = k > y ? y : k;
+          expect(await run(d, x, y, z)).toBe(k > max ? 5100 : !q ? 6000 : (q * z + y - 1n) / y);
+        }
+  });
+  it.each([div, div + compact])("keeps selector errors distinct at both ends of a dispatch tree, profile %#", async (flags) => {
+    const d = await deploy(
+      prelude +
+        `
+export function calc(x:u64,y:u64,z:u64):u64{
+ require(x>=1n,"low");
+ require(x<=6n,"high");
+ let k=0n;
+ if(x===1n)k=9n;
+ else if(x===2n)k=8n;
+ else if(x===3n)k=7n;
+ else if(x===4n)k=6n;
+ else if(x===5n)k=5n;
+ else k=4n;
+ return k;
+}`,
+      flags,
+    );
+    for (const x of [0n, 1n, 2n, 3n, 4n, 5n, 6n, 7n, max]) expect(await run(d, x, 0n, 0n)).toBe(!x ? 6000 : x > 6n ? 6001 : 10n - x);
+  });
+  it.each([fixed, fixed + compact, pool, pool + compact, div, div + compact])(
+    "matches full-width receipt and remaining-share quotients, profile %#",
+    async (flags) => {
+      const d = await deploy(
+        prelude +
+          `
+export function calc(x:u64,y:u64,z:u64):u64{
+ require(z>0n,"denominator");
+ require(x<=z,"amount");
+ if(y<=z)return mulDiv(x,(z-y),z);
+ return mulDiv(x,y,z);
+}`,
+        flags,
+      );
+      const word = 1n << 32n;
+      for (const z of [0n, 1n, 2n, word - 1n, word, word + 1n, (1n << 63n) - 1n, 1n << 63n, max - 1n, max]) {
+        for (const x of new Set([0n, z / 2n, z ? z - 1n : 0n, z, max]))
+          for (const y of new Set([0n, 1n, z / 2n, z, word, max])) {
+            expect(await run(d, x, y, z)).toBe(!z ? 6000 : x > z ? 6001 : (x * (y <= z ? z - y : y)) / z);
+          }
+      }
+    },
+  );
+  it.each([pool, pool + compact, div, div + compact])("uses a positive share to prove supply and keeps the proof local, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
         `
@@ -912,7 +1007,7 @@ export function calc(x:u64,y:u64,z:u64):u64 {
           expect(await run(d, x, y, z)).toBe(!z ? 5101 : q > max ? 5100 : q);
         }
   });
-  it.each([pool, pool + compact])("preserves ceiling overflow and zero errors outside a positive branch, profile %#", async (flags) => {
+  it.each([pool, pool + compact, div, div + compact])("preserves ceiling overflow and zero errors outside a positive branch, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
         `

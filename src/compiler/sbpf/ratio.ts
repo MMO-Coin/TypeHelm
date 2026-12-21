@@ -4,12 +4,16 @@ import { CALL, EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 // Internal v3 calling convention: r1, r2, r3 are the two factors and
 // divisor. Return the quotient in r0 and an error code in r1. The VM
 // preserves r6..r9. All scratch values here live in registers.
-export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false, reduce = false, specialize = false, pool = false) {
+export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false, reduce = false, specialize = false, pool = false, division = false) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
   const wide: Instruction[] = [];
   const positive: Instruction[] = [];
   const shares: Instruction[] = [];
+  const pairs: Instruction[] = [];
+  function pair() {
+    pairs.push(ins(CALL, 0, 1));
+  }
   const residuals: Instruction[] = [];
   const positiveShares: Instruction[] = [];
   const powers = new Map<number, Instruction[]>();
@@ -215,6 +219,78 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(EXIT);
   }
 
+  // r1=x, r2=y, r3=d, r4=c. Both x and c are at most d, and d>0.
+  // Return floor(x*y/d) and floor(x*(d-c)/d) in r0 and r1.
+  function pairBody() {
+    const calls: Instruction[] = [];
+    if (!pairs.length) return calls;
+    bind(...pairs);
+    ins(MOV, 7, 3);
+    ins(0x1f, 7, 4);
+    ins(0xb4, 8, 0, -1);
+    const single = ins(0xbd, 3, 8);
+    ins(MOV, 5, 3);
+    ins(0x77, 5, 0, 42);
+    const large = ins(0x55, 5);
+    // For B=2^21, x=H*B+L and z<=d<B², H*z and L*z are
+    // below 2^63. The remainder times B plus L*z fits in u64.
+    ins(MOV, 0, 2);
+    ins(0x3f, 0, 3);
+    ins(0x2f, 0, 1);
+    ins(0x9f, 2, 3);
+    ins(MOV, 4, 1);
+    ins(0x77, 4, 0, 21);
+    ins(0x57, 1, 0, 0x1fffff);
+    function fraction(z: number, last: boolean) {
+      const product = last ? 4 : 5;
+      const low = last ? 1 : z;
+      if (!last) ins(MOV, product, 4);
+      ins(0x2f, product, z);
+      ins(MOV, 6, product);
+      ins(0x3f, 6, 3);
+      ins(0x67, 6, 0, 21);
+      ins(0x9f, product, 3);
+      ins(0x67, product, 0, 21);
+      ins(0x2f, low, last ? z : 1);
+      ins(0x0f, low, product);
+      ins(0x3f, low, 3);
+      ins(0x0f, low, 6);
+    }
+    fraction(2, false);
+    ins(0x0f, 0, 2);
+    fraction(7, true);
+    ins(EXIT);
+    bind(single);
+    ins(MOV, 0, 2);
+    ins(0x3f, 0, 3);
+    ins(0x2f, 0, 1);
+    ins(0x9f, 2, 3);
+    ins(0x2f, 2, 1);
+    ins(0x3f, 2, 3);
+    ins(0x0f, 0, 2);
+    ins(0x2f, 1, 7);
+    ins(0x3f, 1, 3);
+    ins(EXIT);
+    bind(large);
+    // Normalize once. The inner routine preserves r6..r9 and leaves
+    // the normalized divisor in r3, so only the factors need reloading.
+    ins(IMM, 6, 0, -1);
+    ins(0x3f, 6, 3);
+    ins(0x2f, 1, 6);
+    ins(0x2f, 3, 6);
+    ins(MOV, 6, 1);
+    ins(MOV, 0, 2);
+    calls.push(ins(CALL, 0, 1));
+    ins(MOV, 9, 0);
+    ins(MOV, 1, 6);
+    ins(MOV, 2, 7);
+    ins(MOV, 0, 7);
+    calls.push(ins(CALL, 0, 1));
+    ins(MOV, 1, 0);
+    ins(MOV, 0, 9);
+    ins(EXIT);
+    return calls;
+  }
   function finish() {
     for (const [unit, sites] of powers) {
       bind(...sites);
@@ -231,9 +307,10 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     // For x <= d and d > 0, multiply x and d by floor(MAX/d)
     // before forming the product. Both scaled values fit in u64, the
     // divisor is normalized, and floor(x*y/d) cannot exceed y.
+    const normalizedPairs = pairBody();
     const hasWide = wide.length + positive.length > 0;
     let shared: number | undefined;
-    if (shares.length || residuals.length || positiveShares.length) {
+    if (shares.length || residuals.length || positiveShares.length || pairs.length) {
       const exits: Instruction[] = [];
       const narrow: Instruction[] = [];
       const products: Instruction[] = [];
@@ -269,6 +346,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
       ins(0x3f, 4, 3);
       ins(0x2f, 1, 4);
       ins(0x2f, 3, 4);
+      bind(...normalizedPairs);
       ins(0x2f, 0, 1);
       upperProduct(true);
       // Use one normalized division routine for both entry points.
@@ -335,6 +413,26 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     if (!reduce) {
       ins(MOV, 0, 1);
       ins(0x2f, 0, 2);
+    }
+    if (division) {
+      // Scale a single factor before forming the high product whenever
+      // its bound makes the multiplication safe. The scaled divisor
+      // has its top bit set, including for a one-word divisor.
+      const ready = ins(0xc5, 3);
+      const other = ins(0x2d, 1, 3);
+      ins(IMM, 5, 0, -1);
+      ins(0x3f, 5, 3);
+      ins(0x2f, 1, 5);
+      const scaled = ins(JA);
+      bind(other);
+      const fallback = ins(0x2d, 2, 3);
+      ins(IMM, 5, 0, -1);
+      ins(0x3f, 5, 3);
+      ins(0x2f, 2, 5);
+      bind(scaled);
+      ins(0x2f, 0, 5);
+      ins(0x2f, 3, 5);
+      bind(ready, fallback);
     }
     upperProduct();
     if (needsCeil) {
@@ -443,5 +541,5 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     if (!pool) ins(MOV, 0, 4);
     ins(0x4f, 0, pool ? 4 : 1);
   }
-  return { emit, fixed, finish, share, power };
+  return { emit, fixed, finish, share, power, pair };
 }

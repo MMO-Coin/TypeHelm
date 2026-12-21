@@ -36,10 +36,11 @@ def options():
     group.add_argument("--abi-v3", action="store_true", help="balance dispatch and pack direct ELF binaries with the tagged ABI")
     group.add_argument("--fixed-v3", action="store_true", help="specialize bounded ratios and fixed-point powers")
     group.add_argument("--pool-v3", action="store_true", help="specialize positive pool shares and quotient correction")
+    group.add_argument("--div-v3", action="store_true", help="specialize paired shares and 64-bit division")
     args = parser.parse_args()
     flags = FLAGS
-    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3)):
-        for feature in ("fast", "math", "native", "direct", "flow", "finance", "fusion", "dispatch", "decode", "reduce", "abi", "fixed", "pool"):
+    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3)):
+        for feature in ("fast", "math", "native", "direct", "flow", "finance", "fusion", "dispatch", "decode", "reduce", "abi", "fixed", "pool", "div"):
             flags = {name: text + f"\nconst SBPF_V3_{feature.upper()} = true;" for name, text in flags.items()}
             if getattr(args, feature + "_v3"):
                 return args.work.resolve(), flags, HERE / (feature + "-v3")

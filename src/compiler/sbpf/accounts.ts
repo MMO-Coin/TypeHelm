@@ -8,7 +8,7 @@ import { IMM, JA, MOV, type Instruction } from "./isa.js";
 const TOKEN = Buffer.from("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9", "hex");
 const TOKEN22 = Buffer.from("06ddf6e1ee758fde18425dbce46ccddab61afc4d83b90d27febdf928d8a18bfc", "hex");
 
-export function accounts(a: Assembler, model: ProgramModel) {
+export function accounts(a: Assembler, model: ProgramModel, division = false) {
   const { ins, bind, literal, fail, ptr, reserve, code } = a;
   const ix = model.instructions[0],
     count = ix.accounts.length,
@@ -99,6 +99,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
   }
   // Raw programs have exactly one fixed state record. Validate its size
   // before using the constant stride, including on loaders without r2.
+  let rawOffset = 0;
   function rawInput() {
     const state = ix.accounts[0]?.kind;
     check(abi && count === 1 && state?.kind === "account");
@@ -106,10 +107,15 @@ export function accounts(a: Assembler, model: ProgramModel) {
     check(size && size < 32000 && size % 8 === 0 && ix.minArgsSize <= 32000);
     ins(0x79, 4, 1);
     fail(ins(0x55, 4, 0, 1), 3005, "expected one account");
-    ptr(6, 1, 8);
+    const data = 88 + size + 10240 + 8 + 8;
+    // A single fixed raw record lets all fields use signed 16-bit
+    // displacements from the loader input. Keep the old pointers when
+    // even the final owner comparison would be outside that range.
+    if (division && 8 + data + ix.minArgsSize + 24 <= 32767) rawOffset = 8 + data;
+    ptr(6, 1, rawOffset ? 0 : 8);
     ins(0x79, 3, 6, 0, 80);
     fail(ins(0x55, 3, 0, size), 3003, "invalid raw account size");
-    ptr(7, 6, 88 + size + 10240 + 8 + 8);
+    if (!rawOffset) ptr(7, 6, data);
     ins(0x79, 5, 7, 0, -8);
     fail(ins(0x55, 5, 0, ix.minArgsSize), 102, "invalid raw instruction size");
   }
@@ -389,6 +395,6 @@ export function accounts(a: Assembler, model: ProgramModel) {
     ins(JA).target = resume;
     checkOtherOwners();
   }
-  return { named, record, fields, table, finish };
+  return { named, record, fields, table, finish, rawOffset };
 }
 export type Accounts = ReturnType<typeof accounts>;
