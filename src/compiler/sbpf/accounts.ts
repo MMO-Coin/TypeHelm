@@ -30,9 +30,74 @@ export function accounts(a: Assembler, model: ProgramModel) {
     else ins(0x79, reg, 10, 0, table + 8 * p.index);
   }
 
+  const length = ix.discriminator.length;
+  check([1, 2, 4, 8].includes(length));
+  function checkTag(data: number) {
+    fail(ins(0xa5, 5, 0, length), 100, "instruction data too short");
+    ins(length === 1 ? 0x71 : length === 2 ? 0x69 : length === 4 ? 0x61 : 0x79, 3, data);
+    const tag = ix.discriminator.reduceRight((v, b) => (v << 8n) | BigInt(b), 0n);
+    if (fast && tag <= 0x7fffffffn) fail(ins(0x55, 3, 0, Number(tag)), 101, "unknown instruction");
+    else {
+      literal(4, tag);
+      fail(ins(0x5d, 3, 4), 101, "unknown instruction");
+    }
+  }
+  const writable = ix.accounts.filter((p) => isWritable(p.kind));
+  const distinct = count <= 12 && writable.length >= (fusion ? 2 : 3);
+  const decode = dispatch && model.constants.get("SBPF_V3_DECODE")?.value === true && count <= 12;
+  const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
+  function signer(base: number, offset: number) {
+    ins(0x71, 0, base, 0, offset);
+    fail(ins(0x15, 0), 3010, "account must sign");
+  }
+
+  // Agave can supply the instruction data address in r2. Older loaders
+  // leave it zero. Only the exact-count path can avoid the general walk.
+  // Preserve r1 until the last possible restart, before any user code.
+  function directInput() {
+    const slow = [ins(0x15, 2)];
+    ins(0x79, 4, 1);
+    slow.push(ins(0x55, 4, 0, count));
+    ins(0x79, 5, 2, 0, -8);
+    checkTag(2);
+    if (firstSigner) signer(1, 9);
+    ins(MOV, 7, 2);
+    ptr(6, 1, 8);
+    if (count > 1) {
+      ins(MOV, 4, 6);
+      for (const [i, p] of ix.accounts.entries()) {
+        if (i) {
+          ins(0x71, 3, 4);
+          slow.push(ins(0x55, 3, 0, 255));
+          ins(0x7b, 10, 4, 0, table + 8 * i);
+        }
+        const k = p.kind;
+        const size = k.kind === "token" ? 165 : k.kind === "account" && k.struct.size ? 8 + k.struct.size : undefined;
+        const last = i === count - 1;
+        // The last record does not need a stride. Validate its size only
+        // when later checks rely on the exact-size marker in r9.
+        if (last && (!distinct || !size)) break;
+        ins(0x79, 3, 4, 0, 80);
+        if (size || k.kind === "signer") {
+          slow.push(ins(0x55, 3, 0, size ?? 0));
+          if (!last) ins(0x07, 4, 0, 88 + 10240 + 8 + Math.ceil((size ?? 0) / 8) * 8);
+        } else {
+          ins(0x0f, 4, 3);
+          ins(0x07, 4, 0, 88 + 10240 + 8 + 7);
+          ins(0x57, 4, 0, -8);
+        }
+      }
+      if (distinct) ins(IMM, 9, 0, 256);
+    }
+    const done = ins(JA);
+    bind(...slow);
+    return done;
+  }
+  const decoded = decode ? directInput() : undefined;
+
   // r6 holds the first record, r7 the instruction data and r8 the program id.
   ins(0x79, 2, 1);
-  const exact = dispatch && count > 0 && count <= 12;
+  const exact = !decode && dispatch && count > 0 && count <= 12;
   function checkLimit() {
     fail(ins(0x25, 2, 0, limit), 5113, `at most ${limit} accounts per instruction`);
   }
@@ -41,8 +106,8 @@ export function accounts(a: Assembler, model: ProgramModel) {
   ptr(6, 1, 8);
   const single = fusion && count === 1;
   const keepLength =
-    dispatch && single && ix.accounts[0].kind.kind === "account" && !!ix.accounts[0].kind.struct.size && ix.accounts[0].kind.struct.size <= 31992;
-  if (!single) ins(MOV, 7, 6);
+    !decode && dispatch && single && ix.accounts[0].kind.kind === "account" && !!ix.accounts[0].kind.struct.size && ix.accounts[0].kind.struct.size <= 31992;
+  if (!single || decode) ins(MOV, 7, 6);
   if (!fusion) ins(MOV, 9, 2);
   function advance() {
     ins(0x79, 3, 7, 0, 80);
@@ -52,10 +117,8 @@ export function accounts(a: Assembler, model: ProgramModel) {
   }
   // Unroll the common exact-count, distinct-record case. A duplicate
   // restarts the general walk before any validation or user-visible write.
-  const writable = ix.accounts.filter((p) => isWritable(p.kind));
-  const distinct = count <= 12 && writable.length >= (fusion ? 2 : 3);
   const slow: Instruction[] = [];
-  if (count && count <= 12) {
+  if (!decode && count && count <= 12) {
     slow.push(ins(0x55, 2, 0, count));
     for (let i = 0; i < count; i++) {
       if (i) {
@@ -109,19 +172,12 @@ export function accounts(a: Assembler, model: ProgramModel) {
   if (fusion && !distinct && count && count <= 12) ins(MOV, 2, 9);
   if (keepLength) ins(0x79, 9, 6, 0, 80);
   bind(...ready);
-  const length = ix.discriminator.length;
-  check([1, 2, 4, 8].includes(length));
   ins(0x79, 5, 7);
   ins(0x07, 7, 0, 8);
-  fail(ins(0xa5, 5, 0, length), 100, "instruction data too short");
-  ins(length === 1 ? 0x71 : length === 2 ? 0x69 : length === 4 ? 0x61 : 0x79, 3, 7);
-  const tag = ix.discriminator.reduceRight((v, b) => (v << 8n) | BigInt(b), 0n);
-  if (fast && tag <= 0x7fffffffn) fail(ins(0x55, 3, 0, Number(tag)), 101, "unknown instruction");
-  else {
-    literal(4, tag);
-    fail(ins(0x5d, 3, 4), 101, "unknown instruction");
-  }
+  checkTag(7);
   if (count) fail(ins(0xa5, fusion && !distinct && count <= 12 ? 2 : 9, 0, count), 3005, "not enough accounts");
+  if (firstSigner) signer(6, 1);
+  if (decoded) bind(decoded);
   if (!fusion || ix.accounts.some((p) => p.kind.kind === "account") || [...ix.imports.values()].includes("findProgramAddressBump")) {
     ins(MOV, 8, 7);
     ins(0x0f, 8, 5);
@@ -221,7 +277,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     if (k.kind !== "token" && k.kind !== "tokenProgram") cached = false;
     const base = fusion && !i && (k.kind === "account" || k.kind === "signer" || k.kind === "info") ? 6 : 1;
     if (base === 1) record(p, 1);
-    if (k.kind === "signer") {
+    if (k.kind === "signer" && !(firstSigner && i === 0)) {
       ins(0x71, 2, base, 0, 1);
       fail(ins(0x15, 2), 3010, "account must sign");
     }

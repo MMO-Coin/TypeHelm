@@ -4,7 +4,7 @@ import { CALL, EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 // Internal v3 calling convention: r1, r2, r3 are the two factors and
 // divisor. Return the quotient in r0 and an error code in r1. The VM
 // preserves r6..r9. All scratch values here live in registers.
-export function ratios(a: Assembler, fusion = false, dispatch = false) {
+export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false) {
   const { ins, literal, code, bind, fail } = a;
   const wide: Instruction[] = [];
   const decimals = new Map<number, Instruction[]>();
@@ -101,21 +101,28 @@ export function ratios(a: Assembler, fusion = false, dispatch = false) {
   function digit(input: number) {
     ins(MOV, 1, 5);
     ins(0x3f, 1, 9);
-    ins(MOV, 2, 5);
-    ins(0x9f, 2, 9);
-    ins(0x67, 2, 0, 32);
-    ins(0x4f, 2, input);
+    const rem = decode ? 5 : 2;
+    if (!decode) ins(MOV, 2, 5);
+    ins(0x9f, rem, 9);
+    ins(0x67, rem, 0, 32);
+    ins(0x4f, rem, input);
     const retry = code.length;
     const oversized = ins(0x2d, 1, 8);
     ins(MOV, 7, 1);
     ins(0x2f, 7, 6);
-    const exact = ins(0xbd, 7, 2);
+    const exact = ins(0xbd, 7, rem);
     bind(oversized);
     ins(0x07, 1, 0, -1);
     ins(MOV, 7, 9);
     ins(0x67, 7, 0, 32);
-    ins(0x0f, 2, 7);
-    ins(0x3d, 2, 7).target = retry;
+    ins(0x0f, rem, 7);
+    ins(0x3d, rem, 7).target = retry;
+    if (decode && input === 4) {
+      // On carry the corrected digit fits without another comparison.
+      // Recompute its low product, which the carry test overwrote.
+      ins(MOV, 7, 1);
+      ins(0x2f, 7, 6);
+    }
     bind(exact);
   }
   function finish() {
@@ -233,12 +240,20 @@ export function ratios(a: Assembler, fusion = false, dispatch = false) {
     ins(0x77, 4, 0, 32);
     const small = ins(0xad, 5, 9);
     digit(4);
-    ins(0x67, 5, 0, 32);
-    ins(0x4f, 5, 4);
+    if (decode) {
+      // r5 already contains (high % divisorHigh) << 32 | digit,
+      // including corrections. Subtract only quotient * divisorLow.
+      ins(0x1f, 5, 7);
+    } else {
+      ins(0x67, 5, 0, 32);
+      ins(0x4f, 5, 4);
+    }
     ins(MOV, 4, 1);
     ins(0x67, 4, 0, 32);
-    ins(0x2f, 1, 3);
-    ins(0x1f, 5, 1);
+    if (!decode) {
+      ins(0x2f, 1, 3);
+      ins(0x1f, 5, 1);
+    }
     const second = ins(JA);
     bind(small);
     ins(0x67, 5, 0, 32);

@@ -41,13 +41,14 @@ function lower(model: ProgramModel) {
   const finance = model.constants.get("SBPF_V3_FINANCE")?.value === true;
   const fusion = finance && model.constants.get("SBPF_V3_FUSION")?.value === true;
   const dispatch = fusion && model.constants.get("SBPF_V3_DISPATCH")?.value === true;
+  const decode = dispatch && model.constants.get("SBPF_V3_DECODE")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model);
-  const math = ratios(a, fusion, dispatch);
+  const math = ratios(a, fusion, dispatch, decode);
   const bodyStart = a.code.length;
   const privateWords = new Set<number>();
   function temporary(n = 1) {
@@ -146,6 +147,25 @@ function lower(model: ProgramModel) {
       if (dispatch && value > 0n && (value & (value - 1n)) === 0n && (op === K.SlashToken || op === K.SlashEqualsToken)) {
         if (value !== 1n) ins(0x77, r, 0, value.toString(2).length - 1);
         return { lo: x.lo / value, hi: x.hi / value };
+      }
+      if (decode) {
+        // Evaluate the left operand first, including any checks it needs.
+        if (op === K.AsteriskToken || op === K.AsteriskEqualsToken) {
+          if (value === 1n) return x;
+          if (value === 0n) {
+            ins(IMM, r);
+            return { lo: 0n, hi: 0n };
+          }
+        }
+        if ((op === K.PlusToken || op === K.PlusEqualsToken) && value <= 0x7fffffffn) {
+          if (value === 0n) return x;
+          ins(0x07, r, 0, Number(value));
+          // A wrapped unsigned sum is strictly smaller than the addend.
+          if (x.hi + value > MAX) fail(ins(0xa5, r, 0, Number(value)), 5100, "arithmetic overflow (" + location(n, true) + ")");
+          return { lo: x.lo + value > MAX ? 0n : x.lo + value, hi: x.hi + value > MAX ? MAX : x.hi + value };
+        }
+        if ((op === K.MinusToken || op === K.MinusEqualsToken) && value === 0n) return x;
+        if ((op === K.PercentToken || op === K.PercentEqualsToken) && value > 0n && x.hi < value) return x;
       }
       const k = Number(value);
       if (value <= 0x7fffffffn) {
@@ -363,6 +383,13 @@ function lower(model: ProgramModel) {
       a.fraction(r, 5, Number(rate), Number(scale), fn === "mulDivCeil");
       return anyU64;
     }
+    if (decode && ts.isIdentifier(n)) {
+      const fact = ranges.get(n.text);
+      if (fact && fact.lo === fact.hi && fact.lo <= 0x7fffffffn) {
+        literal(r, fact.lo);
+        return fact;
+      }
+    }
     read(place(n), r);
     return ts.isIdentifier(n) ? (ranges.get(n.text) ?? anyU64) : anyU64;
   }
@@ -532,7 +559,20 @@ function lower(model: ProgramModel) {
     ins(IMM, 0);
     ins(EXIT);
   }
-  function dispatchTree(selector: ts.Identifier, arms: Arm[], first: boolean) {
+  // A short write-only epilogue can use each arm's exact local values
+  // before the join. Keep the writes after the arm's last checked operation.
+  function outputTail(stmts: readonly ts.Statement[]) {
+    return (
+      stmts.length > 0 &&
+      stmts.length <= 8 &&
+      stmts.every((s) => {
+        if (!ts.isExpressionStatement(s) || !ts.isBinaryExpression(s.expression)) return false;
+        const n = s.expression;
+        return n.operatorToken.kind === K.EqualsToken && ts.isPropertyAccessExpression(n.left) && ts.isIdentifier(n.right) && slots.has(n.right.text);
+      })
+    );
+  }
+  function dispatchTree(selector: ts.Identifier, arms: Arm[], first: boolean, outputs: readonly ts.Statement[] = []) {
     const entry = ranges;
     const exits: Instruction[] = [];
     let joined: Map<string, Range> | undefined;
@@ -543,6 +583,12 @@ function lower(model: ProgramModel) {
         ranges = new Map(entry);
         ranges.set(selector.text, { lo: BigInt(arm.lo), hi: BigInt(arm.hi) });
         const facts = scoped(arm.body);
+        if (outputs.length) {
+          ranges = facts;
+          for (const output of outputs) statement(output);
+          success();
+          return;
+        }
         if (joined) {
           merge(joined, facts);
           joined = ranges;
@@ -563,11 +609,18 @@ function lower(model: ProgramModel) {
     }
     emit(first ? 1 : 0, arms.length);
     bind(...exits);
-    ranges = joined!;
+    ranges = joined ?? entry;
   }
   function statement(stmt: ts.Statement) {
     if (ts.isBlock(stmt)) {
-      for (const s of stmt.statements) {
+      for (const [index, s] of stmt.statements.entries()) {
+        if (decode && stmt === ix.node.body && !ix.returns && ts.isIfStatement(s)) {
+          const plan = partition(s, ranges);
+          if (plan && plan.arms.length <= 16) {
+            const tail = stmt.statements.slice(index + 1);
+            if (outputTail(tail)) return dispatchTree(plan.selector, plan.arms, plan.first, tail);
+          }
+        }
         if (ts.isBlock(s)) {
           const inner = scoped(s);
           merge(inner, inner);

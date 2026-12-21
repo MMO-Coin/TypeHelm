@@ -13,7 +13,8 @@ const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.rewar
 const checked = "\nconst OPTIMIZE_CU = true;\n";
 const math = process.argv.includes("--math-v3");
 const fast = process.argv.includes("--fast-v3");
-const dispatch = process.argv.includes("--dispatch-v3");
+const decode = process.argv.includes("--decode-v3");
+const dispatch = decode || process.argv.includes("--dispatch-v3");
 const fusion = dispatch || process.argv.includes("--fusion-v3");
 const finance = fusion || process.argv.includes("--finance-v3");
 const flow = finance || process.argv.includes("--flow-v3");
@@ -23,7 +24,8 @@ assert(
   [
     fast,
     math,
-    dispatch,
+    decode,
+    process.argv.includes("--dispatch-v3"),
     process.argv.includes("--fusion-v3"),
     process.argv.includes("--finance-v3"),
     process.argv.includes("--flow-v3"),
@@ -40,7 +42,8 @@ const backend =
   (flow ? "const SBPF_V3_FLOW = true;\n" : "") +
   (finance ? "const SBPF_V3_FINANCE = true;\n" : "") +
   (fusion ? "const SBPF_V3_FUSION = true;\n" : "") +
-  (dispatch ? "const SBPF_V3_DISPATCH = true;\n" : "");
+  (dispatch ? "const SBPF_V3_DISPATCH = true;\n" : "") +
+  (decode ? "const SBPF_V3_DECODE = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {
