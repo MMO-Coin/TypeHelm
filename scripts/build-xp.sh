@@ -30,18 +30,31 @@ else
   exit 2
 fi
 cmp target/reward/reward.json evidence/reward.json
-# Preserve the original demo output path for existing scripts.
-cp target/reward/reward.so target/reward-v3.so
+# Reproduce the deployed ELF with the last compatible compiler in isolation.
+# The checkout's compiler has a different ABI for wide arithmetic helpers.
+previous=$(mktemp -d)
+trap 'rm -rf -- "$previous"' EXIT
+git -C .. archive 223427fb911657a65973367cfb0b5b93e416db22 \
+  src lib runtime docker LICENSE NOTICE package.json tsconfig.json demo playground scripts/build-xp.sh |
+  tar -x -C "$previous"
+ln -s "$(realpath ../node_modules)" "$previous/node_modules"
+(
+  cd "$previous"
+  node node_modules/typescript/bin/tsc -p tsconfig.json
+  bash scripts/build-xp.sh "$@"
+)
+cmp target/reward/reward.c "$previous/demo/target/reward/reward.c"
+cp "$previous/demo/target/reward-v3.so" target/reward-v3.so
 node --input-type=module - <<'JS'
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 const proof = JSON.parse(readFileSync("evidence/manifest.json", "utf8"));
 const hash = file => createHash("sha256").update(readFileSync(file)).digest("hex");
-// The deployment record retains the 0.52.0 builtins. Pin the updated v3
-// implementation separately and still require the exact deployed ELF.
+// Verify the corrected compiler separately from the original deployment.
 const rebuilt = { ...proof.inputs, "../runtime/typesol_builtins.c": "911edc03b6d0846744a973a2bb4126fe48947063e963969a3c18daecb7ba1212" };
 for (const [file, digest] of Object.entries(rebuilt)) assert.equal(hash(file), digest, file);
 assert.equal(hash("target/reward-v3.so"), proof.sha256);
-console.log("Matched the XP demo binary", proof.sha256);
+assert.equal(hash("target/reward/reward.so"), "960e2731da973578eb22153f5bbcb8ef88fda45a0d0000eeb0ae2ebd5b9a0baa");
+console.log("Matched the corrected XP binary", hash("target/reward/reward.so"));
 JS

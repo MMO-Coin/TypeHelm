@@ -53,7 +53,7 @@ it("derives the public player and rejects a second claim with the generated clie
     const binaries = [built.soPath];
     if (process.env.TYPEHELM_V3_LLVM) {
       expect(hash("demo/target/reward-v3.so")).toBe(manifest.sha256);
-      binaries.push("demo/target/reward-v3.so");
+      binaries.push("demo/target/reward-v3.so", "demo/target/reward/reward.so");
     }
     for (const binary of binaries) {
       const svm = new LiteSVM();

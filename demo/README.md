@@ -36,9 +36,9 @@ the [saved receipt](evidence/devnet.json) separately. The receipt records what h
 Devnet rejected the default v0 deployment during simulation. See
 [SIMD-0500](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0500-disable-deployment-of-sbpf-v0-v1-v2.md)
 for the deployment change. The first deployment used the 0.52.0 compiler and a separate v3 link step.
-The files `reward-v3.c` and `sbpf-v3.ld` document that original build. The native compiler now
-produces the same bytes with `--sbpf v3`. The [saved manifest](evidence/manifest.json) still describes
-the original deployment. The new build writes its own manifest to `demo/target/reward/reward.build.json`.
+The files `reward-v3.c` and `sbpf-v3.ld` document that original build. The [saved manifest](evidence/manifest.json)
+describes the deployed program. The current compiler writes a separate manifest to
+`demo/target/reward/reward.build.json`.
 
 With [Docker](../docs/cli.md#with-docker), build the checkout and run `bash scripts/build-xp.sh --docker`
 from the repository root. The script stages the program and public config together because the original
@@ -52,9 +52,10 @@ bash scripts/build-xp.sh
 pnpm exec vitest run test/cli/xp-demo.test.ts
 ```
 
-The script checks the original inputs against the [manifest](evidence/manifest.json), with a separate
-pin for the updated v3 arithmetic builtins. The rebuilt binary must still match all 8,608 deployed bytes.
-With `TYPEHELM_V3_LLVM` set, the tests exercise both targets and the release preflight rebuilds v3.
+Use a checkout with the history of v0.53.0. The script builds that revision in a temporary
+directory to reproduce all 8,608 deployed bytes at `demo/target/reward-v3.so`. It also checks
+the current compiler's 8,584-byte build at `demo/target/reward/reward.so`. The v3 arithmetic
+helpers changed. With `TYPEHELM_V3_LLVM` set, the tests exercise both binaries and v0.
 To check the actual deployment, use the following read-only comparison with a v3-capable Solana CLI
 (we used Agave 4.5.0). The default v0 target still produces a different file.
 
