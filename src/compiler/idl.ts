@@ -206,6 +206,7 @@ function nestGroups(ix: Instruction, entry: (a: Instruction["accounts"][number])
 
 /** Anchor IDL (spec 0.1.0) so existing Anchor / Codama clients can talk to TypeHelm programs. */
 export function buildIdl(model: ProgramModel, address: string, version = "0.1.0") {
+  const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const brand = model.brand ?? "TypeSOL";
   const structs = [...model.structs.values()];
   // A struct that is not exported is its file's own (helpers and locals): not part of the program's interface.
@@ -218,7 +219,7 @@ export function buildIdl(model: ProgramModel, address: string, version = "0.1.0"
       .map((ix) => ({
         name: ix.name,
         ...docsOf(ix.node),
-        discriminator: ix.discriminator,
+        discriminator: raw ? [] : ix.discriminator,
         accounts: nestGroups(ix, (a) => accountEntry(ix, a.name, a.kind, address)),
         args: ix.args.map((a) => ({
           name: argIdlName(
@@ -232,7 +233,7 @@ export function buildIdl(model: ProgramModel, address: string, version = "0.1.0"
       })),
     accounts: structs
       .filter((s) => model.accountStructs.has(s.name) && !model.foreignAccounts?.has(s.name))
-      .map((s) => ({ name: s.name, discriminator: s.accountDiscriminator })),
+      .map((s) => ({ name: s.name, discriminator: raw ? [] : s.accountDiscriminator })),
     events: structs.filter((s) => model.events.has(s.name)).map((s) => ({ name: s.name, discriminator: s.eventDiscriminator })),
     errors: model.errors.map((e) => ({ code: e.code, name: e.name, ...(e.msg ? { msg: e.msg } : {}) })),
     types: [

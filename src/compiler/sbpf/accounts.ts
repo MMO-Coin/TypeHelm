@@ -30,6 +30,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     else ins(0x79, reg, 10, 0, table + 8 * p.index);
   }
 
+  const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const length = ix.discriminator.length;
   check([1, 2, 4, 8].includes(length));
   function checkTag(data: number) {
@@ -46,6 +47,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
   const distinct = count <= 12 && writable.length >= (fusion ? 2 : 3);
   const decode = dispatch && model.constants.get("SBPF_V3_DECODE")?.value === true && count <= 12;
   const reduce = decode && model.constants.get("SBPF_V3_REDUCE")?.value === true;
+  const abi = reduce && model.constants.get("SBPF_V3_ABI")?.value === true;
   const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
   function signer(base: number, offset: number) {
     ins(0x71, 0, base, 0, offset);
@@ -65,12 +67,15 @@ export function accounts(a: Assembler, model: ProgramModel) {
     ins(MOV, 7, 2);
     ptr(6, 1, 8);
     if (count > 1) {
-      ins(MOV, 4, 6);
+      // With a distinct fast path, the final record pointer in r9 is
+      // above every legal count. The slow walk stores the count there.
+      const cursor = abi && distinct ? 9 : 4;
+      ins(MOV, cursor, 6);
       for (const [i, p] of ix.accounts.entries()) {
         if (i) {
-          ins(0x71, 3, 4);
+          ins(0x71, 3, cursor);
           slow.push(ins(0x55, 3, 0, 255));
-          ins(0x7b, 10, 4, 0, table + 8 * i);
+          ins(0x7b, 10, cursor, 0, table + 8 * i);
         }
         const k = p.kind;
         const size = k.kind === "token" ? 165 : k.kind === "account" && k.struct.size ? 8 + k.struct.size : undefined;
@@ -78,21 +83,38 @@ export function accounts(a: Assembler, model: ProgramModel) {
         // The last record does not need a stride. Validate its size only
         // when later checks rely on the exact-size marker in r9.
         if (last && (!distinct || !size)) break;
-        ins(0x79, 3, 4, 0, 80);
+        ins(0x79, 3, cursor, 0, 80);
         if (size || k.kind === "signer") {
           slow.push(ins(0x55, 3, 0, size ?? 0));
-          if (!last) ins(0x07, 4, 0, 88 + 10240 + 8 + Math.ceil((size ?? 0) / 8) * 8);
+          if (!last) ins(0x07, cursor, 0, 88 + 10240 + 8 + Math.ceil((size ?? 0) / 8) * 8);
         } else {
-          ins(0x0f, 4, 3);
-          ins(0x07, 4, 0, 88 + 10240 + 8 + 7);
-          ins(0x57, 4, 0, -8);
+          ins(0x0f, cursor, 3);
+          ins(0x07, cursor, 0, 88 + 10240 + 8 + 7);
+          ins(0x57, cursor, 0, -8);
         }
       }
-      if (distinct) ins(IMM, 9, 0, 256);
+      if (distinct && !abi) ins(IMM, 9, 0, 256);
     }
     return slow;
   }
-  const misses = decode ? directInput() : undefined;
+  // Raw programs have exactly one fixed state record. Validate its size
+  // before using the constant stride, including on loaders without r2.
+  function rawInput() {
+    const state = ix.accounts[0]?.kind;
+    check(abi && count === 1 && state?.kind === "account");
+    const size = state.struct.size;
+    check(size && size < 32000 && size % 8 === 0 && ix.minArgsSize <= 32000);
+    ins(0x79, 4, 1);
+    fail(ins(0x55, 4, 0, 1), 3005, "expected one account");
+    ptr(6, 1, 8);
+    ins(0x79, 3, 6, 0, 80);
+    fail(ins(0x55, 3, 0, size), 3003, "invalid raw account size");
+    ptr(7, 6, 88 + size + 10240 + 8 + 8);
+    ins(0x79, 5, 7, 0, -8);
+    fail(ins(0x55, 5, 0, ix.minArgsSize), 102, "invalid raw instruction size");
+  }
+  if (raw) rawInput();
+  const misses = decode && !raw ? directInput() : undefined;
   const done = misses && !reduce ? ins(JA) : undefined;
   const resume = code.length;
   const single = fusion && count === 1;
@@ -186,7 +208,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
   }
   if (!reduce) walk();
   if (done) bind(done);
-  if (!fusion || ix.accounts.some((p) => p.kind.kind === "account") || [...ix.imports.values()].includes("findProgramAddressBump")) {
+  if (!raw && (!fusion || ix.accounts.some((p) => p.kind.kind === "account") || [...ix.imports.values()].includes("findProgramAddressBump"))) {
     ins(MOV, 8, 7);
     ins(0x0f, 8, 5);
   }
@@ -229,11 +251,14 @@ export function accounts(a: Assembler, model: ProgramModel) {
     fail(ins(JA), 3012, "account is not initialized");
     bind(funded, ...owned);
   }
+  function exactRecords() {
+    return abi ? ins(0x25, 9, 0, limit) : ins(0x15, 9, 0, 256);
+  }
   function token() {
     const other = classicMismatch(40);
     // The fast walk already observed each exact length. A duplicate,
     // extension or extra account uses the normal checks in source order.
-    const sized = fusion && distinct ? ins(0x15, 9, 0, 256) : undefined;
+    const sized = fusion && distinct ? exactRecords() : undefined;
     ins(0x79, 0, 1, 0, 80);
     fail(ins(0x55, 0, 0, 165), 3003, "not an initialized token account");
     if (sized) {
@@ -296,14 +321,15 @@ export function accounts(a: Assembler, model: ProgramModel) {
     if (k.kind === "account") {
       const s = k.struct;
       check(s.layout === "fixed" && !s.vec && !s.idlMeta?.serialization && s.accountDiscriminator.length === 8 && s.size && s.size < 32000);
-      let offset = 96;
+      const start = raw ? 88 : 96;
+      let offset = start;
       for (const f of s.fields) {
         check((f.type.kind === "int" && f.type.name === "u64" && !f.type.f64) || f.type.kind === "pubkey");
         check(!["key", "lamports", "dataLen", "isSigner", "isWritable", "pdaBump"].includes(f.name));
         fields.set(p.name + "." + f.name, { offset, kind: f.type.kind });
         offset += f.type.kind === "int" ? 8 : 32;
       }
-      check(offset === 96 + s.size);
+      check(offset === start + s.size);
       if (reduce) {
         // Keep the first owner word in r2 for the program-id comparison.
         // A nonzero word also proves that the owner is not the system id.
@@ -318,10 +344,11 @@ export function accounts(a: Assembler, model: ProgramModel) {
       } else initialized(base);
       for (let j = 0; j < 32; j += 8) {
         if (!reduce || j) ins(0x79, 2, base, 0, 40 + j);
-        ins(0x79, 3, 8, 0, j);
+        ins(0x79, 3, raw ? 7 : 8, 0, raw ? ix.minArgsSize + j : j);
         fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
       }
-      const sized = fusion && distinct && 8 + s.size <= 32000 ? ins(0x15, 9, 0, 256) : undefined;
+      if (raw) continue;
+      const sized = fusion && distinct && 8 + s.size <= 32000 ? exactRecords() : undefined;
       if (!keepLength) ins(0x79, 2, base, 0, 80);
       fail(ins(0xa5, keepLength ? 9 : 2, 0, 8 + s.size), 3003, "account data too small");
       if (sized) bind(sized);
@@ -338,7 +365,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     } else check(k.kind === "signer" || (k.kind === "info" && !k.systemOwned));
   }
   if (!reduce) checkOtherOwners();
-  const skipPairs = distinct ? ins(0x15, 9, 0, 256) : undefined;
+  const skipPairs = distinct ? exactRecords() : undefined;
   // Cache record addresses through the pairwise alias checks. r5 still
   // holds the argument length when no token metadata was needed.
   const regs = [1, 2, 3, 4, 0];
@@ -355,9 +382,9 @@ export function accounts(a: Assembler, model: ProgramModel) {
   }
   if (skipPairs) bind(skipPairs);
   if (ix.minArgsSize && ix.accounts.some((p) => p.kind.kind === "token" || p.kind.kind === "tokenProgram")) ins(0x79, 5, 7, 0, -8);
-  if (ix.minArgsSize) fail(ins(0xa5, 5, 0, length + ix.minArgsSize), 102, "instruction data too short");
+  if (!raw && ix.minArgsSize) fail(ins(0xa5, 5, 0, length + ix.minArgsSize), 102, "instruction data too short");
   function finish() {
-    if (!reduce) return;
+    if (!reduce || raw) return;
     walk();
     ins(JA).target = resume;
     checkOtherOwners();

@@ -43,6 +43,8 @@ function lower(model: ProgramModel) {
   const dispatch = fusion && model.constants.get("SBPF_V3_DISPATCH")?.value === true;
   const decode = dispatch && model.constants.get("SBPF_V3_DECODE")?.value === true;
   const reduce = decode && model.constants.get("SBPF_V3_REDUCE")?.value === true;
+  const abi = reduce && model.constants.get("SBPF_V3_ABI")?.value === true;
+  const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
@@ -65,7 +67,7 @@ function lower(model: ProgramModel) {
   check(ix.minArgsSize === ix.args.length * 8 && ix.minArgsSize <= 32000);
   for (const [i, arg] of ix.args.entries()) {
     check(arg.type.kind === "int" && arg.type.name === "u64" && !arg.type.f64);
-    slots.set(arg.name, { base: 7, offset: ix.discriminator.length + i * 8, writable: false });
+    slots.set(arg.name, { base: 7, offset: (raw ? 0 : ix.discriminator.length) + i * 8, writable: false });
   }
   function field(node: ts.Expression) {
     check(ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression));
@@ -95,7 +97,7 @@ function lower(model: ProgramModel) {
       account: f.p,
       base: finance && f.p.index === 0 ? 6 : 9,
       offset: f.offset,
-      writable: f.offset >= 96 && f.p.kind.kind === "account" && f.p.kind.mut,
+      writable: f.offset >= (raw ? 88 : 96) && f.p.kind.kind === "account" && f.p.kind.mut,
     };
   }
   function read(s: Place, reg: number) {
@@ -589,10 +591,23 @@ function lower(model: ProgramModel) {
     const entry = ranges;
     const exits: Instruction[] = [];
     let joined: Map<string, Range> | undefined;
+    // Delay literal initializers until we know which terminal arm ran.
+    // Promotion then discards stores the selected arm never reads. Never
+    // cross a branch target or a selector that lives on the stack.
+    const initializers: Instruction[] = [];
+    if (abi && outputs.length && slots.get(selector.text)?.base === 7) {
+      const labels = new Set(a.code.map((i) => i.target));
+      while (initializers.length < 8 && a.code.length > bodyStart) {
+        const i = a.code.at(-1)!;
+        if (i.op !== 0x7a || i.dst !== 10 || !privateWords.has(i.off) || labels.has(a.code.length) || labels.has(a.code.length - 1)) break;
+        initializers.unshift(a.code.pop()!);
+      }
+    }
     expr(selector, 0);
     function emit(lo: number, hi: number) {
       if (hi - lo === 1) {
         const arm = arms[lo];
+        for (const i of initializers) a.code.push({ ...i });
         ranges = new Map(entry);
         ranges.set(selector.text, { lo: BigInt(arm.lo), hi: BigInt(arm.hi) });
         const facts = scoped(arm.body);
@@ -609,7 +624,11 @@ function lower(model: ProgramModel) {
         if (hi !== arms.length) exits.push(ins(JA));
         return;
       }
-      const mid = (lo + hi) >> 1;
+      // Fill the bottom level from the left so the remaining leaves
+      // have one less comparison. Keep earlier profiles byte-identical.
+      const width = hi - lo;
+      const half = 2 ** (Math.ceil(Math.log2(width)) - 1);
+      const mid = abi ? lo + Math.min(half, width - Math.ceil(half / 2)) : (lo + hi) >> 1;
       const right = ins(0x25, 0, 0, arms[mid - 1].hi);
       emit(lo, mid);
       bind(right);
@@ -628,7 +647,7 @@ function lower(model: ProgramModel) {
     if (ts.isBlock(stmt)) {
       for (const [index, s] of stmt.statements.entries()) {
         if (decode && stmt === ix.node.body && !ix.returns && ts.isIfStatement(s)) {
-          const plan = partition(s, ranges);
+          const plan = partition(s, ranges, abi);
           if (plan && plan.arms.length <= 16) {
             const tail = stmt.statements.slice(index + 1);
             if (outputTail(tail)) return dispatchTree(plan.selector, plan.arms, plan.first, tail);
@@ -640,7 +659,7 @@ function lower(model: ProgramModel) {
         } else statement(s);
       }
     } else if (ts.isIfStatement(stmt)) {
-      const plan = dispatch && partition(stmt, ranges);
+      const plan = dispatch && partition(stmt, ranges, abi);
       if (plan) return dispatchTree(plan.selector, plan.arms, plan.first);
       const otherwise = condition(stmt.expression);
       const left = scoped(stmt.thenStatement, stmt.expression);
@@ -665,6 +684,7 @@ function lower(model: ProgramModel) {
           check(!helper);
           const id = v.arguments[1];
           check(fixed && v.arguments.length === 2 && ts.isCallExpression(id) && builtin(id) === "programId" && !id.arguments.length);
+          check(!raw);
           derived.set(name, findBump(a, ac, v));
         } else {
           check(!d.type || d.type.getText() === "u64");

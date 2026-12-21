@@ -133,6 +133,8 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
     "SBPF_V3_DISPATCH",
     "SBPF_V3_DECODE",
     "SBPF_V3_REDUCE",
+    "SBPF_V3_ABI",
+    "SBPF_V3_RAW",
   ]) {
     const flag = model.constants.get(name);
     if (flag && typeof flag.value !== "boolean") reporter.error(analysis.sourceFile, `${name} must be true or false`);

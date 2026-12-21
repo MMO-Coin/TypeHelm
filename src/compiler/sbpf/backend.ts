@@ -90,3 +90,14 @@ export function nativeV3(elf: Buffer): { binary: Buffer; report: NativeReport } 
   if (!layout(binary)) return fallback("unrecognized output layout");
   return { binary, report: { ...report, status: "optimized" } };
 }
+
+// Run last, after nativeV3 has rewritten the section offsets. The loader
+// uses PT_LOAD. Keep both segments and all virtual addresses unchanged.
+export function compactV3(elf: Buffer) {
+  const format = layout(elf);
+  if (!format || !decode(elf.subarray(format.start, format.start + format.size))) return;
+  const result = Buffer.from(elf.subarray(0, format.start + format.size));
+  result.writeBigUInt64LE(0n, 40);
+  result.fill(0, 58, 64);
+  return result;
+}

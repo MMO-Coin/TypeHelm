@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import struct
 
 HERE = Path(__file__).resolve().parent
 
@@ -17,6 +18,22 @@ def verify(path, expected):
 
 
 def stack_accesses(path):
+    elf = path.read_bytes()
+    if elf[:6] == b"\x7fELF\x02\x01" and elf[40:48] == bytes(8):
+        # Packed direct ELFs keep PT_LOAD entries but no section table.
+        # Count only real instruction starts, skipping the upper LDDW slot.
+        offset, size = (struct.unpack_from("<Q", elf, p)[0] for p in (128, 152))
+        if len(elf) != offset + size or not size or size % 8 or elf[120:128] != struct.pack("<II", 1, 1):
+            raise ValueError("Unexpected packed program header")
+        loads = stores = 0
+        while offset < len(elf):
+            op, regs = elf[offset:offset + 2]
+            loads += op == 0x79 and regs >> 4 == 10
+            stores += op == 0x7b and regs & 15 == 10
+            offset += 16 if op == 0x18 else 8
+        if offset != len(elf):
+            raise ValueError("Truncated wide literal")
+        return loads, stores
     tool = Path(os.environ["TYPEHELM_V3_LLVM"]) / "bin/llvm-objdump"
     code = subprocess.check_output([tool, "-d", "--mcpu=v3", path], text=True)
     # Count static doubleword accesses using the frame pointer directly.
@@ -84,10 +101,13 @@ def allocation_report(work, directory="native-v3"):
                 writer.writerow([profile, name, *(reports[0][key] for key in fields)])
 
 
-def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False, decode=False, reduce=False):
+def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False, decode=False, reduce=False, abi=False):
     math = operations is not None
     builds = [(original, HERE), (fast, HERE.parent / "math-v3")] if math else [(original, HERE.parent), (fast, HERE)]
-    if reduce:
+    if abi:
+        builds = [(original, HERE.parent / "reduce-v3"), (fast, HERE.parent / "abi-v3")]
+        allocation_report(fast, "abi-v3")
+    elif reduce:
         builds = [(original, HERE.parent / "decode-v3"), (fast, HERE.parent / "reduce-v3")]
         allocation_report(fast, "reduce-v3")
     elif decode:
@@ -165,14 +185,15 @@ if __name__ == "__main__":
     group.add_argument("--fusion-v3", action="store_true", help="compare finance with spill reduction and instruction fusion")
     group.add_argument("--decode-v3", action="store_true", help="compare dispatch with direct input decoding")
     group.add_argument("--reduce-v3", action="store_true", help="compare input decoding with arithmetic and size reductions")
+    group.add_argument("--abi-v3", action="store_true", help="compare the tagged ABI profile with reduce-v3")
     args = parser.parse_args()
     with (
         (args.fast / "stack.csv").open("w", newline="") as assembly,
         (args.fast / "changes.csv").open("w", newline="") as changes,
         (args.fast / "checked-finance-regressions.csv").open("w", newline="") as regressions,
     ):
-        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3 or args.decode_v3 or args.reduce_v3:
+        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3 or args.decode_v3 or args.reduce_v3 or args.abi_v3:
             with (args.fast / "operations.csv").open("w", newline="") as operations:
-                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3)
+                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3)
         else:
             main(args.original, args.fast, assembly, changes, regressions)

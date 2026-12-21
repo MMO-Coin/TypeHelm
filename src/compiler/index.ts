@@ -11,7 +11,7 @@ import { buildSharedObject, checkToolchain, measureFrames, shortClang, TESTED_TO
 import { buildWithStackLayout, type StackReport } from "./stack.js";
 import { BUILTINS_SOURCE, RUNTIME_DIR, findToolchain, toolchainInfo, V3_TOOLCHAIN } from "./toolchain.js";
 import type { ProgramModel } from "./model.js";
-import { nativeV3, type NativeReport } from "./sbpf/backend.js";
+import { compactV3, nativeV3, type NativeReport } from "./sbpf/backend.js";
 import { directV3 } from "./sbpf/direct.js";
 
 export { CompileError, formatDiagnostic, type Diagnostic } from "./diagnostics.js";
@@ -49,7 +49,9 @@ export function generate(entry: string, opts: EmitOptions = {}): Generated {
   analysis.reporter.throwIfAny();
   const c = emitProgram(analysis, opts);
   analysis.reporter.throwIfAny();
-  return { model: analysis.model, c, files: analysis.files, texts: analysis.texts };
+  // The C emitter validates the source but implements the tagged ABI only.
+  const raw = analysis.model.constants.get("SBPF_V3_RAW")?.value === true;
+  return { model: analysis.model, c: raw ? "#error SBPF_V3_RAW requires direct SBPF v3 code generation\n" : c, files: analysis.files, texts: analysis.texts };
 }
 
 /** What a build was made from, written next to it as <name>.build.json (see `typehelm verify`). */
@@ -76,6 +78,8 @@ export interface BuildManifest {
   binary: string;
   /** Optional post-link SBPF v3 allocation and instruction selection. */
   nativeV3?: NativeReport;
+  compactElf?: { bytesSaved: number };
+  rawAbi?: { inputBytes: number; accountBytes: number };
   /** Direct scalar lowering, or an explicit handoff to the existing compiler. */
   directV3?: { status: "direct"; values: number; fractions: number } | { status: "fallback" };
   /** The pinned environment used by `typehelm build --docker` or a historical TypeSOL build. */
@@ -197,6 +201,9 @@ export function build(
   // Before clang runs: an untested toolchain is a warning (once), or an error in strict mode.
   const requested = sbpf === "v3" && first.model.constants.get("SBPF_V3_DIRECT")?.value === true;
   const direct = requested && !opts.profile ? directV3(first.model) : undefined;
+  const raw = first.model.constants.get("SBPF_V3_RAW")?.value === true;
+  if (raw && !direct)
+    throw new Error("SBPF_V3_RAW requires a direct v3 build with the ABI profile, one fixed account and u64 arguments. Tagged fallback is disabled.");
   const tc = direct ? undefined : findToolchain(sbpf);
   const toolchain = tc ? checkToolchain(toolchainInfo(tc)) : { clang: "TypeHelm direct SBPF v3", platformTools: undefined };
   const layoutC = `${base}.layout.c`;
@@ -242,6 +249,17 @@ export function build(
     if (report.status === "optimized") writeFileSync(soPath, binary);
     native = report;
   }
+  let compactElf: BuildManifest["compactElf"];
+  if (direct && gen.model.constants.get("SBPF_V3_ABI")?.value === true) {
+    const original = readFileSync(soPath);
+    const packed = compactV3(original);
+    if (!packed) throw new Error("Cannot pack direct SBPF v3 executable");
+    writeFileSync(soPath, packed);
+    compactElf = { bytesSaved: original.length - packed.length };
+  }
+  const ix = gen.model.instructions[0];
+  const state = ix?.accounts[0]?.kind;
+  const rawAbi = raw && state?.kind === "account" ? { inputBytes: ix.minArgsSize, accountBytes: state.struct.size! } : undefined;
   opts.onStep?.("compiled");
   const idl = buildIdl(gen.model, programAddress);
   writeFileSync(idlPath, JSON.stringify(idl, null, 2) + "\n");
@@ -263,6 +281,8 @@ export function build(
     sources,
     binary: sha256(readFileSync(soPath)),
     ...(native ? { nativeV3: native } : {}),
+    ...(compactElf ? { compactElf } : {}),
+    ...(rawAbi ? { rawAbi } : {}),
     ...(requested
       ? { directV3: direct ? { status: "direct" as const, values: direct.values, fractions: direct.fractions } : { status: "fallback" as const } }
       : {}),

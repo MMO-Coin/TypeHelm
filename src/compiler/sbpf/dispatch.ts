@@ -9,7 +9,7 @@ export interface Arm {
 // Partition a small, proven u64 range by the first matching branch. Only
 // read a local and literal here. Calls, fields and arithmetic stay in source
 // order so changing the tree cannot change an error or an account read.
-export function partition(root: ts.IfStatement, bounds: Map<string, { lo: bigint; hi: bigint }>) {
+export function partition(root: ts.IfStatement, bounds: Map<string, { lo: bigint; hi: bigint }>, balanced = false) {
   let node: ts.Statement = root;
   const tests: { op: ts.SyntaxKind; value: bigint; body: ts.Statement }[] = [];
   let selector: ts.Identifier | undefined;
@@ -42,7 +42,8 @@ export function partition(root: ts.IfStatement, bounds: Map<string, { lo: bigint
   if (arms.length !== tests.length + 1 || new Set(arms.map((a) => a.body)).size !== arms.length) return;
   // Retain the first explicit equality as the short path for callers
   // that deliberately put a frequent operation at the head of the chain.
-  const hot = tests[0].op === K.EqualsEqualsEqualsToken ? arms.find((a) => a.body === tests[0].body) : undefined;
+  // The ABI profile minimizes mean depth for equally likely arms.
+  const hot = !balanced && tests[0].op === K.EqualsEqualsEqualsToken ? arms.find((a) => a.body === tests[0].body) : undefined;
   if (hot) arms.splice(0, arms.length, hot, ...arms.filter((a) => a !== hot));
   return { selector, arms, first: !!hot };
 }

@@ -106,6 +106,8 @@ export function directV3(model: ProgramModel) {
         "SBPF_V3_DISPATCH",
         "SBPF_V3_DECODE",
         "SBPF_V3_REDUCE",
+        "SBPF_V3_ABI",
+        "SBPF_V3_RAW",
         "SBPF_V3_FLOW",
         "SBPF_V3_DIRECT",
         "SBPF_V3_NATIVE",
@@ -117,6 +119,7 @@ export function directV3(model: ProgramModel) {
       ].includes(key)
     )
       return;
+  if (model.constants.get("SBPF_V3_RAW")?.value === true) return model.constants.get("SBPF_V3_FLOW")?.value === true ? flowV3(model) : undefined;
   const ir = lower(model);
   if (!ir) return model.constants.get("SBPF_V3_FLOW")?.value === true ? flowV3(model) : undefined;
   const { ix, values, result } = ir;
