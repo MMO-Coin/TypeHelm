@@ -1,5 +1,6 @@
 import { powerShape } from "./power.js";
 import { ratios } from "./ratio.js";
+import { optimizeOperations } from "./operations.js";
 import { promote } from "./promote.js";
 import { partition, type Arm } from "./dispatch.js";
 import ts from "typescript";
@@ -50,13 +51,14 @@ function lower(model: ProgramModel) {
   const division = pool && model.constants.get("SBPF_V3_DIV")?.value === true;
   const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const claim = division && model.constants.get("SBPF_V3_CLAIM")?.value === true;
+  const operations = claim && model.constants.get("SBPF_V3_OPS")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model, division);
-  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim);
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations);
   const bodyStart = a.code.length;
   const privateWords = new Set<number>();
   function temporary(n = 1) {
@@ -166,10 +168,10 @@ function lower(model: ProgramModel) {
   }
   // r0..r4 hold expression operands, r5 is arithmetic scratch. Stateful
   // syscalls only occur between expressions, with live locals in the frame.
-  function arithmetic(n: ts.BinaryExpression, r: number, x: Range): Range {
+  function arithmetic(n: ts.BinaryExpression, r: number, x: Range, right = n.right): Range {
     const op = n.operatorToken.kind;
-    if (finance && ts.isBigIntLiteral(n.right)) {
-      const value = unsignedLiteral(n.right);
+    if (finance && ts.isBigIntLiteral(right)) {
+      const value = unsignedLiteral(right);
       if (dispatch && value > 0n && (value & (value - 1n)) === 0n && (op === K.SlashToken || op === K.SlashEqualsToken)) {
         if (value !== 1n) ins(0x77, r, 0, value.toString(2).length - 1);
         return { lo: x.lo / value, hi: x.hi / value };
@@ -222,7 +224,7 @@ function lower(model: ProgramModel) {
         }
       }
     }
-    const y = expr(n.right, r + 1);
+    const y = expr(right, r + 1);
     const overflow = (b: Instruction) => fail(b, 5100, "arithmetic overflow (" + location(n, true) + ")");
     if (op === K.PlusToken || op === K.PlusEqualsToken) {
       ins(0x0f, r, r + 1);
@@ -496,6 +498,8 @@ function lower(model: ProgramModel) {
     }
     if (ts.isBinaryExpression(n)) {
       check(n.operatorToken.kind < K.FirstAssignment);
+      if (operations && ts.isBigIntLiteral(n.left) && (n.operatorToken.kind === K.PlusToken || n.operatorToken.kind === K.AsteriskToken))
+        return arithmetic(n, r, expr(n.right, r), n.left);
       return arithmetic(n, r, expr(n.left, r));
     }
     if (ts.isCallExpression(n)) {
@@ -577,6 +581,20 @@ function lower(model: ProgramModel) {
     if (fusion && ts.isBigIntLiteral(n.right) && (branch === 0x1d || branch === 0x5d)) {
       const v = unsignedLiteral(n.right);
       const left = ts.isParenthesizedExpression(n.left) ? n.left.expression : n.left;
+      if (
+        operations &&
+        v === 0n &&
+        branch === 0x5d &&
+        ts.isBinaryExpression(left) &&
+        left.operatorToken.kind === K.PercentToken &&
+        ts.isBigIntLiteral(left.right)
+      ) {
+        const d = unsignedLiteral(left.right);
+        if (d > 1n && d <= 0x80000000n && (d & (d - 1n)) === 0n) {
+          expr(left.left, 0);
+          return [ins(0x45, 0, 0, Number(d - 1n))];
+        }
+      }
       if (
         ts.isBinaryExpression(left) &&
         left.operatorToken.kind === K.PercentToken &&
@@ -828,6 +846,78 @@ function lower(model: ProgramModel) {
     fractions += 2;
     return true;
   }
+  // A guarded sum can express either saturation or wrapping. Match the
+  // complete identity on local values so no checked operation is lost.
+  function boundedAdd(stmt: ts.IfStatement) {
+    function strip(n: ts.Expression) {
+      while (ts.isParenthesizedExpression(n)) n = n.expression;
+      return n;
+    }
+    function binary(n: ts.Expression, op: ts.SyntaxKind) {
+      const b = strip(n);
+      if (ts.isBinaryExpression(b) && b.operatorToken.kind === op) return { left: strip(b.left), right: strip(b.right) };
+    }
+    function arm(s: ts.Statement) {
+      if (ts.isBlock(s) && s.statements.length === 1) s = s.statements[0];
+      if (ts.isExpressionStatement(s)) return binary(s.expression, K.EqualsToken);
+    }
+    const literalIs = (n: ts.Expression, v: bigint) => ts.isBigIntLiteral(n) && unsignedLiteral(n) === v;
+    const named = (n: ts.Expression, id: string) => ts.isIdentifier(n) && n.text === id;
+    // Keep a repeated quotient in the comparison register. No code can
+    // mutate its operands between this comparison and the sole assignment.
+    const less = binary(stmt.expression, K.LessThanToken);
+    if (less && !stmt.elseStatement && ts.isIdentifier(less.right) && binary(less.left, K.SlashToken)) {
+      const set = arm(stmt.thenStatement);
+      if (set && ts.isIdentifier(set.left) && slots.get(set.left.text)?.writable && less.left.getText() === set.right.getText()) {
+        const pure = (n: ts.Expression): boolean =>
+          ts.isParenthesizedExpression(n)
+            ? pure(n.expression)
+            : ts.isIdentifier(n) ||
+              ts.isBigIntLiteral(n) ||
+              (ts.isBinaryExpression(n) && n.operatorToken.kind < K.FirstAssignment && pure(n.left) && pure(n.right));
+        if (pure(less.left)) {
+          expr(less.left, 0);
+          expr(less.right, 1);
+          const done = ins(0x3d, 0, 1);
+          write(place(set.left), 0);
+          bind(done);
+          ranges.set(set.left.text, anyU64);
+          return true;
+        }
+      }
+    }
+    const guard = binary(stmt.expression, K.GreaterThanToken);
+    if (!guard || !stmt.elseStatement || !ts.isIdentifier(guard.left)) return false;
+    const cap = binary(guard.right, K.MinusToken);
+    if (!cap || !literalIs(cap.left, MAX) || !ts.isIdentifier(cap.right)) return false;
+    const x = guard.left,
+      y = cap.right;
+    const yes = arm(stmt.thenStatement),
+      no = arm(stmt.elseStatement);
+    if (!slots.has(x.text) || !slots.has(y.text) || !yes || !no || !ts.isIdentifier(yes.left) || !named(no.left, yes.left.text)) return false;
+    const out = slots.get(yes.left.text),
+      sum = binary(no.right, K.PlusToken);
+    if (!out?.writable || !sum || !named(sum.left, x.text) || !named(sum.right, y.text)) return false;
+    const clamp = literalIs(yes.right, MAX);
+    if (!clamp) {
+      const wrap = binary(yes.right, K.MinusToken);
+      const excess = wrap && binary(wrap.left, K.MinusToken);
+      const limit = excess && binary(excess.right, K.MinusToken);
+      if (!wrap || !literalIs(wrap.right, 1n) || !excess || !named(excess.left, x.text) || !limit || !literalIs(limit.left, MAX) || !named(limit.right, y.text))
+        return false;
+    }
+    expr(x, 0);
+    expr(y, 1);
+    ins(0x0f, 0, 1);
+    if (clamp) {
+      const ok = ins(0x3d, 0, 1);
+      ins(IMM, 0, 0, -1);
+      bind(ok);
+    }
+    write(out, 0);
+    ranges.set(yes.left.text, anyU64);
+    return true;
+  }
   function statement(stmt: ts.Statement) {
     if (ts.isBlock(stmt)) {
       for (const offset of initial.get(stmt) ?? []) ins(0x7a, 10, 0, 0, offset);
@@ -850,6 +940,7 @@ function lower(model: ProgramModel) {
         } else statement(s);
       }
     } else if (ts.isIfStatement(stmt)) {
+      if (operations && !helper && boundedAdd(stmt)) return;
       const plan = dispatch && partition(stmt, ranges, abi);
       if (plan) return dispatchTree(plan.selector, plan.arms, plan.first);
       const otherwise = condition(stmt.expression);
@@ -952,6 +1043,7 @@ function lower(model: ProgramModel) {
     }
   }
   if (fusion) promote(a.code, bodyStart, privateWords);
+  if (operations) optimizeOperations(a.code, bodyStart, ac.rawOffset);
   math.finish();
   ac.finish();
   const binary = a.finish();

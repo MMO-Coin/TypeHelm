@@ -14,6 +14,7 @@ export function ratios(
   pool = false,
   division = false,
   claim = false,
+  operations = false,
 ) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
@@ -216,14 +217,20 @@ export function ratios(
     const done = [ins(0x15, 2), ins(0x1d, 1, 0)];
     ins(MOV, 6, 1);
     ins(MOV, 7, 2);
-    ins(MOV, 8, 0);
+    // Every factor is at most unit squared. Use -1 to mark the
+    // identity and copy the first selected factor without rounding.
+    if (operations) ins(IMM, 8, 0, -1);
+    else ins(MOV, 8, 0);
     const loop = code.length;
     const odd = ins(0x45, 7, 0, 1);
     const even = ins(JA);
     bind(odd);
+    if (operations) ins(MOV, 0, 6);
+    const first = operations ? ins(0x15, 8, 0, -1) : undefined;
     ins(MOV, 1, 8);
     ins(MOV, 2, 6);
     fixed(unit, false);
+    if (first) bind(first);
     done.push(ins(0x15, 0));
     ins(MOV, 8, 0);
     bind(even);

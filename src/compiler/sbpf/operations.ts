@@ -1,0 +1,300 @@
+import { CALL, EXIT, IMM, JA, MOV, WIDE, alu, readsDst, readsSrc, writes, type Instruction } from "./isa.js";
+
+// Optimize one forward-only region ending in a return. Each write gets a
+// name. At a join, incoming names must agree on a physical register, but
+// only expressions available from every predecessor can be reused.
+type State = { regs: number[]; available: Map<string, number> };
+type Step = {
+  op: number;
+  dst?: number;
+  src?: number;
+  result?: number;
+  before: number[];
+  after: number[];
+  edges: number[];
+  joins: Map<number, number>;
+  live: Set<number>;
+  keep: boolean;
+};
+
+function plan(code: Instruction[], start: number, end: number, input: number, window: number) {
+  const steps: Step[] = [];
+  const incoming = new Map<number, { from: number; state: State }[]>();
+  const original: number[] = [],
+    fixed: number[] = [],
+    parent: number[] = [];
+  const conflicts: Set<number>[] = [];
+  function define(r: number, pin = false) {
+    const n = parent.length;
+    parent.push(n);
+    original.push(r);
+    fixed.push(pin ? r : -1);
+    conflicts.push(new Set());
+    return n;
+  }
+  function root(n: number): number {
+    return parent[n] === n ? n : (parent[n] = root(parent[n]));
+  }
+  const links: [number, number][] = [];
+  const identity: number[] = [];
+  function constrain(n: number, r: number) {
+    if (fixed[n] !== -1 && fixed[n] !== r) return false;
+    fixed[n] = r;
+    return true;
+  }
+  const initial = Array.from({ length: 11 }, (_, r) => define(r, true));
+  const at: number[] = [];
+  let state: State = { regs: initial, available: new Map() };
+  for (let p = start; p < end; p++) {
+    const i = code[p];
+    const prev = incoming.get(p);
+    if (p > start) {
+      if (!prev) return;
+      state = { regs: prev[0].state.regs.slice(), available: new Map(prev[0].state.available) };
+      if (prev.length > 1) {
+        for (let r = 0; r <= 10; r++) {
+          if (prev.some((e) => e.state.regs[r] !== state.regs[r])) {
+            const joined = define(r);
+            for (const e of prev) {
+              const source = e.state.regs[r];
+              steps[e.from].joins.set(joined, source);
+            }
+            state.regs[r] = joined;
+          }
+        }
+        for (const [k, v] of state.available) if (prev.some((e) => e.state.available.get(k) !== v)) state.available.delete(k);
+      }
+      incoming.delete(p);
+    }
+    const { regs, available } = state;
+    const s: Step = { op: i.op, before: [], after: [], edges: [], joins: new Map(), live: new Set(), keep: true };
+    steps.push(s);
+    if (i.op === CALL) {
+      available.clear();
+      for (let r = 0; r < 6; r++) {
+        if (!constrain(regs[r], r)) return;
+        s.before.push(regs[r]);
+        s.after.push((regs[r] = define(r, true)));
+      }
+    } else if (i.op === EXIT) {
+      if (!constrain(regs[0], 0)) return;
+      s.before.push(regs[0]);
+    } else {
+      if (readsDst(i.op)) s.dst = regs[i.dst];
+      if (readsSrc(i.op)) s.src = regs[i.src];
+      if (writes(i.op)) {
+        const keyOf = (n: number | undefined) => (n === undefined ? "" : (identity[n] ?? n));
+        let key: string | undefined;
+        // Only the immutable instruction payload can supply a cached load.
+        if (i.op === 0x79 && i.src === (input ? 6 : 7) && i.off >= input && s.src === initial[i.src]) key = "arg" + i.off;
+        else if (i.op === WIDE || i.op === IMM || i.op === 0xb4) key = [i.op, i.imm, i.high].join("/");
+        else if (alu(i.op) && i.op !== MOV && window > 1) key = [i.op, keyOf(s.dst), keyOf(s.src), i.imm, i.off].join("/");
+        const prior = key === undefined ? undefined : available.get(key);
+        const id = define(i.dst);
+        regs[i.dst] = s.result = id;
+        at[id] = p;
+        s.after.push(id);
+        if (prior !== undefined && p - at[prior] <= window) {
+          s.op = MOV;
+          s.src = prior;
+          s.dst = undefined;
+        } else if (key !== undefined) available.set(key, id);
+        if (s.op === MOV) identity[id] = identity[s.src!] ?? s.src!;
+        if (s.dst !== undefined) {
+          links.push([s.dst, id]);
+          for (const [k, v] of available) if (v === s.dst) available.delete(k);
+        }
+      }
+      if (s.dst !== undefined) s.before.push(s.dst);
+      if (s.src !== undefined) s.before.push(s.src);
+    }
+    function edge(next: number) {
+      const list = incoming.get(next) ?? [];
+      list.push({ from: p - start, state });
+      incoming.set(next, list);
+      s.edges.push(next - start);
+    }
+    if (i.op !== EXIT && i.op !== JA) edge(p + 1);
+    if (i.target !== undefined) edge(i.target);
+  }
+  // A definition cannot share a register with a value surviving it.
+  // Dead copies are removable. Keep all stores, calls and control edges.
+  const clash = (a: number, b: number) => {
+    if (a !== b) {
+      conflicts[a].add(b);
+      conflicts[b].add(a);
+    }
+  };
+  for (let p = steps.length - 1; p >= 0; p--) {
+    const s = steps[p];
+    for (const to of s.edges)
+      for (const n of steps[to].live) {
+        const src = s.joins.get(n);
+        if (src !== undefined) links.push([n, src]);
+        s.live.add(src ?? n);
+      }
+    if (
+      s.result !== undefined &&
+      !s.live.has(s.result) &&
+      ([MOV, IMM, WIDE, 0xb4].includes(s.op) || (s.op === 0x79 && s.src === initial[input ? 6 : 7] && code[start + p].off >= input))
+    ) {
+      s.keep = false;
+      continue;
+    }
+    for (const n of s.after) for (const other of s.live) clash(n, other);
+    for (const n of s.after) s.live.delete(n);
+    for (const n of s.before) s.live.add(n);
+    if (s.live.size > 11) return;
+  }
+  for (const n of steps[0].live) for (const other of steps[0].live) clash(n, other);
+  function join(a: number, b: number) {
+    a = root(a);
+    b = root(b);
+    if (a === b) return true;
+    if (fixed[a] >= 0 && fixed[b] >= 0 && fixed[a] !== fixed[b]) return false;
+    if (conflicts[a].has(b)) return false;
+    if (conflicts[a].size < conflicts[b].size) [a, b] = [b, a];
+    parent[b] = a;
+    fixed[a] = Math.max(fixed[a], fixed[b]);
+    for (const neighbor of conflicts[b]) {
+      conflicts[neighbor].delete(b);
+      conflicts[neighbor].add(a);
+      conflicts[a].add(neighbor);
+    }
+    return true;
+  }
+  for (const [a, b] of links) if (!join(a, b)) return;
+  // Coalesce copies only when the sources cannot interfere, including
+  // alternate paths where a pinned register has another live value.
+  for (const s of steps)
+    if (s.keep && s.op === MOV) {
+      const a = root(s.src!),
+        b = root(s.result!);
+      if (fixed[a] === 10 || fixed[b] === 10) continue;
+      if (fixed[a] >= 0 && [...conflicts[b]].some((n) => fixed[n] === fixed[a])) continue;
+      if (fixed[b] >= 0 && [...conflicts[a]].some((n) => fixed[n] === fixed[b])) continue;
+      join(a, b);
+    }
+  const regs = fixed.slice();
+  const groups = parent.filter((n, i) => i === n).sort((a, b) => conflicts[b].size - conflicts[a].size);
+  for (const n of groups) {
+    const free = (r: number) => ![...conflicts[n]].some((m) => regs[m] === r);
+    if (regs[n] === -1) regs[n] = [original[n], 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].find((r) => r < 10 && free(r)) ?? -1;
+    if (regs[n] < 0 || !free(regs[n])) return;
+  }
+  const reg = (n: number) => regs[root(n)];
+  const changes = new Map<number, Partial<Instruction> | null>();
+  let saved = 0;
+  for (const [p, s] of steps.entries()) {
+    const i = code[p + start];
+    if (!s.keep || (s.op === MOV && reg(s.result!) === reg(s.src!))) {
+      changes.set(p + start, null);
+      saved += i.op === WIDE ? 2 : 1;
+      continue;
+    }
+    const dst = s.result ?? s.dst;
+    const change: Partial<Instruction> = {};
+    if (dst !== undefined) change.dst = reg(dst);
+    if (s.src !== undefined) change.src = reg(s.src);
+    if (s.op !== i.op) {
+      Object.assign(change, { op: MOV, off: 0, imm: 0, high: undefined });
+      if (i.op === WIDE) saved++;
+    }
+    changes.set(p + start, change);
+  }
+  return { changes, saved };
+}
+
+// A raw input starts in r1. Leaf arms can keep it there, while an arm
+// that calls out needs the usual callee-saved copy. Require the selector
+// and header to leave both registers intact all the way to each arm.
+function delayCopy(code: Instruction[], start: number, arms: [number, number][], drop: Set<number>) {
+  const save = new Set<number>();
+  const copy = code.findIndex((i) => i.op === MOV && i.dst === 6 && i.src === 1);
+  if (copy < 0 || copy >= start || arms.at(-1)?.[1] !== code.length - 1) return;
+  const swap = new Set<number>();
+  let pos = copy + 1;
+  for (const [a, b] of arms) {
+    for (; pos < a; pos++) {
+      const i = code[pos];
+      if (i.op === CALL || (writes(i.op) && (i.dst === 1 || i.dst === 6))) return;
+      if ((readsSrc(i.op) && i.src === 1) || (readsDst(i.op) && i.dst === 1)) return;
+      swap.add(pos);
+    }
+    pos = b + 1;
+    const live: number[] = [];
+    let calls = false;
+    for (let p = b; p >= a; p--) {
+      const i = code[p];
+      if (i.op === CALL) calls = true;
+      if (i.target !== undefined && (i.target < a || i.target > b)) return;
+      let mask = i.op === JA ? 0 : (live[p + 1] ?? 0);
+      if (i.target !== undefined) mask |= live[i.target];
+      if (!drop.has(p)) {
+        if (writes(i.op)) mask &= ~(1 << i.dst);
+        if (readsDst(i.op)) mask |= 1 << i.dst;
+        if (readsSrc(i.op)) mask |= 1 << i.src;
+      }
+      live[p] = mask;
+    }
+    if (calls) save.add(a);
+    else {
+      if (live[a] & 2) return;
+      for (let p = a; p <= b; p++) swap.add(p);
+    }
+  }
+  if (save.size === arms.length) return;
+  drop.add(copy);
+  const rename = (r: number) => (r === 1 ? 6 : r === 6 ? 1 : r);
+  for (const p of swap) {
+    const i = code[p];
+    if (writes(i.op) || readsDst(i.op)) i.dst = rename(i.dst);
+    if (readsSrc(i.op)) i.src = rename(i.src);
+  }
+  return { save, copy: code[copy] };
+}
+
+// A branch may enter a dispatch arm after its selector comparisons.
+// Only color a closed suffix with no external entry past its first slot.
+export function optimizeOperations(code: Instruction[], start: number, input: number) {
+  if (code.some((i, p) => p >= start && ((i.op === CALL && i.src === 0 && i.imm !== (0xa226d3eb | 0)) || (i.target !== undefined && i.target <= p)))) return;
+  const drop = new Set<number>();
+  const arms: [number, number][] = [];
+  let first = start;
+  for (let p = start; p < code.length; p++) {
+    if (code[p].op !== EXIT) continue;
+    for (let j = first; j < p; j++) {
+      const t = code[j].target;
+      if (t !== undefined && t > p) first = j + 1;
+    }
+    for (let j = 0; j < first; j++) {
+      const t = code[j].target;
+      if (t !== undefined && t > first && t <= p) first = t;
+    }
+    const begin = first;
+    first = p + 1;
+    arms.push([begin, p]);
+    if (p - begin < 3 || p - begin > 512 || code.slice(begin, p).some((i) => i.target !== undefined && i.target > p)) continue;
+    let best;
+    for (const window of [96, 32, 16, 8, 4, 0]) {
+      const result = plan(code, begin, p + 1, input, window);
+      if (result && (!best || result.saved > best.saved)) best = result;
+    }
+    if (best && best.saved > 0)
+      for (const [k, c] of best.changes) {
+        if (c) Object.assign(code[k], c);
+        else drop.add(k);
+      }
+  }
+  const delayed = input ? delayCopy(code, start, arms, drop) : undefined;
+  const position: number[] = [];
+  let count = 0;
+  for (const [p, i] of code.slice().entries()) {
+    position[p] = count;
+    if (delayed?.save.has(p)) code[count++] = { ...delayed.copy };
+    if (!drop.has(p)) code[count++] = i;
+  }
+  position.push(count);
+  code.length = count;
+  for (const i of code) if (i.target !== undefined) i.target = position[i.target];
+}

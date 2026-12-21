@@ -101,10 +101,13 @@ def allocation_report(work, directory="native-v3"):
                 writer.writerow([profile, name, *(reports[0][key] for key in fields)])
 
 
-def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False, decode=False, reduce=False, abi=False, fixed=False, pool=False, div=False, claim=False):
+def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False, decode=False, reduce=False, abi=False, fixed=False, pool=False, div=False, claim=False, ops=False):
     math = operations is not None
     builds = [(original, HERE), (fast, HERE.parent / "math-v3")] if math else [(original, HERE.parent), (fast, HERE)]
-    if claim:
+    if ops:
+        builds = [(original, HERE.parent / "claim-v3"), (fast, HERE.parent / "ops-v3")]
+        allocation_report(fast, "ops-v3")
+    elif claim:
         builds = [(original, HERE.parent / "div-v3"), (fast, HERE.parent / "claim-v3")]
         allocation_report(fast, "claim-v3")
     elif div:
@@ -201,6 +204,7 @@ if __name__ == "__main__":
     group.add_argument("--pool-v3", action="store_true", help="compare pool arithmetic with fixed-v3")
     group.add_argument("--div-v3", action="store_true", help="specialize paired shares and 64-bit division")
     group.add_argument("--claim-v3", action="store_true", help="compact wide division and receipt pairs")
+    group.add_argument("--ops-v3", action="store_true", help="reuse inputs across arithmetic and dispatch branches")
     group.add_argument("--fixed-v3", action="store_true", help="compare fixed-point specialization with abi-v3")
     args = parser.parse_args()
     with (
@@ -208,8 +212,8 @@ if __name__ == "__main__":
         (args.fast / "changes.csv").open("w", newline="") as changes,
         (args.fast / "checked-finance-regressions.csv").open("w", newline="") as regressions,
     ):
-        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3 or args.decode_v3 or args.reduce_v3 or args.abi_v3 or args.fixed_v3 or args.pool_v3 or args.div_v3 or args.claim_v3:
+        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3 or args.decode_v3 or args.reduce_v3 or args.abi_v3 or args.fixed_v3 or args.pool_v3 or args.div_v3 or args.claim_v3 or args.ops_v3:
             with (args.fast / "operations.csv").open("w", newline="") as operations:
-                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3)
+                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3)
         else:
             main(args.original, args.fast, assembly, changes, regressions)
