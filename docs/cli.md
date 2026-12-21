@@ -38,8 +38,8 @@ process on stderr. `TYPEHELM_TOOLCHAIN=strict` makes it an error everywhere, `wa
 
 ## SBPF v3
 
-This checkout supports v3 locally and in Docker. The published 0.52.0 CLI supports v0 through v2.
-Build the checkout with `pnpm install --frozen-lockfile` and `pnpm build`.
+TypeHelm 0.53.0 supports v3 locally and in Docker. The previous 0.52.0 CLI supports v0 through v2.
+For the source examples below, build the checkout with `pnpm install --frozen-lockfile` and `pnpm build`.
 
 ### With Docker
 

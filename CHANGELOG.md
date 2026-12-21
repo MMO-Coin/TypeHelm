@@ -1,6 +1,6 @@
 # TypeHelm changelog
 
-## Unreleased
+## 0.53.0 - 2026-12-21
 
 - Build SBPF v3 programs in Docker without installing Agave or LLVM on the host. `verify --docker` selects
   the toolchain from the binary. The v0, v1 and v2 builds keep their existing toolchain.

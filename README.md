@@ -13,7 +13,7 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 ## Try it in your browser
 
-[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.52.0/TypeHelm.html) and open the HTML file in your browser.
+[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.53.0/TypeHelm.html) and open the HTML file in your browser.
 Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
 the project with its test. The offline playground keeps all changes local.
 
@@ -26,9 +26,10 @@ To compile your own edits, run `pnpm playground` after
 
 ## Install with npm
 
-[TypeHelm 0.52.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.52.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.52.0)
+[TypeHelm 0.53.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.53.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.53.0)
 
-TypeHelm 0.52.0 is the first stable CLI release. It keeps the compiler and runtime from beta.3.
+TypeHelm 0.53.0 builds and verifies SBPF v3 programs locally and in Docker.
+The default stays at v0. To use v3, pass `--sbpf v3` or set `"sbpf": "v3"` in your project file.
 Existing TypeSOL projects can keep their imports, `typesol.json` and CLI commands.
 
 For a **new project**, follow the [quick start](#quick-start). The starter includes the compiler and a LiteSVM test.
@@ -38,7 +39,7 @@ For an **existing TypeHelm project**, run these commands in the directory that c
 The CLI requires Node.js 22.12 or later.
 
 ```sh
-npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.52.0
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.53.0
 npx --no-install typehelm --version
 ```
 
@@ -50,7 +51,7 @@ For local program tests, install the optional peer dependency with `npm install 
 To check the CLI version without adding it to a project, run
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.52.0 -- typehelm --version
+npm exec --yes --package=@typehelm/cli@0.53.0 -- typehelm --version
 ```
 
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
@@ -90,7 +91,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.52.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.53.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -106,13 +107,25 @@ Add `--no-agent-files` to skip the editor agent rules and MCP configuration.
 `npm test` builds the program and runs the tests locally. Look in `target/counter/` for the compiled
 `.so`, IDL, TypeScript client, generated C and build manifest. Back up the program keypair in `target/deploy/` privately.
 
+### Build the counter for SBPF v3
+
+With Docker running, use these commands inside the starter project. Docker supplies the SDK and LLVM.
+Verification reads the target from the binary.
+
+```sh
+npx --no-install typehelm build --docker --sbpf v3
+npx --no-install typehelm verify counter target/counter/counter.so --docker
+```
+
+For a local build, follow the [v3 setup guide](docs/cli.md#with-a-local-sdk).
+
 ## Existing TypeSOL projects
 
 To keep `typesol.json`, the `typesol` command and imports such as `"typesol/testing"`, install the same CLI under the legacy name.
 Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.52.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.53.0
 npx --no-install typesol check
 ```
 
@@ -147,8 +160,7 @@ counter.ts ─▶ tsc typecheck ─▶ subset check ─▶ C + typesol_rt.h ─�
 3. **Lower.** Instruction bodies become C. Account validation, checked arithmetic, Borsh encoding and CPI plumbing
    come from [`runtime/typesol_rt.h`](runtime/typesol_rt.h).
 4. **Build.** Agave platform-tools compile and link the `.so`. The default is SBPF v0. Select v1 or v2 with
-   `--sbpf`. This checkout also supports [SBPF v3](docs/cli.md#sbpf-v3) locally and in Docker.
-   Run `node dist/bin.js build examples/counter.ts --out out/v3 --docker --sbpf v3` after building the checkout.
+   `--sbpf`. For [SBPF v3](docs/cli.md#sbpf-v3), use Anza LLVM v1.56 or the pinned Docker image.
 
 Runtime failures point back to your source: `Error 6000 Unauthorized (counter.ts:25)`, or
 `TypeSOL: arithmetic overflow (vault.ts:44)`.
