@@ -13,8 +13,12 @@ const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.rewar
 const checked = "\nconst OPTIMIZE_CU = true;\n";
 const math = process.argv.includes("--math-v3");
 const fast = process.argv.includes("--fast-v3");
-assert(!(fast && math), "Select a single backend");
-const backend = (fast || math ? "const SBPF_V3_FAST = true;\n" : "") + (math ? "const SBPF_V3_MATH = true;\n" : "");
+const native = process.argv.includes("--native-v3");
+assert([fast, math, native].filter(Boolean).length <= 1, "Select a single backend");
+const backend =
+  (fast || math || native ? "const SBPF_V3_FAST = true;\n" : "") +
+  (math || native ? "const SBPF_V3_MATH = true;\n" : "") +
+  (native ? "const SBPF_V3_NATIVE = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {
@@ -31,6 +35,11 @@ try {
       writeFileSync(source, input + flag);
       try {
         const result = build(source, join(work, "output"), id, { sbpf: "v3" });
+        if (native && index) {
+          const report = result.manifest.nativeV3;
+          assert(report, "Missing native backend report");
+          console.error(JSON.stringify({ entry, index, ...report }));
+        }
         if (index === 0) expected = result.idl;
         else assert.deepEqual(result.idl, expected, "IDL changed");
         const svm = new LiteSVM();

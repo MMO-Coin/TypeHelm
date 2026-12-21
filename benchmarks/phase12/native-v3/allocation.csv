@@ -1,0 +1,11 @@
+profile,program,inputSlots,outputSlots,coalesced,fused,narrowed,forwarded,thunks
+checked,fill,851,798,5,27,42,6,26
+checked,full,1936,1760,50,31,108,57,15
+checked,repay,845,792,6,27,41,7,26
+checked,stake,839,788,5,26,40,6,25
+checked,swap,846,795,5,26,40,6,25
+compact,fill,704,683,10,13,3,16,0
+compact,full,1600,1550,27,29,0,88,0
+compact,repay,701,679,11,13,3,17,0
+compact,stake,700,679,10,13,3,16,0
+compact,swap,707,686,10,13,3,16,0

@@ -56,9 +56,35 @@ def compare(before, after, lane, regressions=None, sample=None, by_operation=Non
     return [wins, ties, losses, round(total / (wins + ties + losses), 6)]
 
 
-def main(original, fast, assembly, changes, regressions, operations=None):
+def allocation_report(work):
+    """Match the native pass counters to both local and Docker artifacts."""
+    expected = json.loads((HERE.parent / "native-v3/optimized.json").read_text())["elfSha256"]
+    fields = ["inputSlots", "outputSlots", "coalesced", "fused", "narrowed", "forwarded", "thunks"]
+    with (work / "allocation.csv").open("w", newline="") as out:
+        writer = csv.writer(out, lineterminator="\n")
+        writer.writerow(["profile", "program", *fields])
+        for profile, programs in expected.items():
+            for name, checksum in programs.items():
+                reports = []
+                for folder in ["bin/typehelm", "docker"]:
+                    binary = work / profile / folder / (name + ".so")
+                    verify(binary, checksum)
+                    manifest = json.loads(binary.with_suffix(".build.json").read_text())
+                    report = manifest["nativeV3"]
+                    if manifest["binary"] != checksum or report["status"] != "optimized":
+                        raise ValueError(f"Unexpected native build for {profile}/{name}")
+                    reports.append(report)
+                if reports[0] != reports[1]:
+                    raise ValueError(f"Different allocation reports for {profile}/{name}")
+                writer.writerow([profile, name, *(reports[0][key] for key in fields)])
+
+
+def main(original, fast, assembly, changes, regressions, operations=None, native=False):
     math = operations is not None
     builds = [(original, HERE), (fast, HERE.parent / "math-v3")] if math else [(original, HERE.parent), (fast, HERE)]
+    if native:
+        builds = [(original, HERE.parent / "math-v3"), (fast, HERE.parent / "native-v3")]
+        allocation_report(fast)
     writer = csv.writer(assembly, lineterminator="\n")
     writer.writerow(["profile", "program", "old_bytes", "new_bytes", "old_ldxdw", "new_ldxdw", "old_stxdw", "new_stxdw"])
     for profile in ["checked", "compact"]:
@@ -103,15 +129,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", type=Path)
     parser.add_argument("fast", type=Path)
-    parser.add_argument("--math-v3", action="store_true", help="compare the fast v3 run with the v3 math run")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--math-v3", action="store_true", help="compare the fast v3 run with the v3 math run")
+    group.add_argument("--native-v3", action="store_true", help="compare the math run with the native v3 run")
     args = parser.parse_args()
     with (
         (args.fast / "stack.csv").open("w", newline="") as assembly,
         (args.fast / "changes.csv").open("w", newline="") as changes,
         (args.fast / "checked-finance-regressions.csv").open("w", newline="") as regressions,
     ):
-        if args.math_v3:
+        if args.math_v3 or args.native_v3:
             with (args.fast / "operations.csv").open("w", newline="") as operations:
-                main(args.original, args.fast, assembly, changes, regressions, operations)
+                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3)
         else:
             main(args.original, args.fast, assembly, changes, regressions)
