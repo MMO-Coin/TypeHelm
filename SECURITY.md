@@ -1,9 +1,23 @@
 # TypeHelm security
 
 TypeHelm is an independent MMO fork of TypeSOL. Its compiler and runtime have no independent audit.
-The release history and review findings below refer to the upstream TypeSOL project.
+Use [private reporting](#reporting-a-vulnerability) for suspected security issues.
 
 ## Status
+
+**Published CLI 0.53.0.** Some SBPF v3 programs that use wide multiplication or shifts,
+including some calls to `mulDiv` and `mulDivCeil`, can fail at runtime. The fix on
+`main` corrects how the helpers return results. Rebuild affected binaries from
+[source](docs/cli.md#sbpf-v3) and repeat execution tests before deployment.
+Updating a local CLI does not change a deployed program.
+
+**Source builds.** The direct SBPF v3 backend and its optional raw layout are experimental.
+Check the [build manifest and account layout](docs/security-model.md#sbpf-v3-builds).
+The [vault tests](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/vault.csv) verify account contents after
+success and failure. These tests cover specific inputs and do not establish that a
+program is safe to deploy.
+
+## Upstream TypeSOL review history
 
 - The compiler, runtime and tooling have been through internal security reviews by the maintainers. The latest, of
   0.44.0 on 2026-11-11, found defects in the compiler (wrong token-wrapper instruction data, and a reference that could

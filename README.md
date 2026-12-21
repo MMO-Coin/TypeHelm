@@ -5,7 +5,7 @@
 **Write Solana programs in TypeScript.** TypeHelm compiles a subset of TypeScript to native Solana bytecode (SBF).
 Each build includes an Anchor-compatible IDL and a typed client for your app.
 
-[Install with npm](#install-with-npm) · [Quick start](#quick-start) · [Language guide](docs/language.md) · [CLI](docs/cli.md) · [Examples](examples) · [Benchmarks](#numbers) · [Security](SECURITY.md)
+[typehelm.com](https://typehelm.com/) · [Install with npm](#install-with-npm) · [Quick start](#quick-start) · [Language guide](docs/language.md) · [CLI](docs/cli.md) · [Examples](examples) · [Benchmarks](#numbers) · [Security](SECURITY.md)
 
 [MMO](https://github.com/MMO-Coin) maintains this independent fork of [TypeSOL](https://github.com/typesol-lang/typesol).
 The starting point is [TypeSOL 0.51.0](https://github.com/typesol-lang/typesol/releases/tag/v0.51.0).
@@ -261,10 +261,27 @@ use third-party program binaries and data that are not in the npm package: see [
 
 ## Numbers
 
-The [SBPF v3 comparison](https://github.com/MMO-Coin/TypeHelm/tree/main/benchmarks/phase12) runs
-TypeHelm, Rootbit, Lean-SVM and RattleSolana's rattlec in the same LiteSVM harness. It covers four
-signed settlement actions and 14 calculations. The report separates accepted and rejected inputs
-and identifies which results apply to the published package.
+### SBPF v3 on main
+
+The [Phase 32 replay](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/README.md) compares the source build with Rootbit,
+Lean-SVM and rattlec in LiteSVM. The new optimizations are opt-in and are not in npm 0.53.0.
+Each calculation had 10,000 successful and 10,000 rejected inputs per sample.
+
+| Raw inputs, compact errors | TypeHelm | Rootbit |
+| --- | ---: | ---: |
+| Successful calculations, mean CU | 126.98 | 139.96 |
+| Rejected calculations, mean CU | 50.23 | 58.25 |
+| Successful vault coverage, CU | 53 | 50 |
+| Program size, bytes | 8,792 | 8,392 |
+
+The balanced build used fewer compute units on average for 13 of 14 successful calculations
+and all 14 rejection categories in both samples. The table shows the reference sample.
+The [smaller build](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/small.csv) used 8,376 bytes and averaged
+128.98 CU on successful calls. [Checked errors](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/optimized.csv)
+retain log messages and cost more on rejection. See the [security model](docs/security-model.md#sbpf-v3-builds)
+before changing the account layout or error profile.
+
+### Published CLI measurements
 
 We also ran the published TypeHelm 0.52.0 and TypeSOL 0.51.0 compilers on the same counter, vault and XP programs.
 Both produced identical binaries and used the same compute units on successful and rejected calls.

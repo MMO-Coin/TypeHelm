@@ -1,10 +1,13 @@
 # Audit package
 
-TypeHelm has no independent audit. The past reviews and measurements below cover upstream TypeSOL.
+TypeHelm has no independent audit. The review history below covers upstream TypeSOL.
+The scope table describes the current checkout.
 
-TypeHelm compiles a subset of TypeScript to C and then to Solana SBF. Each program includes the C runtime
-header and links the compiler builtins. An audit should check that a compiled program follows its source
-and the [security model](security-model.md). Application authors remain responsible for reviewing their own programs.
+The default compiler emits C and uses LLVM. Eligible SBPF v3 programs can instead use
+the direct backend. Review both paths against the [security model](security-model.md),
+including error precedence, account layouts and state changes on failed calls.
+The [Phase 32 tests](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/README.md) provide replay inputs
+and expected outcomes. Application authors remain responsible for reviewing their own programs.
 
 ## Scope
 
@@ -12,8 +15,8 @@ In order of priority. Line counts at 0.53.0+ (December 2026).
 
 | Priority | Component | Files | Lines | Why |
 | --- | --- | --- | ---: | --- |
-| 1 | C runtime | `runtime/typesol_rt.h` | 3,633 | In every program: input parsing, account checks, checked arithmetic, PDAs, system and token CPIs, account creation, resizing and closing, oracles, signature checks, the heap |
-| 1 | Compiler builtins | `runtime/typesol_builtins.c` | 531 | Compiled and linked with every program (0.45.0): the functions clang calls for 128-bit multiplication, division and shifts and signed 64-bit division (`__multi3`, `__udivti3`, `__divti3`, `__divdi3`, …), in place of platform-tools' compiler-builtins |
+| 1 | C runtime | `runtime/typesol_rt.h` | 3,633 | On the C path, input parsing, account checks, checked arithmetic, PDAs, system and token CPIs, account creation, resizing and closing, oracles, signature checks, the heap |
+| 1 | Compiler builtins | `runtime/typesol_builtins.c` | 531 | On the C path since 0.45.0, the functions clang calls for 128-bit multiplication, division and shifts and signed 64-bit division (`__multi3`, `__udivti3`, `__divti3`, `__divdi3`, …), in place of platform-tools' compiler-builtins |
 | 1 | Instruction prologue and constraints | `src/compiler/emit/function.ts` | 956 | Which checks each account parameter gets, and their order |
 | 1 | Account data, Vecs and assignment | `src/compiler/emit/alias.ts`, `storage.ts`, `statements.ts`, `base.ts` | 4,504 | Reads and writes of account data, growable Vec layout and resizing, references and aliasing, closure and helper expansion |
 | 1 | Calls and CPIs | `src/compiler/emit/calls.ts`, `cpi-core.ts`, `cpi.ts`, `create.ts`, `token.ts` | 5,916 | Built-ins, remaining accounts, `invoke` / `invokeInstruction` and their account flags, signer seeds, token CPIs, account creation |
@@ -21,10 +24,10 @@ In order of priority. Line counts at 0.53.0+ (December 2026).
 | 1 | Metaplex CPIs | `src/compiler/emit/metaplex.ts` | 1,465 | Token Metadata, Core and Bubblegum instruction layouts and their account lists |
 | 1 | Expressions | `src/compiler/emit/expressions.ts`, `math.ts`, `shared.ts`, `borsh.ts` | 2,540 | Checked arithmetic, v3 range proofs and fixed-point rounding, casts, Borsh encoding of arguments and `@layout borsh` accounts |
 | 1 | SBPF v3 backend | `src/compiler/sbpf/isa.ts`, `allocate.ts`, `fuse.ts`, `backend.ts` | 536 | Register lifetimes across branches and calls, stack aliases, instruction fusion and linked ELF offsets |
-| 1 | Direct v3 code generation | `src/compiler/sbpf/direct.ts`, `assembler.ts`, `executable.ts` | 476 | Eligibility checks, loader record offsets, signer and argument checks, arithmetic, error logs and ELF layout |
+| 1 | Direct v3 code generation | `src/compiler/sbpf/direct.ts`, `assembler.ts`, `executable.ts` | 476 | Eligibility checks, loader record offsets, signer and argument checks, arithmetic, error logs, shared store sequences and ELF layout |
 | 1 | Direct account access and CPI | `src/compiler/sbpf/flow.ts`, `dispatch.ts`, `accounts.ts`, `invoke.ts` | 1,952 | Branches, overflow checks, duplicate accounts, owner and layout checks, PDA seeds and transfer permissions |
 | 1 | Direct fixed-point arithmetic | `src/compiler/sbpf/ratio.ts`, `power.ts` | 719 | High-word carries, bounded ratios, quotient correction, decimal scaling, power loops, rounding and division errors |
-| 1 | Direct register promotion | `src/compiler/sbpf/promote.ts` | 141 | Check live registers at branches and calls, and keep addressable buffers in memory |
+| 1 | Direct register promotion | `src/compiler/sbpf/promote.ts`, `operations.ts` | 563 | Check live registers at branches and calls, and keep addressable buffers in memory |
 | 2 | Front end | `src/compiler/analyze.ts`, `model.ts` | 3,793 | What the language accepts; constraints and account types as parsed from the source |
 | 2 | Interface | `src/compiler/idl.ts`, `src/tools/clientgen.ts` | 2,463 | The IDL and the generated client must describe the program exactly (a mismatch can make clients sign the wrong thing) |
 | 3 | Build and tooling | `src/compiler/toolchain.ts`, `src/compiler/stack.ts`, `src/cli.ts`, `src/workspace.ts`, `src/tools/` | | Build flags, the stack limits and the layout of a program that does not fit them, deploy and verification commands |

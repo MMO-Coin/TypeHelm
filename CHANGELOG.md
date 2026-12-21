@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add opt-in direct SBPF v3 compilation for eligible programs. The build manifest reports
+  the selected backend. See the [Phase 32 results](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/README.md)
+  for the costs of early rejection, vault-first dispatch and smaller binaries.
+
 - Fix wide multiplication and shifts on SBPF v3. The v1.56 LLVM toolchain returns 128-bit results in
   registers. The previous assembly helpers expected a pointer. Rebuild affected v3 programs and rerun
   their execution tests. The v0, v1 and v2 targets keep their existing code paths.

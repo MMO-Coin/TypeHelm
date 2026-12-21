@@ -19,10 +19,31 @@ Everything a transaction carries is attacker-controlled: the instruction data, w
 slots (any account, repeated or not), the flags the runtime then enforces, the data of accounts the program does not
 own, remaining accounts, and what another program returns or writes.
 
+## SBPF v3 builds
+
+The published 0.53.0 CLI has a [wide arithmetic issue](../SECURITY.md#status) on SBPF v3.
+The corrected source build uses platform-tools v1.56 for the LLVM v3 path.
+When direct compilation is requested, check `directV3.status` in `<name>.build.json`.
+`direct` means the compiler emitted SBPF itself. `fallback` means it used the C and LLVM path.
+Retain the source revision, manifest, IDL, client and deployed binary together.
+
+The usual account and instruction discriminators apply to tagged programs. With
+`SBPF_V3_RAW`, the loader expects exactly one fixed-size state account and an exact
+instruction length. The build records `rawAbi.accountBytes` and `rawAbi.inputBytes`.
+There are no discriminator bytes to distinguish two layouts of the same size.
+Use the matching client and check that the intended state account is authorized by your
+program. A tagged client or existing tagged account needs an explicit migration.
+The compiler refuses unsupported raw builds instead of switching to a tagged ABI.
+
+`COMPACT_ERRORS` omits diagnostic messages on direct error paths. Check numeric
+errors and verify that failed calls leave state unchanged. The [vault replay](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/vault.mjs)
+checks both layouts with full and compact errors, including short inputs and underflow.
+
 ## Guarantees
 
-Each holds for every instruction of every program the compiler accepts. A break of any of them is a security bug
-(SECURITY.md).
+The following guarantees describe the standard tagged ABI. The explicit raw layout
+has the count, length and discriminator rules above. Report violations through
+[private security reporting](../SECURITY.md#reporting-a-vulnerability).
 
 ### Before the body runs
 
@@ -178,6 +199,8 @@ the account itself, `Dup<…>` on a closed account, or an account used after `cl
 exposed to them.
 
 ## Status
+
+TypeHelm has no independent audit. The following review history applies to upstream TypeSOL.
 
 The compiler and runtime have had internal security reviews, the latest of 0.44.0 (above); its findings are fixed in
 0.44.1. It was an internal review, not an independent audit; it covered the token, Token-2022, Metaplex and Stake

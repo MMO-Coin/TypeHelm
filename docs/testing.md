@@ -47,6 +47,16 @@ On a smaller machine, set `--maxWorkers=1`. Keep the scenario sizes unchanged.
 
 ## Benchmarks
 
+### SBPF v3 source build
+
+Follow the [Phase 32 replay instructions](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/README.md#reproduce-locally)
+to compare two samples under LiteSVM. The [raw results](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/raw.csv)
+separate checked and compact errors. The [tagged results](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/optimized.csv)
+also cover signed calls. Compare the same profile, sample and outcome before drawing conclusions.
+Compute units measure execution. The tests do not measure fees or network latency.
+
+### Starter programs and official examples
+
 We ran [TypeHelm 0.52.0](https://github.com/MMO-Coin/TypeHelm/commit/1e33e320cec17edee93b81aa8c1e53ae0a7cd347)
 on Linux x64 with Node 24, Agave 3.1.10 and platform-tools v1.52. We reused the pinned reference builds
 and measured nine starter instructions and 26 official example instructions over 20 rounds.

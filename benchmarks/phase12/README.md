@@ -1,5 +1,12 @@
 # SBPF v3 comparison
 
+Start with the [Phase 32 results](trim-v3/README.md) for the latest source build.
+The [raw comparison](trim-v3/raw.csv) covers both input samples. The
+[signed calls](trim-v3/optimized.csv) and [liquidation](trim-v3/liquidation.csv)
+use tagged accounts. The optimizations require explicit compiler flags.
+
+## Earlier builds
+
 The [fast v3 build](fast-v3/README.md) changed account decoding, register use and token transfers.
 The [v3 arithmetic build](math-v3/README.md) adds range checks at compile time and specializes
 fixed-point operations. The [native v3 pass](native-v3/README.md) allocates registers
@@ -35,9 +42,6 @@ liquidations, dispatcher costs and executable sizes.
 The [Phase 31 report](pack-v3/README.md) compares signed calls and
 liquidations after sharing token checks. It also measures the cost of
 checking vault coverage first across all 14 calculations.
-The [Phase 32 report](trim-v3/README.md) compares withdrawal rejections
-and vault coverage across two samples. It measures the extra compute
-needed to fit the raw calculation program into a smaller ELF.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL
