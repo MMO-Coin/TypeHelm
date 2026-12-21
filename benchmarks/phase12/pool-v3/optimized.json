@@ -1,0 +1,50 @@
+{
+  "baseline": "ad8b6a87b7627a0286b7612f606433662a64a2a71846e033615f23574439e8cd",
+  "elfSha256": {
+    "checked": {
+      "fill": "f8b9096792e774ffa059f53b104ec5e18c5a2f9ca401e325ffca5b1999514f49",
+      "full": "13f0e8460e6b4f54ae724b7e2fef79b9159ce36f7207501037c6da0a97ca87b6",
+      "repay": "098c48c80a83f53aa2ebafa030c03132b4df69ec50b060277328967af4b02b05",
+      "stake": "ed2a633f415c828b9e3c4c0bf9a256fdc9e400cb1aab06deea1c17f79b7f6c05",
+      "swap": "aca9b7abf1cb41d06b79747b22222da6ad119edac94255efd68b58de0f53f884"
+    },
+    "compact": {
+      "fill": "803668c864921a8d06b1e0060df7fa4222b0a49ff84cc3d709b45ab2395ad3d0",
+      "full": "f1a1157f43900baa728ca042d10949870c271a6d844dc623d08c16ce50577aef",
+      "repay": "656d6756865299e991c8f6b2dbbb0714ddeda9bd47c705e791542ecb033d3faf",
+      "stake": "2843554ef020ce9fc2979f91ef0566ace50f67b5fec35f1db10d5350c32c8864",
+      "swap": "44aba2bfeafe7b8e7895090283553288c1f787a1718db0e17cc3ce08ba9a2d6d"
+    }
+  },
+  "flags": {
+    "checked": "const OPTIMIZE_CU = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;\nconst SBPF_V3_DISPATCH = true;\nconst SBPF_V3_DECODE = true;\nconst SBPF_V3_REDUCE = true;\nconst SBPF_V3_ABI = true;\nconst SBPF_V3_FIXED = true;\nconst SBPF_V3_POOL = true;",
+    "compact": "const OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;\nconst SBPF_V3_DISPATCH = true;\nconst SBPF_V3_DECODE = true;\nconst SBPF_V3_REDUCE = true;\nconst SBPF_V3_ABI = true;\nconst SBPF_V3_FIXED = true;\nconst SBPF_V3_POOL = true;"
+  },
+  "measurements": {
+    "checked/holdout": {
+      "bad": "fae00b9186ddfa34f664ca7734aae662afe2e63d56c83c80f4b056f3ee41ed29",
+      "failure": "316d9bd20b25b0efde97e1317b0b601f4dfdc343480003790595ad592451931b",
+      "good": "71f0b95bfb16aefdfe71b489c1c9712f8a49023a5e974e8388573d3f694f8859",
+      "signed": "9a12b221dcf2a69d5d68fa6747c1214619f8c5ac4411fb2d273f59749c441e1a"
+    },
+    "checked/reference": {
+      "bad": "36fa78c6734aaecd04dd23babb1a45e6eb1262d29096fddd315bdd4f26eb0dff",
+      "failure": "e41b96950ddaf27eb644c2e3cf7552e10c42557c6b78f8c04258d58cb1f6f1b3",
+      "good": "6e330d5661fa16b048f0042f40c6067987b5fb825775510645cef0ee619a2a8a",
+      "signed": "afff4685bd82333ca473a907b37dd119ee4caba475da4836099dc006d151395c"
+    },
+    "compact/holdout": {
+      "bad": "154146d986f3a9cf80396efcbd20bc78d4cfd57b7927a2768bfd4702368a2637",
+      "failure": "dd92fdca52cf698f241d00275a53e1e93a5c0bceae9a70579d13bccc13dbe5eb",
+      "good": "7f754081699a57e21cc38bd40d7142fa93de01e9e39b60512d3c8a7b56bd7c95",
+      "signed": "8a281492bcbca3463574a53903b686c698daee2e5a7eccef79a190a794d7be29"
+    },
+    "compact/reference": {
+      "bad": "1fd418dacef76261d05b307dded8bc24aae45599c43c426b3cb1c977ad19e949",
+      "failure": "227d487925a369a54f83a1f81e98b94b6e71f7a41114f7aa74e0d5bafa9405a9",
+      "good": "f6b079749f72368a59253c849cd88e213762df7a6d9b0ef858eefe272dd1d513",
+      "signed": "d3edf98e7b516f3315e985865ad00f7ab062449d5b8b8535669d6d84ca4852c2"
+    }
+  },
+  "scoresSha256": "09e8a80e251f66b8ed7478777ee7c4528e577e2493417274e67d92f29da92d72"
+}
