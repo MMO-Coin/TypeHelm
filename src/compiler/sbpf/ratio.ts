@@ -15,6 +15,7 @@ export function ratios(
   division = false,
   claim = false,
   operations = false,
+  smallCode = false,
 ) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
@@ -375,6 +376,7 @@ export function ratios(
     const normalizedPairs = pairBody();
     const hasWide = wide.length + positive.length > 0;
     let shared: number | undefined;
+    let wideProduct: Instruction | undefined;
     if (shares.length || residuals.length || positiveShares.length || pairs.length) {
       const exits: Instruction[] = [];
       const narrow: Instruction[] = [];
@@ -413,7 +415,13 @@ export function ratios(
       ins(0x2f, 3, 4);
       bind(...normalizedPairs);
       ins(0x2f, 0, 1);
-      upperProduct(true);
+      // The size profile sends normalized floors through the general
+      // high-product path. Its overflow and rounding checks are redundant
+      // here, but the same routine can then serve both call conventions.
+      if (smallCode && hasWide) {
+        if (needsCeil) ins(IMM, 4);
+        wideProduct = ins(JA);
+      } else upperProduct(true);
       // Use one normalized division routine for both entry points.
       // Only wide callers read r1 as a status code.
       if (pool && hasWide) shared = code.length;
@@ -499,6 +507,7 @@ export function ratios(
       ins(0x2f, 3, 5);
       bind(ready, fallback);
     }
+    if (wideProduct) bind(wideProduct);
     upperProduct();
     if (needsCeil) {
       const floor = ins(0x15, 4);

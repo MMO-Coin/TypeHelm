@@ -8,7 +8,7 @@ import { IMM, JA, MOV, type Instruction } from "./isa.js";
 const TOKEN = Buffer.from("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9", "hex");
 const TOKEN22 = Buffer.from("06ddf6e1ee758fde18425dbce46ccddab61afc4d83b90d27febdf928d8a18bfc", "hex");
 
-export function accounts(a: Assembler, model: ProgramModel, division = false, settlement = false, pack = false) {
+export function accounts(a: Assembler, model: ProgramModel, division = false, settlement = false, pack = false, trim = false) {
   const { ins, bind, literal, fail, ptr, reserve, code } = a;
   const ix = model.instructions[0],
     count = ix.accounts.length,
@@ -33,8 +33,9 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const length = ix.discriminator.length;
   check([1, 2, 4, 8].includes(length));
-  function checkTag(data: number) {
-    fail(ins(0xa5, 5, 0, length), 100, "instruction data too short");
+  function checkTag(data: number, short?: Instruction[]) {
+    if (short) short.push(ins(0xa5, 5, 0, length + ix.minArgsSize));
+    else fail(ins(0xa5, 5, 0, length), 100, "instruction data too short");
     ins(length === 1 ? 0x71 : length === 2 ? 0x69 : length === 4 ? 0x61 : 0x79, 3, data);
     const tag = ix.discriminator.reduceRight((v, b) => (v << 8n) | BigInt(b), 0n);
     if (fast && tag <= 0x7fffffffn) fail(ins(0x55, 3, 0, Number(tag)), 101, "unknown instruction");
@@ -59,6 +60,9 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   const tokens = ix.accounts.filter((p) => p.kind.kind === "token");
   const sharedTokens = tokens.length >= 2 && tokens.every(packed);
   const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
+  // The general walk retains tag, signer, ownership and alias error
+  // precedence for short payloads. Only exact records skip its final test.
+  const earlyLength = trim && bias && ix.minArgsSize > 0;
   function signer(base: number, offset: number) {
     ins(0x71, 0, base, 0, offset);
     fail(ins(0x15, 0), 3010, "account must sign");
@@ -72,7 +76,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     ins(0x79, 4, 1);
     slow.push(ins(0x55, 4, 0, count));
     ins(0x79, 5, 2, 0, -8);
-    checkTag(2);
+    checkTag(2, earlyLength ? slow : undefined);
     if (firstSigner) signer(1, 9);
     ins(MOV, 7, 2);
     ptr(6, 1, 8 + bias);
@@ -312,10 +316,12 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     }
     bind(...otherOwners.map((o) => o.edge));
     let classic: Instruction | undefined;
+    const preserve = trim && sharedTokens;
+    let index = 0;
     if (sharedTokens) {
       // Both entries have the classic id in r2..r5. Keep the resume
       // index out of those registers until the owner is known.
-      const index = reserve();
+      index = reserve();
       ins(0x7b, 10, 0, 0, index);
       ins(0x71, 0, 1, 0, 2 - bias);
       fail(ins(0x15, 0), 2000, "account must be writable (mut)");
@@ -326,23 +332,39 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
       ins(0x79, 0, 10, 0, index);
       classic = ins(JA);
       bind(...alternative);
-      ins(0x79, 5, 10, 0, index);
+      if (!preserve) ins(0x79, 5, 10, 0, index);
     }
-    const wrong = different(40, TOKEN22);
-    ins(0x79, 4, 1, 0, 80 - bias);
-    const base = ins(0x15, 4, 0, 165);
+    // Reuse the owner constants after a Token-2022 account. Only the
+    // walk marker needs to be saved while comparing the alternate id.
+    const marker = preserve ? reserve() : 0;
+    if (preserve) ins(0x7b, 10, 9, 0, marker);
+    const wrong = preserve
+      ? [0, 8, 16, 24].map((j) => {
+          ins(0x79, 0, 1, 0, 40 + j - bias);
+          literal(9, TOKEN22.readBigUInt64LE(j));
+          return ins(0x5d, 0, 9);
+        })
+      : different(40, TOKEN22);
+    const size = preserve ? 0 : 4;
+    ins(0x79, size, 1, 0, 80 - bias);
+    const base = ins(0x15, size, 0, 165);
     const invalid = (b: Instruction) => fail(b, 3003, "not an initialized token account");
-    invalid(ins(0xa5, 4, 0, 165));
-    invalid(ins(0x15, 4, 0, 355));
-    ins(0x71, 2, 1, 0, 88 + 165 - bias);
-    invalid(ins(0x55, 2, 0, 2));
+    invalid(ins(0xa5, size, 0, 165));
+    invalid(ins(0x15, size, 0, 355));
+    ins(0x71, preserve ? 0 : 2, 1, 0, 88 + 165 - bias);
+    invalid(ins(0x55, preserve ? 0 : 2, 0, 2));
     const extended = ins(JA);
     bind(...wrong);
     initialized();
     fail(ins(JA), 3007, "not owned by a token program");
     bind(base, extended);
-    ins(MOV, 0, 5);
-    tokenId();
+    if (preserve) {
+      ins(0x79, 9, 10, 0, marker);
+      ins(0x79, 0, 10, 0, index);
+    } else {
+      ins(MOV, 0, 5);
+      tokenId();
+    }
     if (classic) bind(classic);
     for (const [i, o] of otherOwners.entries()) ins(i === otherOwners.length - 1 ? JA : 0x15, 0, 0, i === otherOwners.length - 1 ? 0 : i).target = o.resume;
     if (done) bind(done);
@@ -425,9 +447,10 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
       fail(ins(0x1d, keepPairs ? regs[i] : 1, keepPairs ? regs[j] : 2), 2040, `${p.name} and ${q.name} must be different accounts`);
     }
   }
-  if (skipPairs) bind(skipPairs);
+  if (skipPairs && !earlyLength) bind(skipPairs);
   if (ix.minArgsSize && ix.accounts.some((p) => p.kind.kind === "token" || p.kind.kind === "tokenProgram")) ins(0x79, 5, 7, 0, -8);
   if (!raw && ix.minArgsSize) fail(ins(0xa5, 5, 0, length + ix.minArgsSize), 102, "instruction data too short");
+  if (skipPairs && earlyLength) bind(skipPairs);
   function finish() {
     if (!reduce || raw) return;
     walk();

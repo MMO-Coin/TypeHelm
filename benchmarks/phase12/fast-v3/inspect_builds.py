@@ -105,10 +105,13 @@ def allocation_report(work, directory="native-v3"):
                 writer.writerow([profile, name, *(reports[0][key] for key in fields)])
 
 
-def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False, decode=False, reduce=False, abi=False, fixed=False, pool=False, div=False, claim=False, ops=False, settle=False, pack=False):
+def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False, decode=False, reduce=False, abi=False, fixed=False, pool=False, div=False, claim=False, ops=False, settle=False, pack=False, trim=False):
     math = operations is not None
     builds = [(original, HERE), (fast, HERE.parent / "math-v3")] if math else [(original, HERE.parent), (fast, HERE)]
-    if pack:
+    if trim:
+        builds = [(original, HERE.parent / "pack-v3"), (fast, HERE.parent / "trim-v3")]
+        allocation_report(fast, "trim-v3")
+    elif pack:
         builds = [(original, HERE.parent / "settle-v3"), (fast, HERE.parent / "pack-v3")]
         allocation_report(fast, "pack-v3")
     elif settle:
@@ -217,6 +220,7 @@ if __name__ == "__main__":
     group.add_argument("--ops-v3", action="store_true", help="reuse inputs across arithmetic and dispatch branches")
     group.add_argument("--settle-v3", action="store_true", help="optimize account reads and settlement programs")
     group.add_argument("--pack-v3", action="store_true", help="pack record checks and shorten arithmetic paths")
+    group.add_argument("--trim-v3", action="store_true", help="shorten rejection paths and trim direct program code")
     group.add_argument("--fixed-v3", action="store_true", help="compare fixed-point specialization with abi-v3")
     args = parser.parse_args()
     with (
@@ -224,8 +228,8 @@ if __name__ == "__main__":
         (args.fast / "changes.csv").open("w", newline="") as changes,
         (args.fast / "checked-finance-regressions.csv").open("w", newline="") as regressions,
     ):
-        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3 or args.decode_v3 or args.reduce_v3 or args.abi_v3 or args.fixed_v3 or args.pool_v3 or args.div_v3 or args.claim_v3 or args.ops_v3 or args.settle_v3 or args.pack_v3:
+        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3 or args.decode_v3 or args.reduce_v3 or args.abi_v3 or args.fixed_v3 or args.pool_v3 or args.div_v3 or args.claim_v3 or args.ops_v3 or args.settle_v3 or args.pack_v3 or args.trim_v3:
             with (args.fast / "operations.csv").open("w", newline="") as operations:
-                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3)
+                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3, args.trim_v3)
         else:
             main(args.original, args.fast, assembly, changes, regressions)

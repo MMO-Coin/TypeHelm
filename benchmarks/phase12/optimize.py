@@ -41,10 +41,11 @@ def options():
     group.add_argument("--ops-v3", action="store_true", help="reuse inputs across arithmetic and dispatch branches")
     group.add_argument("--settle-v3", action="store_true", help="optimize account reads and settlement programs")
     group.add_argument("--pack-v3", action="store_true", help="pack record checks and shorten arithmetic paths")
+    group.add_argument("--trim-v3", action="store_true", help="shorten rejection paths and trim direct program code")
     args = parser.parse_args()
     flags = FLAGS
-    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3)):
-        for feature in ("fast", "math", "native", "direct", "flow", "finance", "fusion", "dispatch", "decode", "reduce", "abi", "fixed", "pool", "div", "claim", "ops", "settle", "pack"):
+    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3, args.trim_v3)):
+        for feature in ("fast", "math", "native", "direct", "flow", "finance", "fusion", "dispatch", "decode", "reduce", "abi", "fixed", "pool", "div", "claim", "ops", "settle", "pack", "trim"):
             flags = {name: text + f"\nconst SBPF_V3_{feature.upper()} = true;" for name, text in flags.items()}
             if getattr(args, feature + "_v3"):
                 return args.work.resolve(), flags, HERE / (feature + "-v3")

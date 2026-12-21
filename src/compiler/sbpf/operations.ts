@@ -347,6 +347,7 @@ export function optimizeOperations(code: Instruction[], start: number, input: nu
   position.push(count);
   code.length = count;
   for (const i of code) if (i.target !== undefined) i.target = position[i.target];
+  return position[start];
 }
 
 // Treat a store or a call as a hard boundary for account and stack

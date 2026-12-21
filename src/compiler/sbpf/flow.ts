@@ -54,13 +54,15 @@ function lower(model: ProgramModel) {
   const operations = claim && model.constants.get("SBPF_V3_OPS")?.value === true;
   const settlement = operations && model.constants.get("SBPF_V3_SETTLE")?.value === true;
   const pack = settlement && model.constants.get("SBPF_V3_PACK")?.value === true;
+  const trim = pack && model.constants.get("SBPF_V3_TRIM")?.value === true;
+  const small = trim && model.constants.get("SBPF_V3_SMALL")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
-  const ac = accounts(a, model, division, settlement, pack);
-  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations);
+  const ac = accounts(a, model, division, settlement, pack, trim);
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations, small);
   const bodyStart = a.code.length;
   let searches = 0;
   function countSearches(node: ts.Node) {
@@ -964,11 +966,44 @@ function lower(model: ProgramModel) {
     ranges.set(yes.left.text, anyU64);
     return true;
   }
+  // An independent guard can run before floor(x*y/d) only when the
+  // division cannot fail. With 0 < x <= d its result fits in y's width.
+  // Restrict both statements to immutable local reads, including aliases.
+  function guardBeforeFloor(s: ts.Statement, next: ts.Statement) {
+    if (!ts.isVariableStatement(s) || !(s.declarationList.flags & ts.NodeFlags.Const) || s.declarationList.declarations.length !== 1) return false;
+    const { name, initializer: v } = s.declarationList.declarations[0];
+    if (!ts.isIdentifier(name) || !v || !ts.isCallExpression(v) || builtin(v) !== "mulDiv" || v.arguments.length !== 3) return false;
+    const stable = (n: ts.Expression) => ts.isIdentifier(n) && n.text !== name.text && slots.get(n.text)?.writable === false;
+    const [x, , d] = v.arguments;
+    if (!v.arguments.every(stable) || !ts.isIdentifier(x) || !ranges.get(x.text)?.lo || !capped(x, d)) return false;
+    if (!ts.isExpressionStatement(next) || !ts.isCallExpression(next.expression) || builtin(next.expression) !== "require") return false;
+    let condition = next.expression.arguments[0];
+    if (!condition) return false;
+    while (ts.isParenthesizedExpression(condition)) condition = condition.expression;
+    return (
+      ts.isBinaryExpression(condition) &&
+      stable(condition.left) &&
+      stable(condition.right) &&
+      [
+        K.GreaterThanEqualsToken,
+        K.GreaterThanToken,
+        K.LessThanEqualsToken,
+        K.LessThanToken,
+        K.EqualsEqualsEqualsToken,
+        K.ExclamationEqualsEqualsToken,
+      ].includes(condition.operatorToken.kind)
+    );
+  }
   function statement(stmt: ts.Statement) {
     if (ts.isBlock(stmt)) {
       for (const offset of initial.get(stmt) ?? []) ins(0x7a, 10, 0, 0, offset);
       for (let index = 0; index < stmt.statements.length; index++) {
         const s = stmt.statements[index];
+        if (trim && !helper && index + 1 < stmt.statements.length && guardBeforeFloor(s, stmt.statements[index + 1])) {
+          statement(stmt.statements[++index]);
+          statement(s);
+          continue;
+        }
         if (division && !helper && index + 1 < stmt.statements.length && pair(s, stmt.statements[index + 1])) {
           index++;
           continue;
@@ -1089,11 +1124,15 @@ function lower(model: ProgramModel) {
     }
   }
   if (fusion) promote(a.code, bodyStart, privateWords, pack, !!ac.rawOffset);
-  if (operations) optimizeOperations(a.code, bodyStart, ac.rawOffset, pack);
+  if (operations) {
+    const start = optimizeOperations(a.code, bodyStart, ac.rawOffset, pack);
+    // Revisit private spills after coalescing and moving the input copy.
+    if (trim && raw && start !== undefined) promote(a.code, start, privateWords, true, !!ac.rawOffset);
+  }
   if (settlement && !raw) optimizeSettlement(a.code, bodyStart);
   math.finish();
   ac.finish();
-  const binary = a.finish();
+  const binary = a.finish(trim, small);
   if (binary) return { binary, values, fractions, textOnly: settlement && !a.hasConstants() };
 }
 
