@@ -1,0 +1,50 @@
+{
+  "baseline": "ad8b6a87b7627a0286b7612f606433662a64a2a71846e033615f23574439e8cd",
+  "elfSha256": {
+    "checked": {
+      "fill": "74d71439c1dfaec715e113e17edd687c46a068ce7b3244e766555cf4229a46b9",
+      "full": "e30e2e8fb21770b46fb1c78498fa91fb762853f95d2ee7ebd0d5a5a312721a25",
+      "repay": "93d24f581a997b2ae9b6ee78adb62073f007d9253e1c27d78b8d1934da2de0b6",
+      "stake": "b6c33d7ee83d65b697149c769a860ae4e1c641a03486ca3f59c9f29c5a4f7000",
+      "swap": "bdc35c825ff16200b05392c1ed77430c5531343cf6bb79ac354093a57133d3d4"
+    },
+    "compact": {
+      "fill": "b075d707af542935d74bf9da143561a44b5aec1af80bfe73ab619a5fe44fbc06",
+      "full": "4cf69f35e74940767b3f4027ea39e9a76e3d309fce3b238960397a7b57e935ac",
+      "repay": "e499fadbd56435b8adb47089b0c539b52c5727612a2e48e4e703d1e4d100e945",
+      "stake": "8193fc1ea9e962cd36eccba92b4132115e3d4c11f05104202b091603bc32d205",
+      "swap": "7ae8e259f12a64647ec9d62c5e047ad6101b97ade0abdb99309a8112bf8390b0"
+    }
+  },
+  "flags": {
+    "checked": "const OPTIMIZE_CU = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;",
+    "compact": "const OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;"
+  },
+  "measurements": {
+    "checked/holdout": {
+      "bad": "520776dad01f46450d8d147349979e8928e9a2f7697f6afe18f7c6d517269207",
+      "failure": "105b99f85558a7847bc00065401f1fa51c0fbd59e83d3cd62c7d84054002d129",
+      "good": "e317b60eedfccb38c0d164482554b1afc43e9a5f409578281f1e77cdf002a78f",
+      "signed": "f7e6d59abb8b63ad063422846a961e1f7793748638812781a0ee0d570c07a723"
+    },
+    "checked/reference": {
+      "bad": "1687a747539653694a059e5d40d02d65e9056962390c5d8b4e2e1920b3c1c78c",
+      "failure": "1c71a4f26a6b3499d39e78fa0069b311fedaf8acbd3125ccbd8f16f607ced586",
+      "good": "b8b0d452a4f35fb7946600845c6241d8debfcc9d15ef7516c12aeab8a1a662a1",
+      "signed": "8dbb7b9a4cf79beda151872df2d185a07c569f77aea6d9f44cb659ee6148a767"
+    },
+    "compact/holdout": {
+      "bad": "0c810ee0ba5177eef239a734f4abaac60c353976266496dd7bb296da0a5fd9a3",
+      "failure": "f904b9f3a9d2630a3d2d2962fc0bf0f0a382ed21efced2435898484319c53d95",
+      "good": "e53bb0f70b0baa0b03b9c82eedf3d714b67996c0db411b2f729a759b31687e5f",
+      "signed": "64052b15d0905aab106671a094ae6dff87f5593eaf15e0b9e8f7fdb8b401dbf8"
+    },
+    "compact/reference": {
+      "bad": "23016572f9a702c5077900826c2455e207a5adbf28c08ab4201024300f4650c5",
+      "failure": "42778bcbd6817f72d257ae64bb29a85a7a32dbce687da9b70c6e5449c9a16555",
+      "good": "ffd7b5dd091fd181920b817ec8a4ae650ef4a6644ba946ebb21566a9342938d2",
+      "signed": "5abfa16ac0201259595a4214a5853e925dd177c3d5f92c89292793e26356fa6a"
+    }
+  },
+  "scoresSha256": "0a5ec8afba4c80e46c51541cc499031b08ecff2a116ed6c23554e17eec3f0c6f"
+}

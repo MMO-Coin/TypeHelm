@@ -9,6 +9,8 @@ The [account and CPI report](flow-v3/README.md) covers five signed programs that
 now compile directly to SBPF v3, including transfers signed by a vault PDA.
 The [financial arithmetic report](finance-v3/README.md) covers direct code generation
 for the calculation program and measures the changes to account checks and transfers.
+The [register and instruction fusion report](fusion-v3/README.md) compares stack access,
+binary size and compute use with the financial arithmetic build.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL

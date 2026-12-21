@@ -1,0 +1,128 @@
+// Compare Phase 19 and Phase 20 on identical arithmetic inputs.
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { LiteSVM, FailedTransactionMetadata } from "litesvm";
+import {
+  appendTransactionMessageInstructions,
+  createTransactionMessage,
+  generateKeyPairSigner,
+  lamports,
+  pipe,
+  setTransactionMessageFeePayerSigner,
+  signTransactionMessageWithSigners,
+} from "@solana/kit";
+import { build } from "../../../dist/compiler/index.js";
+
+const work = mkdtempSync(join(tmpdir(), "typehelm-finance-"));
+const programAddress = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.reward.address;
+const owner = await generateKeyPairSigner();
+const max = (1n << 64n) - 1n;
+
+const source = `import {type u64,mulDiv,mulDivCeil} from "typehelm";
+export function quote(x:u64,y:u64,d:u64,mode:u64):u64 {
+  if(mode===0n)return mulDiv(x,y,d);
+  if(mode===1n)return mulDivCeil(x,y,d);
+  return mulDiv(x,y,1000000000000000000n);
+}
+const OPTIMIZE_CU=true;
+const SBPF_V3_FAST=true;
+const SBPF_V3_MATH=true;
+const SBPF_V3_NATIVE=true;
+const SBPF_V3_DIRECT=true;
+const SBPF_V3_FLOW=true;
+const SBPF_V3_FINANCE=true;
+`;
+const scale = 10n ** 18n,
+  base = 1n << 32n;
+const bounds = [0n, 1n, 2n, 3n, base - 1n, base, base + 1n, scale - 1n, scale, scale + 1n, 1n << 63n, max - 1n, max];
+const cases = [];
+for (const x of bounds) for (const y of bounds) for (const d of bounds) cases.push([x, y, d]);
+let seed = 52019n;
+function random() {
+  seed = (seed * 6364136223846793005n + 1442695040888963407n) & max;
+  return seed;
+}
+while (cases.length < 4096) {
+  const x = random(),
+    y = random(),
+    high = (x * y) >> 64n;
+  // high+1 is the smallest divisor that fits before rounding.
+  const d = [high, high + 1n, (high + 2n) & max, random(), random() >> 32n, x, y, base + (random() % base)][cases.length % 8];
+  cases.push([x, y, d]);
+}
+function compile(compact, fused) {
+  const file = join(work, "quote.ts");
+  writeFileSync(file, source + (compact ? "const COMPACT_ERRORS=true;\n" : "") + (fused ? "const SBPF_V3_FUSION=true;\n" : ""));
+  const built = build(file, work, programAddress, { sbpf: "v3" });
+  assert.equal(built.manifest.directV3?.status, "direct");
+  const svm = new LiteSVM();
+  svm.addProgramFromFile(programAddress, built.soPath);
+  svm.airdrop(owner.address, lamports(10000000000n));
+  return { svm, idl: built.idl };
+}
+async function quote({ svm, idl }, args) {
+  const tag = Buffer.from(idl.instructions[0].discriminator);
+  const data = Buffer.alloc(tag.length + 32);
+  tag.copy(data);
+  args.forEach((v, i) => data.writeBigUInt64LE(v, tag.length + 8 * i));
+  const tx = await pipe(
+    createTransactionMessage({ version: 0 }),
+    (msg) => setTransactionMessageFeePayerSigner(owner, msg),
+    (msg) => svm.setTransactionMessageLifetimeUsingLatestBlockhash(msg),
+    (msg) => appendTransactionMessageInstructions([{ programAddress, accounts: [], data }], msg),
+    (msg) => signTransactionMessageWithSigners(msg),
+  );
+  const meta = svm.sendTransaction(tx);
+
+  svm.expireBlockhash();
+
+  const failed = meta instanceof FailedTransactionMetadata;
+  const result = failed ? meta.meta() : meta;
+  const logs = result.logs().filter((line) => line.startsWith("Program log:"));
+  const outcome = failed ? Number(String(meta.err()).match(/Custom\D*(\d+)/)?.[1]) : Buffer.from(result.returnData().data()).readBigUInt64LE();
+  return { outcome, logs, cu: Number(result.computeUnitsConsumed()) };
+}
+try {
+  console.log("profile,operation,code,calls,phase19_mean_cu,phase20_mean_cu,faster,tied,slower");
+  for (const compact of [false, true]) {
+    const baseline = compile(compact, false),
+      direct = compile(compact, true);
+    assert.deepEqual(baseline.idl, direct.idl);
+    for (const mode of [0n, 1n, 2n]) {
+      const groups = new Map();
+      for (const [x, y, z] of cases) {
+        const args = [x, y, z, mode],
+          d = mode === 2n ? scale : z;
+        const value = d === 0n ? 0n : (x * y + (mode === 1n ? d - 1n : 0n)) / d;
+        const code = d === 0n ? 5101 : value > max ? 5100 : 0;
+        const old = await quote(baseline, args),
+          current = await quote(direct, args);
+        assert.equal(current.outcome, code || value, args.join(","));
+        assert.equal(current.outcome, old.outcome, args.join(","));
+        assert.deepEqual(current.logs, old.logs);
+        const row = groups.get(code) ?? [0, 0, 0, 0, 0, 0];
+        row[0]++;
+        row[1] += old.cu;
+        row[2] += current.cu;
+        row[4 + Math.sign(current.cu - old.cu)]++;
+        groups.set(code, row);
+      }
+      for (const [code, [n, oldCU, newCU, ...counts]] of groups)
+        console.log(
+          [
+            compact ? "compact" : "checked",
+            ["floor", "ceil", "decimal"][Number(mode)],
+            code,
+            n,
+            (oldCU / n).toFixed(4),
+            (newCU / n).toFixed(4),
+            ...counts,
+          ].join(","),
+        );
+    }
+  }
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
