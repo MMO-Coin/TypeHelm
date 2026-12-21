@@ -104,6 +104,7 @@ describe("the build container's recipe", () => {
       ],
     });
     expect(NATIVE).toContain("sha256sum -c compiler.sha256");
+    expect(NATIVE).toContain("chmod -R a+rX dist lib runtime && chmod a+r package.json");
     expect(NATIVE).toContain("npm ci --ignore-scripts");
     expect(NATIVE).not.toMatch(/@typesol\/cli|npm pack|imports\.mjs/);
   });
@@ -511,6 +512,20 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
     writeFileSync(path.join(dir, "changed.so"), elf);
     const mismatch = run(["verify", "reward", "changed.so", "--docker"], dir, env);
     expect(mismatch.status, mismatch.stderr).toBe(3);
+  });
+
+  it("verifies the final native v3 binary and its manifest using the legacy import", () => {
+    const dir = counter("typesol");
+    const entry = path.join(dir, "counter.ts");
+    writeFileSync(entry, readFileSync(entry, "utf8") + "\nconst SBPF_V3_NATIVE = true;\n");
+    const built = run(["build", "counter.ts", "--sbpf", "v3", "--docker"], dir);
+    expect(built.status, built.stderr).toBe(0);
+    const manifest = JSON.parse(readFileSync(path.join(dir, "target/counter.build.json"), "utf8"));
+    expect(manifest.nativeV3.status).toBe("optimized");
+    expect(manifest.binary).toBe(sha256(path.join(dir, "target/counter.so")));
+    copyFileSync(path.join(dir, "target/counter.so"), path.join(dir, "counter.so"));
+    const verified = run(["verify", "counter.ts", "counter.so", "--docker"], dir);
+    expect(verified.status, verified.stderr).toBe(0);
   });
 
   it("selects a separate cached v3 target for standalone builds and infers it from the ELF", () => {

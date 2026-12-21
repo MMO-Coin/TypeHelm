@@ -23,7 +23,7 @@ function execute(code: Instruction[], seed: number) {
   const stack = Buffer.alloc(64, seed & 255);
   const word = (x: bigint) => BigInt.asUintN(64, x);
   let pc = 0;
-  for (let step = 0; step <= code.length; step++) {
+  for (let step = 0; step <= 32 * code.length; step++) {
     const { op, dst, src, imm, off, target } = code[pc++];
     const x = r[dst],
       y = op & 8 ? r[src] : word(BigInt(imm));
@@ -129,6 +129,24 @@ describe("SBPF v3 native backend", () => {
     }
     const joined = [branch(2, 0x15), ...base];
     expect(rewrite(joined).counts.forwarded).toBe(0);
+  });
+
+  it("keeps loop-carried values live and invalidates the stack at a back edge", () => {
+    const code = [
+      ins(IMM, 6, 0, 16),
+      ins(0x7b, 10, 1, 0, -8),
+      ins(0x79, 7, 10, 0, -8),
+      ins(MOV, 8, 7),
+      ins(0x0f, 8, 6),
+      ins(0x7b, 10, 8, 0, -8),
+      ins(0x07, 6, 0, -1),
+      branch(2, 0x55, 6),
+      ins(0x79, 0, 10, 0, -8),
+      ins(EXIT),
+    ];
+    const r = rewrite(code);
+    expect(r.code.length).toBeLessThan(code.length);
+    expect(execute(r.code, 33)).toEqual(execute(code, 33));
   });
 
   it("keeps syscall IDs intact when folding a direct syscall wrapper", () => {

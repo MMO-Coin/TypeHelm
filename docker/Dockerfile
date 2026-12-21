@@ -33,8 +33,11 @@ RUN echo "$LOCK_SHA256  package-lock.json" | sha256sum -c - \
 COPY compiler/ ./
 COPY compiler.sha256 ./
 ARG COMPILER_SHA256
+# A private host umask can leave the copied compiler readable only by root.
+# Normalize the packaged assets before switching to the runtime user.
 RUN echo "$COMPILER_SHA256  compiler.sha256" | sha256sum -c - \
-    && sha256sum -c compiler.sha256
+    && sha256sum -c compiler.sha256 \
+    && chmod -R a+rX dist lib runtime && chmod a+r package.json
 
 COPY <<'EOF' /opt/typehelm/container-build.mjs
 import path from "node:path";

@@ -53,6 +53,7 @@ interface Range {
   original: number;
   reg: number;
   hint?: Range;
+  preferred?: number;
 }
 
 /** Local linear scan. Reads precede writes in a slot. Two-address operations
@@ -97,7 +98,12 @@ function color(code: Instruction[], start: number, end: number, live: number): n
   for (const r of ranges) {
     if (r.original === 10) continue;
     if (r.first < 0) until[r.reg] = r.last;
-    else if (r.reg >= 0) reserved[r.reg] = r.first;
+    else if (r.reg >= 0) {
+      reserved[r.reg] = r.first;
+      // A final copy into a pinned output can disappear if the producer
+      // uses that register from its definition through the last read.
+      if (r.hint && r.hint.last < r.first) r.hint.preferred = r.reg;
+    }
   }
   let copies = 0;
   for (const r of ranges) {
@@ -105,7 +111,8 @@ function color(code: Instruction[], start: number, end: number, live: number): n
     if (r.reg < 0) {
       const free = (k: number) => k >= 0 && k < 10 && until[k] < r.first && reserved[k] > r.last;
       const hint = r.hint?.reg ?? -1;
-      r.reg = free(hint) ? hint : free(r.original) ? r.original : until.findIndex((_, k) => free(k));
+      const preferred = r.preferred ?? -1;
+      r.reg = free(hint) ? hint : free(preferred) ? preferred : free(r.original) ? r.original : until.findIndex((_, k) => free(k));
       if (r.reg < 0) return 0;
     }
     if (until[r.reg] >= r.first) return 0;
