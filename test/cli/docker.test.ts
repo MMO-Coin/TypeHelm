@@ -514,6 +514,23 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
     expect(mismatch.status, mismatch.stderr).toBe(3);
   });
 
+  it("builds the same direct v3 fee program on the host and in Docker", () => {
+    const dir = tmp();
+    writeFileSync(
+      path.join(dir, "fee.ts"),
+      `import {type u64,mulDivCeil} from "typehelm";
+const SBPF_V3_DIRECT=true;
+export function fee(a:u64):u64 {return mulDivCeil(a,35n,10000n);}`,
+    );
+    for (const target of ["local", "container"]) {
+      const result = run(["build", "fee.ts", "--sbpf", "v3", "--out", target, ...(target === "container" ? ["--docker"] : [])], dir);
+      expect(result.status, result.stderr).toBe(0);
+      const manifest = JSON.parse(readFileSync(path.join(dir, target, "fee.build.json"), "utf8"));
+      expect(manifest.directV3.status).toBe("direct");
+      expect(manifest.binary).toBe(sha256(path.join(dir, "local/fee.so")));
+    }
+  });
+
   it("verifies the final native v3 binary and its manifest using the legacy import", () => {
     const dir = counter("typesol");
     const entry = path.join(dir, "counter.ts");

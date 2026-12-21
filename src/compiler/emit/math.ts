@@ -20,7 +20,10 @@ export class MathV3 {
   private readonly known = new WeakMap<Value | Local, Bounds>();
   private readonly guards = new WeakMap<Scope, WeakMap<Local, Bounds>>();
 
-  constructor(private readonly scales: Set<bigint>) {}
+  constructor(
+    private readonly scales: Set<bigint>,
+    private readonly direct = false,
+  ) {}
 
   private bounds(v: Value | Local): Bounds {
     const known = this.known.get(v);
@@ -131,10 +134,12 @@ export class MathV3 {
       const bias = ceil ? ` + ((uint64_t)(${z.c}) - 1ULL)` : "";
       return `${out.c} = ((uint64_t)(${x.c}) * (uint64_t)(${y.c})${bias}) / (uint64_t)(${z.c});`;
     }
-    // With rate <= scale the result is at most the amount. The remainder
-    // product plus rounding bias is at most scale^2 - 1, even at 2^32.
-    if (c.hi <= 1n << 32n && (a.hi <= c.lo || b.hi <= c.lo)) {
-      const [amount, rate] = b.hi <= c.lo ? [x, y] : [y, x];
+    // With rate <= scale the result is at most the amount. For larger
+    // scales prove the remainder product and rounding bias fit separately.
+    const rateMax = min(a.hi, b.hi);
+    const tailMax = (c.hi - 1n) * (rateMax + (ceil ? 1n : 0n));
+    if ((c.hi <= 1n << 32n || (this.direct && tailMax <= MAX)) && rateMax <= c.lo) {
+      const [amount, rate] = (this.direct ? b.hi <= a.hi : b.hi <= c.lo) ? [x, y] : [y, x];
       return `${out.c} = ts_fraction(${amount.c}, ${rate.c}, ${z.c}, ${ceil});`;
     }
     if (c.lo !== c.hi || ceil || c.lo <= 0xffffffffn) return;
@@ -145,13 +150,28 @@ export class MathV3 {
   }
 }
 
+// For a decimal scale B^2 and factors <= B^2, the middle sum fits in
+// 2*B^2+B. Keep the low product's carry before dividing a second time.
+function decimalProduct(scale: bigint): string {
+  let base = 10n;
+  while (base * base < scale) base *= 10n;
+  if (base * base !== scale || 2n * scale + base > MAX) return "";
+  return `
+  if (b == ${scale}ULL) return a;
+  if (a < ${scale}ULL && b < ${scale}ULL) {
+    const uint64_t unit = ${base}ULL;
+    uint64_t ah=a/unit, al=a%unit, bh=b/unit, bl=b%unit;
+    return ah*bh + (ah*bl + al*bh + (al*bl)/unit)/unit;
+  }`;
+}
+
 /** Reuse a constant divisor across calls. Keep the factor and error status
  * in the v3 register pair, including when the product needs both words. */
-export function scaleHelpers(scales: Set<bigint>): string[] {
+export function scaleHelpers(scales: Set<bigint>, direct = false): string[] {
   return [...scales].map(
     (c) => `static __attribute__((noinline, unused)) unsigned __int128 ts_scale_result_${c}(uint64_t a, uint64_t b) {
   if (a == ${c}ULL) return b;
-  if (a == 0 || b == 0) return 0;
+  if (a == 0 || b == 0) return 0;${direct ? decimalProduct(c) : ""}
   uint64_t value = 0;
   uint64_t status = ts_ratio_impl(a, b, ${c}ULL, false, &value);
   return ((unsigned __int128)status << 64) | value;

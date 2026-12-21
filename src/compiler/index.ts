@@ -12,6 +12,7 @@ import { buildWithStackLayout, type StackReport } from "./stack.js";
 import { BUILTINS_SOURCE, RUNTIME_DIR, findToolchain, toolchainInfo, V3_TOOLCHAIN } from "./toolchain.js";
 import type { ProgramModel } from "./model.js";
 import { nativeV3, type NativeReport } from "./sbpf/backend.js";
+import { directV3 } from "./sbpf/direct.js";
 
 export { CompileError, formatDiagnostic, type Diagnostic } from "./diagnostics.js";
 export type { ProgramModel } from "./model.js";
@@ -57,7 +58,7 @@ export interface BuildManifest {
   compiler: string;
   /** Older manifests predate the fork and have no package field. */
   compilerPackage?: string;
-  /** The first line of `clang --version`: the compiler of the generated C. */
+  /** The Clang version, or the direct backend identifier for builds that bypass Clang. */
   clang: string;
   /** The platform-tools version (`v1.52`), when the SDK's layout tells it for sure (from 0.44.0). */
   platformTools?: string;
@@ -75,6 +76,8 @@ export interface BuildManifest {
   binary: string;
   /** Optional post-link SBPF v3 allocation and instruction selection. */
   nativeV3?: NativeReport;
+  /** Direct scalar lowering, or an explicit handoff to the existing compiler. */
+  directV3?: { status: "direct"; values: number; fractions: number } | { status: "fallback" };
   /** The pinned environment used by `typehelm build --docker` or a historical TypeSOL build. */
   container?: ContainerIdentity;
   /**
@@ -192,35 +195,41 @@ export function build(
   rmSync(manifestPath, { force: true });
   writeFileSync(cPath, first.c);
   // Before clang runs: an untested toolchain is a warning (once), or an error in strict mode.
-  const tc = findToolchain(sbpf);
-  const toolchain = checkToolchain(toolchainInfo(tc));
+  const requested = sbpf === "v3" && first.model.constants.get("SBPF_V3_DIRECT")?.value === true;
+  const direct = requested && !opts.profile ? directV3(first.model) : undefined;
+  const tc = direct ? undefined : findToolchain(sbpf);
+  const toolchain = tc ? checkToolchain(toolchainInfo(tc)) : { clang: "TypeHelm direct SBPF v3", platformTools: undefined };
   const layoutC = `${base}.layout.c`;
   let built: { gen: Generated; report?: StackReport };
   try {
-    built = buildWithStackLayout(
-      {
-        // Another layout is generated from the same sources, read again: they must not have changed since.
-        generate: (plan) => {
-          const g = generate(entry, { ...emit, stack: plan });
-          for (const f of g.files) if (g.texts.get(f) !== first.texts.get(f)) throw changed(path.relative(root, f));
-          return g;
+    if (direct) {
+      writeFileSync(soPath, direct.binary);
+      built = { gen: first };
+    } else
+      built = buildWithStackLayout(
+        {
+          // Another layout is generated from the same sources, read again: they must not have changed since.
+          generate: (plan) => {
+            const g = generate(entry, { ...emit, stack: plan });
+            for (const f of g.files) if (g.texts.get(f) !== first.texts.get(f)) throw changed(path.relative(root, f));
+            return g;
+          },
+          compile: (c, brief) => {
+            writeFileSync(cPath, c);
+            buildSharedObject(cPath, soPath, sbpf, tc!, { brief, fastV3 });
+          },
+          measure: (c) => {
+            writeFileSync(layoutC, c);
+            try {
+              return measureFrames(layoutC, sbpf, tc!, fastV3);
+            } finally {
+              rmSync(layoutC, { force: true });
+            }
+          },
         },
-        compile: (c, brief) => {
-          writeFileSync(cPath, c);
-          buildSharedObject(cPath, soPath, sbpf, tc, { brief, fastV3 });
-        },
-        measure: (c) => {
-          writeFileSync(layoutC, c);
-          try {
-            return measureFrames(layoutC, sbpf, tc, fastV3);
-          } finally {
-            rmSync(layoutC, { force: true });
-          }
-        },
-      },
-      first,
-      { auto: opts.stackAuto !== false && first.model.constants.get("STACK_AUTO")?.value !== false, sbpf },
-    );
+        first,
+        { auto: opts.stackAuto !== false && first.model.constants.get("STACK_AUTO")?.value !== false, sbpf },
+      );
   } catch (e) {
     // The C left next to a failed build is the program as it is, not a layout tried for it.
     if (existsSync(cPath)) writeFileSync(cPath, first.c);
@@ -254,6 +263,9 @@ export function build(
     sources,
     binary: sha256(readFileSync(soPath)),
     ...(native ? { nativeV3: native } : {}),
+    ...(requested
+      ? { directV3: direct ? { status: "direct" as const, values: direct.values, fractions: direct.fractions } : { status: "fallback" as const } }
+      : {}),
     ...(built.report ? { stack: built.report } : {}),
   };
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");

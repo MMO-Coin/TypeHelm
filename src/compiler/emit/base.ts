@@ -119,6 +119,7 @@ export abstract class EmitterBase {
    */
   protected panicAt: string | undefined;
   protected readonly profile: boolean;
+  protected readonly earlySigner: boolean;
   /** The layout chosen for a program that does not fit the stack otherwise (empty: none). */
   protected readonly stack: StackPlan;
   /** This function's statements each get a C block of their own (StackPlan.scope; see statement()). */
@@ -127,7 +128,8 @@ export abstract class EmitterBase {
   protected scopeBlocks = 0;
 
   constructor(analysis: Analysis, target: Instruction | Helper, opts: EmitOptions = {}) {
-    if (opts.mathScales) this.math = new MathV3(opts.mathScales);
+    if (opts.mathScales) this.math = new MathV3(opts.mathScales, !!opts.directV3);
+    this.earlySigner = !!opts.earlySigner;
     this.profile = !!opts.profile;
     this.stack = opts.stack ?? {};
     this.scopeTemps = !!this.stack.scope?.has("accounts" in target ? `ix_${target.name}` : `fn_${target.name}`);

@@ -26,7 +26,11 @@ import { emitRbTrees } from "./rbtree.js";
 export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string {
   const { model, reporter } = analysis;
   const math = opts.sbpfV3 && model.constants.get("SBPF_V3_MATH")?.value === true;
-  opts = { ...opts, mathScales: math ? new Set() : undefined };
+  const directV3 = !!opts.sbpfV3 && !opts.profile && model.constants.get("SBPF_V3_DIRECT")?.value === true;
+  const only = model.instructions[0],
+    first = only?.accounts[0];
+  const earlySigner = directV3 && model.instructions.length === 1 && !only.fallback && first?.kind.kind === "signer" && !first.optional && !first.group;
+  opts = { ...opts, directV3, earlySigner, mathScales: math ? new Set() : undefined };
   model.ownerCache = makesNativeViews(model);
 
   // Bodies first: they register events, string-literal errors and PDA descriptions.
@@ -107,7 +111,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   if (stackAuto && typeof stackAuto.value !== "boolean") reporter.error(analysis.sourceFile, "STACK_AUTO must be true or false");
   const nativeWrites = model.constants.get("NATIVE_ACCOUNT_WRITES");
   if (nativeWrites && typeof nativeWrites.value !== "boolean") reporter.error(analysis.sourceFile, "NATIVE_ACCOUNT_WRITES must be true or false");
-  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS", "SBPF_V3_FAST", "SBPF_V3_MATH", "SBPF_V3_NATIVE"]) {
+  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS", "SBPF_V3_FAST", "SBPF_V3_MATH", "SBPF_V3_NATIVE", "SBPF_V3_DIRECT"]) {
     const flag = model.constants.get(name);
     if (flag && typeof flag.value !== "boolean") reporter.error(analysis.sourceFile, `${name} must be true or false`);
   }
@@ -127,7 +131,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   if ([...model.errorEnums.values()].some((m) => [...m.values()].some((e) => e.code === 0))) out.push(`#define TS_CUSTOM_ZERO 1`);
   if (math) out.push("#define TS_V3_MATH 1");
   out.push(`#include "typesol_rt.h"`, "");
-  if (opts.mathScales) out.push(...scaleHelpers(opts.mathScales));
+  if (opts.mathScales) out.push(...scaleHelpers(opts.mathScales, directV3));
 
   for (const inner of model.options.values())
     if (inner.kind !== "struct" && inner.kind !== "array")
@@ -243,15 +247,20 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
     out.push(`  if (params.data_len >= 8 && ts_mem_eq(params.data, TS_EVENT_IX_TAG, 8)) return ts_event_dispatch(&params);`);
   for (const ix of dispatched) {
     const n = ix.discriminator.length;
+    // Reject a missing signature before constructing the instruction frame.
+    // The discriminator and account count take precedence over account errors.
+    const invoke = earlySigner
+      ? `{ if (params.ka_num < ${ix.accounts.length}) TS_FAIL(TS_ERR_NOT_ENOUGH_ACCOUNTS, "TypeSOL: not enough accounts"); TS_TRY(ts_check_signer(params.ka[0])); return ix_${ix.name}(&params); }`
+      : `return ix_${ix.name}(&params);`;
     // An 8-byte discriminator is one u64 compare (the data is little-endian bytes, the literal their u64 value).
     if (n === 8) {
       const word = [...ix.discriminator].reverse().reduce((v, b) => (v << 8n) | BigInt(b), 0n);
-      out.push(`  if (params.data_len >= 8 && ts_ld64(params.data) == 0x${word.toString(16).padStart(16, "0")}ULL) return ix_${ix.name}(&params);`);
+      out.push(`  if (params.data_len >= 8 && ts_ld64(params.data) == 0x${word.toString(16).padStart(16, "0")}ULL) ${invoke}`);
       continue;
     }
     out.push(`  {`);
     out.push(`    static const uint8_t disc[${n}] = ${cBytes(ix.discriminator)};`);
-    out.push(`    if (params.data_len >= ${n} && ts_mem_eq(params.data, disc, ${n})) return ix_${ix.name}(&params);`);
+    out.push(`    if (params.data_len >= ${n} && ts_mem_eq(params.data, disc, ${n})) ${invoke}`);
     out.push(`  }`);
   }
   out.push(fallback ? `  return ix_${fallback.name}(&params);` : `  TS_FAIL(TS_ERR_INSTRUCTION_NOT_FOUND, "TypeSOL: unknown instruction");`);

@@ -97,7 +97,7 @@ export class FunctionEmitter extends StatementEmitter {
     const n = ix.accounts.length;
     const limit = accountLimit(this.model);
     if (n > limit) this.reporter.fail(ix.node, `instructions may take at most ${limit} accounts (const MAX_ACCOUNTS = …n raises it, up to 255)`);
-    head.push(`  if (params->ka_num < ${n}) TS_FAIL(TS_ERR_NOT_ENOUGH_ACCOUNTS, "TypeSOL: not enough accounts");`);
+    if (!this.earlySigner) head.push(`  if (params->ka_num < ${n}) TS_FAIL(TS_ERR_NOT_ENOUGH_ACCOUNTS, "TypeSOL: not enough accounts");`);
 
     // Where each account's checks start in `head` (account groups move their constraints in between, below).
     const loopStart = head.length;
@@ -108,7 +108,7 @@ export class FunctionEmitter extends StatementEmitter {
       head.push(`  TsAccount *${v} = params->ka[${a.index}];`);
       const start = head.length;
       const k = a.kind;
-      if (k.kind === "signer") head.push(`  TS_TRY(ts_check_signer(${v}));`);
+      if (k.kind === "signer" && !(this.earlySigner && a.index === 0)) head.push(`  TS_TRY(ts_check_signer(${v}));`);
       // Mut<…>: Anchor's `mut` (2000). Anchor checks it with the constraints, after seeds and associated token; here it
       // sits with the type checks, which keeps binaries smaller (only a transaction breaking both sees the difference).
       // Zeroed<T> (Anchor's `zero`): its discriminator, owner and size come before `mut`, as under Anchor.
