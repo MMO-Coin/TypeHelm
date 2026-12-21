@@ -483,11 +483,11 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
     ensureImage(version); // built once (minutes), reused after
   }, 3_600_000);
 
-  it.each(["typehelm", "typesol"] as const)("builds and verifies the deployed XP bytes on v3 with %s imports and no host SDK", (module) => {
+  it.each(["typehelm", "typesol"] as const)("builds and verifies the corrected XP bytes on v3 with %s imports and no host SDK", (module) => {
     const dir = tmp();
     const source = readFileSync(path.join(ROOT, "playground/reward.ts"), "utf8").replace('"typehelm"', JSON.stringify(module));
     writeFileSync(path.join(dir, "reward.ts"), source);
-    const proof = JSON.parse(readFileSync(path.join(ROOT, "demo/evidence/manifest.json"), "utf8"));
+    const proof = JSON.parse(readFileSync(path.join(ROOT, "demo/evidence/rebuild-v3.json"), "utf8"));
     const config = { programs: { reward: { path: "reward.ts", address: proof.address } }, sbpf: "v3" };
     writeFileSync(path.join(dir, module + ".json"), JSON.stringify(config));
     const env = { TYPEHELM_V3_LLVM: "/missing", TYPEHELM_SBF_SDK: "/missing" };
@@ -496,6 +496,7 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
     const output = "target/reward/reward";
     const elf = readFileSync(path.join(dir, output + ".so"));
     expect(elf.readUInt32LE(48)).toBe(3);
+    expect(elf.byteLength).toBe(proof.bytes);
     expect(createHash("sha256").update(elf).digest("hex")).toBe(proof.sha256);
     const manifest = JSON.parse(readFileSync(path.join(dir, output + ".build.json"), "utf8"));
     expect(manifest).toMatchObject({ sbpf: "v3", platformTools: V3_TOOLCHAIN.platformTools, clang: V3_TOOLCHAIN.clang, binary: proof.sha256 });

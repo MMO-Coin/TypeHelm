@@ -52,9 +52,11 @@ import assert from "node:assert/strict";
 const proof = JSON.parse(readFileSync("evidence/manifest.json", "utf8"));
 const hash = file => createHash("sha256").update(readFileSync(file)).digest("hex");
 // Verify the corrected compiler separately from the original deployment.
-const rebuilt = { ...proof.inputs, "../runtime/typesol_builtins.c": "911edc03b6d0846744a973a2bb4126fe48947063e963969a3c18daecb7ba1212" };
+const current = JSON.parse(readFileSync("evidence/rebuild-v3.json", "utf8"));
+assert.equal(current.address, proof.address);
+const rebuilt = { ...proof.inputs, "../runtime/typesol_builtins.c": current.builtinsSha256 };
 for (const [file, digest] of Object.entries(rebuilt)) assert.equal(hash(file), digest, file);
 assert.equal(hash("target/reward-v3.so"), proof.sha256);
-assert.equal(hash("target/reward/reward.so"), "960e2731da973578eb22153f5bbcb8ef88fda45a0d0000eeb0ae2ebd5b9a0baa");
+assert.equal(hash("target/reward/reward.so"), current.sha256);
 console.log("Matched the corrected XP binary", hash("target/reward/reward.so"));
 JS

@@ -54,7 +54,7 @@ pnpm exec vitest run test/cli/xp-demo.test.ts
 
 Use a checkout with the history of v0.53.0. The script builds that revision in a temporary
 directory to reproduce all 8,608 deployed bytes at `demo/target/reward-v3.so`. It also checks
-the current compiler's 8,584-byte build at `demo/target/reward/reward.so`. The v3 arithmetic
+the current compiler's [8,584-byte build](evidence/rebuild-v3.json) at `demo/target/reward/reward.so`. The v3 arithmetic
 helpers changed. With `TYPEHELM_V3_LLVM` set, the tests exercise both binaries and v0.
 To check the actual deployment, use the following read-only comparison with a v3-capable Solana CLI
 (we used Agave 4.5.0). The default v0 target still produces a different file.
