@@ -13,7 +13,8 @@ const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.rewar
 const checked = "\nconst OPTIMIZE_CU = true;\n";
 const math = process.argv.includes("--math-v3");
 const fast = process.argv.includes("--fast-v3");
-const ops = process.argv.includes("--ops-v3");
+const settle = process.argv.includes("--settle-v3");
+const ops = settle || process.argv.includes("--ops-v3");
 const claim = ops || process.argv.includes("--claim-v3");
 const div = claim || process.argv.includes("--div-v3");
 const pool = div || process.argv.includes("--pool-v3");
@@ -31,7 +32,8 @@ assert(
   [
     fast,
     math,
-    ops,
+    settle,
+    process.argv.includes("--ops-v3"),
     process.argv.includes("--claim-v3"),
     process.argv.includes("--div-v3"),
     process.argv.includes("--pool-v3"),
@@ -64,7 +66,8 @@ const backend =
   (pool ? "const SBPF_V3_POOL = true;\n" : "") +
   (div ? "const SBPF_V3_DIV = true;\n" : "") +
   (claim ? "const SBPF_V3_CLAIM = true;\n" : "") +
-  (ops ? "const SBPF_V3_OPS = true;\n" : "");
+  (ops ? "const SBPF_V3_OPS = true;\n" : "") +
+  (settle ? "const SBPF_V3_SETTLE = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {

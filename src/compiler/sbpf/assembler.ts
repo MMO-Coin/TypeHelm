@@ -113,6 +113,6 @@ export function assembler(compact: boolean, reduce = false, specialize = false) 
     }
     return executable(reduce ? reachable(code) : code, data);
   }
-  return { code, ins, literal, fraction, bind, reserve, ptr, constant, fail, finish };
+  return { code, ins, literal, fraction, bind, reserve, ptr, constant, fail, finish, hasConstants: () => data.length > 8 };
 }
 export type Assembler = ReturnType<typeof assembler>;

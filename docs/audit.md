@@ -20,9 +20,9 @@ In order of priority. Line counts at 0.53.0+ (December 2026).
 | 1 | Raw views and the red-black tree | `src/compiler/emit/views.ts`, `rbtree.ts` | 655 | Accounts read without a discriminator at run-time offsets (`loadRaw`, `loadRawAt`, `rawArrayAt`, `BigVec`), their bounds, and the red-black tree's node indexes (`rbTreeAt`) |
 | 1 | Metaplex CPIs | `src/compiler/emit/metaplex.ts` | 1,465 | Token Metadata, Core and Bubblegum instruction layouts and their account lists |
 | 1 | Expressions | `src/compiler/emit/expressions.ts`, `math.ts`, `shared.ts`, `borsh.ts` | 2,540 | Checked arithmetic, v3 range proofs and fixed-point rounding, casts, Borsh encoding of arguments and `@layout borsh` accounts |
-| 1 | SBPF v3 backend | `src/compiler/sbpf/isa.ts`, `allocate.ts`, `fuse.ts`, `backend.ts` | 528 | Register lifetimes across branches and calls, stack aliases, instruction fusion and linked ELF offsets |
-| 1 | Direct v3 code generation | `src/compiler/sbpf/direct.ts`, `assembler.ts`, `executable.ts` | 387 | Eligibility checks, loader record offsets, signer and argument checks, arithmetic, error logs and ELF layout |
-| 1 | Direct account access and CPI | `src/compiler/sbpf/flow.ts`, `dispatch.ts`, `accounts.ts`, `invoke.ts` | 1,794 | Branches, overflow checks, duplicate accounts, owner and layout checks, PDA seeds and transfer permissions |
+| 1 | SBPF v3 backend | `src/compiler/sbpf/isa.ts`, `allocate.ts`, `fuse.ts`, `backend.ts` | 536 | Register lifetimes across branches and calls, stack aliases, instruction fusion and linked ELF offsets |
+| 1 | Direct v3 code generation | `src/compiler/sbpf/direct.ts`, `assembler.ts`, `executable.ts` | 388 | Eligibility checks, loader record offsets, signer and argument checks, arithmetic, error logs and ELF layout |
+| 1 | Direct account access and CPI | `src/compiler/sbpf/flow.ts`, `dispatch.ts`, `accounts.ts`, `invoke.ts` | 1,824 | Branches, overflow checks, duplicate accounts, owner and layout checks, PDA seeds and transfer permissions |
 | 1 | Direct fixed-point arithmetic | `src/compiler/sbpf/ratio.ts`, `power.ts` | 710 | High-word carries, bounded ratios, quotient correction, decimal scaling, power loops, rounding and division errors |
 | 1 | Direct register promotion | `src/compiler/sbpf/promote.ts` | 111 | Check live registers at branches and calls, and keep addressable buffers in memory |
 | 2 | Front end | `src/compiler/analyze.ts`, `model.ts` | 3,793 | What the language accepts; constraints and account types as parsed from the source |

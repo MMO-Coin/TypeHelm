@@ -3,7 +3,7 @@ import { CALL, EXIT, IMM, JA, MOV, WIDE, readsDst, readsSrc, writes, type Instru
 // This pass runs on the direct emitter's acyclic body, before arithmetic
 // subroutines and error exits are appended. Only compiler-private words can
 // become registers. Account pointers, CPI buffers and return data stay put.
-function liveRegisters(code: Instruction[], start: number) {
+export function liveRegisters(code: Instruction[], start: number) {
   const live = new Uint16Array(code.length + 1);
   const busy = new Uint16Array(code.length);
   for (let p = code.length - 1; p >= start; p--) {

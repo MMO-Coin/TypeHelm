@@ -24,7 +24,7 @@ export function seedList(node: ts.Expression) {
   });
 }
 
-export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression) {
+export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression, cacheOutput = false) {
   const seeds = seedList(call.arguments[0]);
   const { ins, ptr, constant, reserve, fail, code } = a;
   const bump = reserve(),
@@ -41,7 +41,7 @@ export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression) {
       slice(i, s.bytes.length);
     } else {
       ac.record(ac.named(s.account), 1);
-      ptr(1, 1, 8);
+      ptr(1, 1, 8 - ac.bias);
       slice(i, 32);
     }
   }
@@ -51,15 +51,20 @@ export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression) {
   ins(0x7a, 10, 0, 32, parts + (seeds.length + 1) * 16 + 8);
   ins(IMM, 1, 0, constant(Buffer.from("ProgramDerivedAddress")));
   slice(seeds.length + 2, 21);
+  // Once the only search has captured the program id in its seed list,
+  // r8 can hold the same output pointer across every bump attempt.
+  if (cacheOutput) ptr(8, 10, out);
   ins(IMM, 9, 0, 255);
   const loop = code.length;
   ins(0x7b, 10, 9, 0, bump);
   ptr(1, 10, parts);
   ins(IMM, 2, 0, seeds.length + 3);
-  ptr(3, 10, out);
+  if (cacheOutput) ptr(3, 8, 0);
+  else ptr(3, 10, out);
   ins(CALL, 0, 0, 0x11f49d86); // sol_sha256
   ins(IMM, 1);
-  ptr(2, 10, out);
+  if (cacheOutput) ptr(2, 8, 0);
+  else ptr(2, 10, out);
   ptr(3, 10, ignored);
   ins(CALL, 0, 0, 2854619082 | 0); // sol_curve_validate_point
   const found = ins(0x55, 0);
@@ -125,16 +130,16 @@ export function transfer(
     const info = infos + i * 56,
       meta = metas + i * 16;
     if (cache) {
-      ins(0x79, 1, 2, 0, 80);
+      ins(0x79, 1, 2, 0, 80 - ac.bias);
       ins(0x7b, 10, 1, 0, info + 16);
       // The loader keeps the record address and privileges stable. Only
       // reuse pointers in the same meta position, never the balance or size.
       if (dispatch && prior && prior.accounts[i] === e.text) continue;
       frame.accounts[i] = e.text;
-      ins(0x61, 1, 2, 0, 1);
+      ins(0x61, 1, 2, 0, 1 - ac.bias);
       ins(0x7b, 10, 1, 0, info + 48);
     }
-    ptr(2, cache ? 2 : 1, 8);
+    ptr(2, cache ? 2 : 1, 8 - ac.bias);
     ins(0x7b, 10, 2, 0, meta);
     if (!prior) ins(0x7a, 10, 0, token ? (i === 2 ? 256 : 1) : i === 0 ? 257 : 1, meta + 8);
     ins(0x7b, 10, 2, 0, info);
@@ -147,16 +152,16 @@ export function transfer(
       ins(0x7b, 10, 2, 0, info + field);
     }
     if (!cache) {
-      ins(0x79, 2, 1, 0, 80);
+      ins(0x79, 2, 1, 0, 80 - ac.bias);
       ins(0x7b, 10, 2, 0, info + 16);
       ins(0x7a, 10, 0, 0, info + 40);
-      ins(0x61, 2, 1, 0, 1);
+      ins(0x61, 2, 1, 0, 1 - ac.bias);
       ins(0x7b, 10, 2, 0, info + 48);
     } else if (!prior) ins(0x7a, 10, 0, 0, info + 40);
   }
   if (!prior) {
     ac.record(program, 1);
-    ptr(1, 1, 8);
+    ptr(1, 1, 8 - ac.bias);
     ins(0x7b, 10, 1, 0, ix);
     ptr(1, 10, metas);
     ins(0x7b, 10, 1, 0, ix + 8);

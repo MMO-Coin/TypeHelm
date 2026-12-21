@@ -8,7 +8,7 @@ import { IMM, JA, MOV, type Instruction } from "./isa.js";
 const TOKEN = Buffer.from("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9", "hex");
 const TOKEN22 = Buffer.from("06ddf6e1ee758fde18425dbce46ccddab61afc4d83b90d27febdf928d8a18bfc", "hex");
 
-export function accounts(a: Assembler, model: ProgramModel, division = false) {
+export function accounts(a: Assembler, model: ProgramModel, division = false, settlement = false) {
   const { ins, bind, literal, fail, ptr, reserve, code } = a;
   const ix = model.instructions[0],
     count = ix.accounts.length,
@@ -48,6 +48,9 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
   const decode = dispatch && model.constants.get("SBPF_V3_DECODE")?.value === true && count <= 12;
   const reduce = decode && model.constants.get("SBPF_V3_REDUCE")?.value === true;
   const abi = reduce && model.constants.get("SBPF_V3_ABI")?.value === true;
+  // On multi-account settlement paths keep the key address in the
+  // account table. Both the exact walk and duplicate walk use this origin.
+  const bias = settlement && abi && distinct && !raw ? 8 : 0;
   const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
   function signer(base: number, offset: number) {
     ins(0x71, 0, base, 0, offset);
@@ -65,7 +68,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     checkTag(2);
     if (firstSigner) signer(1, 9);
     ins(MOV, 7, 2);
-    ptr(6, 1, 8);
+    ptr(6, 1, 8 + bias);
     if (count > 1) {
       // With a distinct fast path, the final record pointer in r9 is
       // above every legal count. The slow walk stores the count there.
@@ -73,7 +76,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
       ins(MOV, cursor, 6);
       for (const [i, p] of ix.accounts.entries()) {
         if (i) {
-          ins(0x71, 3, cursor);
+          ins(0x71, 3, cursor, 0, -bias);
           slow.push(ins(0x55, 3, 0, 255));
           ins(0x7b, 10, cursor, 0, table + 8 * i);
         }
@@ -83,7 +86,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
         // The last record does not need a stride. Validate its size only
         // when later checks rely on the exact-size marker in r9.
         if (last && (!distinct || !size)) break;
-        ins(0x79, 3, cursor, 0, 80);
+        ins(0x79, 3, cursor, 0, 80 - bias);
         if (size || k.kind === "signer") {
           slow.push(ins(0x55, 3, 0, size ?? 0));
           if (!last) ins(0x07, cursor, 0, 88 + 10240 + 8 + Math.ceil((size ?? 0) / 8) * 8);
@@ -137,11 +140,11 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     }
     // The exact-count path is already bounded by the model's account limit.
     if (!exact) checkLimit();
-    ptr(6, 1, 8);
+    ptr(6, 1, 8 + bias);
     if (!single || decode) ins(MOV, 7, 6);
     if (!fusion) ins(MOV, 9, 2);
     function advance() {
-      ins(0x79, 3, 7, 0, 80);
+      ins(0x79, 3, 7, 0, 80 - bias);
       ins(0x0f, 7, 3);
       ins(0x07, 7, 0, 88 + 10240 + 8 + 7);
       ins(0x57, 7, 0, -8);
@@ -153,7 +156,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
       slow.push(ins(0x55, 2, 0, count));
       for (let i = 0; i < count; i++) {
         if (i) {
-          ins(0x71, 3, 7);
+          ins(0x71, 3, 7, 0, -bias);
           slow.push(ins(0x55, 3, 0, 255));
           ins(0x7b, 10, 7, 0, table + i * 8);
         }
@@ -186,7 +189,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     const needsTable = !reduce || count > 1;
     if (needsTable) ptr(4, 10, table);
     const loop = code.length;
-    ins(0x71, 3, 7);
+    ins(0x71, 3, 7, 0, -bias);
     const repeat = ins(0x55, 3, 0, 255);
     if (needsTable) ins(0x7b, 4, 7);
     advance();
@@ -206,11 +209,11 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     if (fusion && !distinct && count && count <= 12) ins(MOV, 2, 9);
     if (keepLength) ins(0x79, 9, 6, 0, 80);
     bind(...ready);
-    ins(0x79, 5, 7);
-    ins(0x07, 7, 0, 8);
+    ins(0x79, 5, 7, 0, -bias);
+    if (!bias) ins(0x07, 7, 0, 8);
     checkTag(7);
     if (count) fail(ins(0xa5, fusion && !distinct && count <= 12 ? 2 : 9, 0, count), 3005, "not enough accounts");
-    if (firstSigner) signer(6, 1);
+    if (firstSigner) signer(6, 1 - bias);
   }
   if (!reduce) walk();
   if (done) bind(done);
@@ -232,7 +235,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     cached = true;
     const edges: Instruction[] = [];
     for (let i = 0; i < 4; i++) {
-      ins(0x79, 0, 1, 0, off + i * 8);
+      ins(0x79, 0, 1, 0, off + i * 8 - bias);
       edges.push(ins(0x5d, 0, i + 2));
     }
     return edges;
@@ -240,7 +243,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
   function different(off: number, key: Buffer, base = 1) {
     const branches: Instruction[] = [];
     for (let j = 0; j < 32; j += 8) {
-      ins(0x79, 2, base, 0, off + j);
+      ins(0x79, 2, base, 0, off + j - bias);
       const word = key.readBigUInt64LE(j);
       if (word === 0n) branches.push(ins(0x55, 2));
       else {
@@ -251,7 +254,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     return branches;
   }
   function initialized(base = 1) {
-    ins(0x79, 2, base, 0, 72);
+    ins(0x79, 2, base, 0, 72 - bias);
     const funded = ins(0x55, 2);
     const owned = different(40, Buffer.alloc(32), base);
     fail(ins(JA), 3012, "account is not initialized");
@@ -265,7 +268,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     // The fast walk already observed each exact length. A duplicate,
     // extension or extra account uses the normal checks in source order.
     const sized = fusion && distinct ? exactRecords() : undefined;
-    ins(0x79, 0, 1, 0, 80);
+    ins(0x79, 0, 1, 0, 80 - bias);
     fail(ins(0x55, 0, 0, 165), 3003, "not an initialized token account");
     if (sized) {
       bind(sized);
@@ -278,7 +281,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
       otherOwners.push({ edge, resume: code.length });
       bind(classic);
     }
-    ins(0x71, 0, 1, 0, 88 + 108);
+    ins(0x71, 0, 1, 0, 88 + 108 - bias);
     fail(ins(0x15, 0), 3003, "not an initialized token account");
   }
   function checkOtherOwners() {
@@ -293,12 +296,12 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     }
     bind(...otherOwners.map((o) => o.edge));
     const wrong = different(40, TOKEN22);
-    ins(0x79, 4, 1, 0, 80);
+    ins(0x79, 4, 1, 0, 80 - bias);
     const base = ins(0x15, 4, 0, 165);
     const invalid = (b: Instruction) => fail(b, 3003, "not an initialized token account");
     invalid(ins(0xa5, 4, 0, 165));
     invalid(ins(0x15, 4, 0, 355));
-    ins(0x71, 2, 1, 0, 88 + 165);
+    ins(0x71, 2, 1, 0, 88 + 165 - bias);
     invalid(ins(0x55, 2, 0, 2));
     const extended = ins(JA);
     bind(...wrong);
@@ -317,11 +320,11 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     const base = fusion && !i && (k.kind === "account" || k.kind === "signer" || k.kind === "info") ? 6 : 1;
     if (base === 1) record(p, 1);
     if (k.kind === "signer" && !(firstSigner && i === 0)) {
-      ins(0x71, 2, base, 0, 1);
+      ins(0x71, 2, base, 0, 1 - bias);
       fail(ins(0x15, 2), 3010, "account must sign");
     }
     if (isWritable(k)) {
-      ins(0x71, 0, base, 0, 2);
+      ins(0x71, 0, base, 0, 2 - bias);
       fail(ins(0x15, 0), 2000, "account must be writable (mut)");
     }
     if (k.kind === "account") {
@@ -339,26 +342,26 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
       if (reduce) {
         // Keep the first owner word in r2 for the program-id comparison.
         // A nonzero word also proves that the owner is not the system id.
-        ins(0x79, 2, base, 0, 40);
+        ins(0x79, 2, base, 0, 40 - bias);
         const live = [ins(0x55, 2)];
         for (const offset of [72, 48, 56, 64]) {
-          ins(0x79, 3, base, 0, offset);
+          ins(0x79, 3, base, 0, offset - bias);
           live.push(ins(0x55, 3));
         }
         fail(ins(JA), 3012, "account is not initialized");
         bind(...live);
       } else initialized(base);
       for (let j = 0; j < 32; j += 8) {
-        if (!reduce || j) ins(0x79, 2, base, 0, 40 + j);
+        if (!reduce || j) ins(0x79, 2, base, 0, 40 + j - bias);
         ins(0x79, 3, raw ? 7 : 8, 0, raw ? ix.minArgsSize + j : j);
         fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
       }
       if (raw) continue;
       const sized = fusion && distinct && 8 + s.size <= 32000 ? exactRecords() : undefined;
-      if (!keepLength) ins(0x79, 2, base, 0, 80);
+      if (!keepLength) ins(0x79, 2, base, 0, 80 - bias);
       fail(ins(0xa5, keepLength ? 9 : 2, 0, 8 + s.size), 3003, "account data too small");
       if (sized) bind(sized);
-      ins(0x79, 2, base, 0, 88);
+      ins(0x79, 2, base, 0, 88 - bias);
       const disc = Buffer.from(s.accountDiscriminator).readBigUInt64LE();
       if (fast && disc <= 0x7fffffffn) fail(ins(0x55, 2, 0, Number(disc)), 3002, "account discriminator mismatch");
       else {
@@ -395,6 +398,6 @@ export function accounts(a: Assembler, model: ProgramModel, division = false) {
     ins(JA).target = resume;
     checkOtherOwners();
   }
-  return { named, record, fields, table, finish, rawOffset };
+  return { named, record, fields, table, finish, rawOffset, bias };
 }
 export type Accounts = ReturnType<typeof accounts>;

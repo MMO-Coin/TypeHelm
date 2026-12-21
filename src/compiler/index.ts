@@ -252,7 +252,7 @@ export function build(
   let compactElf: BuildManifest["compactElf"];
   if (direct && gen.model.constants.get("SBPF_V3_ABI")?.value === true) {
     const original = readFileSync(soPath);
-    const packed = compactV3(original);
+    const packed = compactV3(original, "textOnly" in direct && direct.textOnly === true);
     if (!packed) throw new Error("Cannot pack direct SBPF v3 executable");
     writeFileSync(soPath, packed);
     compactElf = { bytesSaved: original.length - packed.length };

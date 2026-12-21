@@ -93,11 +93,19 @@ export function nativeV3(elf: Buffer): { binary: Buffer; report: NativeReport } 
 
 // Run last, after nativeV3 has rewritten the section offsets. The loader
 // uses PT_LOAD. Keep both segments and all virtual addresses unchanged.
-export function compactV3(elf: Buffer) {
+export function compactV3(elf: Buffer, textOnly = false) {
   const format = layout(elf);
   if (!format || !decode(elf.subarray(format.start, format.start + format.size))) return;
   const result = Buffer.from(elf.subarray(0, format.start + format.size));
   result.writeBigUInt64LE(0n, 40);
   result.fill(0, 58, 64);
+  // Only the direct emitter can certify that no constant addresses exist.
+  // Drop its empty data segment and move the code header alongside the ELF header.
+  if (textOnly && format.start === 184 && result.subarray(176, 184).every((b) => b === 0)) {
+    const packed = Buffer.concat([result.subarray(0, 64), result.subarray(120, 176), result.subarray(184)]);
+    packed.writeUInt16LE(1, 56);
+    packed.writeBigUInt64LE(120n, 72);
+    return packed;
+  }
   return result;
 }

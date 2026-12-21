@@ -1,4 +1,5 @@
-import { CALL, EXIT, IMM, JA, MOV, WIDE, alu, readsDst, readsSrc, writes, type Instruction } from "./isa.js";
+import { liveRegisters } from "./promote.js";
+import { jump, store, load, CALL, EXIT, IMM, JA, MOV, WIDE, alu, readsDst, readsSrc, writes, type Instruction } from "./isa.js";
 
 // Optimize one forward-only region ending in a return. Each write gets a
 // name. At a join, incoming names must agree on a physical register, but
@@ -17,7 +18,7 @@ type Step = {
   keep: boolean;
 };
 
-function plan(code: Instruction[], start: number, end: number, input: number, window: number) {
+function plan(code: Instruction[], start: number, end: number, input: number, window: number, output?: number) {
   const steps: Step[] = [];
   const incoming = new Map<number, { from: number; state: State }[]>();
   const original: number[] = [],
@@ -85,8 +86,10 @@ function plan(code: Instruction[], start: number, end: number, input: number, wi
       if (writes(i.op)) {
         const keyOf = (n: number | undefined) => (n === undefined ? "" : (identity[n] ?? n));
         let key: string | undefined;
-        // Only the immutable instruction payload can supply a cached load.
-        if (i.op === 0x79 && i.src === (input ? 6 : 7) && i.off >= input && s.src === initial[i.src]) key = "arg" + i.off;
+        // Settlement regions never cross a memory write or call.
+        // Longer regions can cache only the immutable payload.
+        if (output !== undefined && load(i.op)) key = ["read", i.op, keyOf(s.src), i.off].join("/");
+        else if (i.op === 0x79 && i.src === (input ? 6 : 7) && i.off >= input && s.src === initial[i.src]) key = "arg" + i.off;
         else if (i.op === WIDE || i.op === IMM || i.op === 0xb4) key = [i.op, i.imm, i.high].join("/");
         else if (alu(i.op) && i.op !== MOV && window > 1) key = [i.op, keyOf(s.dst), keyOf(s.src), i.imm, i.off].join("/");
         const prior = key === undefined ? undefined : available.get(key);
@@ -114,7 +117,13 @@ function plan(code: Instruction[], start: number, end: number, input: number, wi
       incoming.set(next, list);
       s.edges.push(next - start);
     }
-    if (i.op !== EXIT && i.op !== JA) edge(p + 1);
+    if (p + 1 === end && output !== undefined) {
+      for (let r = 0; r <= 10; r++)
+        if (output & (1 << r)) {
+          if (!constrain(regs[r], r)) return;
+          s.live.add(regs[r]);
+        }
+    } else if (i.op !== EXIT && i.op !== JA) edge(p + 1);
     if (i.target !== undefined) edge(i.target);
   }
   // A definition cannot share a register with a value surviving it.
@@ -138,7 +147,7 @@ function plan(code: Instruction[], start: number, end: number, input: number, wi
     if (
       s.result !== undefined &&
       !s.live.has(s.result) &&
-      ([MOV, IMM, WIDE, 0xb4].includes(s.op) || (s.op === 0x79 && s.src === initial[input ? 6 : 7] && code[start + p].off >= input))
+      ([MOV, IMM, WIDE, 0xb4].includes(s.op) || (output === undefined && s.op === 0x79 && s.src === initial[input ? 6 : 7] && code[start + p].off >= input))
     ) {
       s.keep = false;
       continue;
@@ -299,4 +308,75 @@ export function optimizeOperations(code: Instruction[], start: number, input: nu
   position.push(count);
   code.length = count;
   for (const i of code) if (i.target !== undefined) i.target = position[i.target];
+}
+
+// Treat a store or a call as a hard boundary for account and stack
+// loads. Split at branch targets and pin every value used by a successor.
+export function optimizeSettlement(code: Instruction[], start: number) {
+  if (!code.some((i) => i.op === CALL && i.src === 0 && i.imm === (0xa22b9c85 | 0))) return;
+  const labels = new Set<number>();
+  for (const [p, i] of code.entries()) {
+    if (i.target !== undefined) {
+      labels.add(i.target);
+      if (i.target <= p) start = Math.max(start, p + 1);
+    }
+  }
+  const { live } = liveRegisters(code, start);
+  const drop = new Set<number>();
+  function optimize(begin: number, end: number) {
+    if (end - begin < 3) return;
+    let best;
+    for (const window of [128, 64, 32, 20, 16, 8, 4]) {
+      const result = plan(code, begin, end, 0, window, live[end]);
+      if (result && (!best || result.saved > best.saved)) best = result;
+    }
+    if (best && best.saved > 0)
+      for (const [p, change] of best.changes) {
+        if (change) Object.assign(code[p], change);
+        else drop.add(p);
+      }
+  }
+  let begin = start;
+  for (let p = start; p < code.length; p++) {
+    const i = code[p];
+    if (labels.has(p) || p - begin >= 256) {
+      optimize(begin, p);
+      begin = p;
+    }
+    if (i.op === CALL || i.op === EXIT || i.op === JA || i.target !== undefined || store(i.op)) {
+      optimize(begin, p);
+      begin = p + 1;
+    }
+  }
+  // A checked addition can be followed by a user guard with the
+  // same predicate. Its second failure edge is unreachable. Never
+  // remove a guard that is itself a branch target.
+  let prior: Instruction | undefined;
+  for (let p = start; p < code.length; p++) {
+    if (labels.has(p)) prior = undefined;
+    if (drop.has(p)) continue;
+    const i = code[p];
+    if (
+      prior &&
+      i.target === undefined &&
+      prior.target === undefined &&
+      i.op === prior.op &&
+      i.dst === prior.dst &&
+      i.src === prior.src &&
+      i.imm === prior.imm &&
+      jump(i.op) &&
+      i.op !== JA
+    )
+      drop.add(p);
+    else prior = i;
+  }
+  const positions: number[] = [];
+  let count = 0;
+  for (const [p, i] of code.entries()) {
+    positions.push(count);
+    if (!drop.has(p)) code[count++] = i;
+  }
+  positions.push(count);
+  code.length = count;
+  for (const i of code) if (i.target !== undefined) i.target = positions[i.target];
 }

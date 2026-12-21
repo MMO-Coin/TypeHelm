@@ -1,6 +1,6 @@
 import { powerShape } from "./power.js";
 import { ratios } from "./ratio.js";
-import { optimizeOperations } from "./operations.js";
+import { optimizeOperations, optimizeSettlement } from "./operations.js";
 import { promote } from "./promote.js";
 import { partition, type Arm } from "./dispatch.js";
 import ts from "typescript";
@@ -52,14 +52,21 @@ function lower(model: ProgramModel) {
   const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const claim = division && model.constants.get("SBPF_V3_CLAIM")?.value === true;
   const operations = claim && model.constants.get("SBPF_V3_OPS")?.value === true;
+  const settlement = operations && model.constants.get("SBPF_V3_SETTLE")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
-  const ac = accounts(a, model, division);
+  const ac = accounts(a, model, division, settlement);
   const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations);
   const bodyStart = a.code.length;
+  let searches = 0;
+  function countSearches(node: ts.Node) {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && ix.imports.get(node.expression.text) === "findProgramAddressBump") searches++;
+    ts.forEachChild(node, countSearches);
+  }
+  if (settlement) countSearches(ix.node.body);
   const privateWords = new Set<number>();
   function temporary(n = 1) {
     const base = reserve(n * 8);
@@ -103,7 +110,7 @@ function lower(model: ProgramModel) {
     return {
       account: f.p,
       base: finance && f.p.index === 0 ? 6 : 9,
-      offset: f.offset,
+      offset: f.offset - ac.bias,
       writable: f.offset >= (raw ? 88 : 96) && f.p.kind.kind === "account" && f.p.kind.mut,
     };
   }
@@ -540,7 +547,7 @@ function lower(model: ProgramModel) {
       const f = field(n);
       check(f.kind === "frozen");
       ac.record(f.p, 1);
-      ins(0x71, 2, 1, 0, f.offset);
+      ins(0x71, 2, 1, 0, f.offset - ac.bias);
       return [ins(truth ? 0x15 : 0x55, 2, 0, 2)];
     }
     check(ts.isBinaryExpression(n));
@@ -620,8 +627,8 @@ function lower(model: ProgramModel) {
       if (rhs !== 6) ac.record(y.p, 2);
       const different: Instruction[] = [];
       for (let j = 0; j < 32; j += 8) {
-        ins(0x79, 3, lhs, 0, x.offset + j);
-        ins(0x79, 4, rhs, 0, y.offset + j);
+        ins(0x79, 3, lhs, 0, x.offset + j - ac.bias);
+        ins(0x79, 4, rhs, 0, y.offset + j - ac.bias);
         different.push(ins(0x5d, 3, 4));
       }
       if (branch === 0x5d) return different;
@@ -679,7 +686,7 @@ function lower(model: ProgramModel) {
       check(d && JSON.stringify(seedList(args[1])) === JSON.stringify(d.seeds));
       ac.record(ac.named(args[0].text), 1);
       for (let j = 0; j < 32; j += 8) {
-        ins(0x79, 2, 1, 0, 8 + j);
+        ins(0x79, 2, 1, 0, 8 + j - ac.bias);
         ins(0x79, 3, 10, 0, d.out + j);
         fail(ins(0x5d, 2, 3), 2006, "PDA seeds do not match account");
       }
@@ -798,7 +805,21 @@ function lower(model: ProgramModel) {
       // have one less comparison. Keep earlier profiles byte-identical.
       const width = hi - lo;
       const half = 2 ** (Math.ceil(Math.log2(width)) - 1);
-      const mid = abi ? lo + Math.min(half, width - Math.ceil(half / 2)) : (lo + hi) >> 1;
+      // Break a three-way tie in source interval order. The first
+      // interval takes one test and the other two take two each.
+      const mid = settlement && outputs.length && width === 3 ? lo + 1 : abi ? lo + Math.min(half, width - Math.ceil(half / 2)) : (lo + hi) >> 1;
+      // In the leftmost pair, a matching first selector proves the lower
+      // bound. Only the second leaf needs to reject a value below it.
+      if (settlement && lower && lo === 0 && width === 2 && arms.length > 2 && arms[0].lo === arms[0].hi) {
+        const next = ins(0x55, 0, 0, arms[0].lo);
+        const guard = lower;
+        lower = undefined;
+        emit(0, 1);
+        bind(next);
+        a.code.push(guard);
+        emit(1, 2);
+        return;
+      }
       const right = ins(0x25, 0, 0, arms[mid - 1].hi);
       emit(lo, mid);
       bind(right);
@@ -967,7 +988,7 @@ function lower(model: ProgramModel) {
           const id = v.arguments[1];
           check(fixed && v.arguments.length === 2 && ts.isCallExpression(id) && builtin(id) === "programId" && !id.arguments.length);
           check(!raw);
-          derived.set(name, findBump(a, ac, v));
+          derived.set(name, findBump(a, ac, v, searches === 1));
         } else {
           check(!d.type || d.type.getText() === "u64");
           const s = { base: 10, offset: temporary(), writable: !fixed };
@@ -1044,10 +1065,11 @@ function lower(model: ProgramModel) {
   }
   if (fusion) promote(a.code, bodyStart, privateWords);
   if (operations) optimizeOperations(a.code, bodyStart, ac.rawOffset);
+  if (settlement && !raw) optimizeSettlement(a.code, bodyStart);
   math.finish();
   ac.finish();
   const binary = a.finish();
-  if (binary) return { binary, values, fractions };
+  if (binary) return { binary, values, fractions, textOnly: settlement && !a.hasConstants() };
 }
 
 // A chain of input checks often reloads the same argument at every
