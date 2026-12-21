@@ -26,6 +26,8 @@ The [Phase 26 report](pool-v3/README.md) compares receipt claims, liquidity
 deposits and withdrawals with Phase 25 and the pinned compiler versions.
 The [Phase 27 report](div-v3/README.md) shows how sharing a divisor and
 reusing deposit remainders affect compute use on both input layouts.
+The [Phase 28 report](claim-v3/README.md) compares wide division across
+three compiler profiles and breaks down receipt claims by input width.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL
