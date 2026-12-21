@@ -16,6 +16,8 @@ fixed-point division and repeated transfers against Phase 20 and the pinned port
 The [Phase 22 report](decode-v3/README.md) covers direct input decoding,
 signature checks and arithmetic costs. It also explains when the loader falls back
 to walking account records.
+The [Phase 23 report](reduce-v3/README.md) measures how fixed-scale arithmetic,
+account validation and shared error handling affect compute use and binary size.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL
