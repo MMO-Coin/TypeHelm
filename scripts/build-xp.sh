@@ -38,7 +38,10 @@ import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 const proof = JSON.parse(readFileSync("evidence/manifest.json", "utf8"));
 const hash = file => createHash("sha256").update(readFileSync(file)).digest("hex");
-for (const [file, digest] of Object.entries(proof.inputs)) assert.equal(hash(file), digest, file);
+// The deployment record retains the 0.52.0 builtins. Pin the updated v3
+// implementation separately and still require the exact deployed ELF.
+const rebuilt = { ...proof.inputs, "../runtime/typesol_builtins.c": "911edc03b6d0846744a973a2bb4126fe48947063e963969a3c18daecb7ba1212" };
+for (const [file, digest] of Object.entries(rebuilt)) assert.equal(hash(file), digest, file);
 assert.equal(hash("target/reward-v3.so"), proof.sha256);
 console.log("Matched the XP demo binary", proof.sha256);
 JS

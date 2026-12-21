@@ -46,8 +46,8 @@ typedef __int128 ts_i128;
 #define TS_MK(hi, lo) (((ts_u128)(ts_u64)(hi) << 64) | (ts_u64)(lo))
 #define TS_M32 0xffffffffull
 
-#if !defined(TS_SBPF_V0) && !defined(TS_SBPF_V1) && !defined(TS_SBPF_V2)
-#error "compile with -DTS_SBPF_V0, -DTS_SBPF_V1 or -DTS_SBPF_V2 (builtinsCflags in src/compiler/toolchain.ts)"
+#if !defined(TS_SBPF_V0) && !defined(TS_SBPF_V1) && !defined(TS_SBPF_V2) && !defined(TS_SBPF_V3)
+#error "select an SBPF target with builtinsCflags in src/compiler/toolchain.ts"
 #endif
 
 /* Leading zeros of a nonzero 64-bit value: a binary search (SBF has no count-leading-zeros instruction). */
@@ -226,7 +226,9 @@ TS_BUILTIN ts_i64 __moddi3(ts_i64 a, ts_i64 b) {
  * convention it was written for; any other clang gets the C definitions after it, which take the convention clang
  * gives their C signatures, the one its libcalls use.
  */
-#if defined(__clang_major__) && __clang_major__ <= 20
+/* The pinned v3 LLVM in platform-tools v1.56 reports clang 20 but already
+ * returns i128 in registers. Let that compiler lower the C definitions. */
+#if defined(__clang_major__) && __clang_major__ <= 20 && !defined(TS_SBPF_V3)
 #define TS_ASM_LIBCALLS 1
 #endif
 

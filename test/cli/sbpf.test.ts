@@ -81,6 +81,37 @@ describe("SBPF versions", () => {
   }
 
   if (v3) {
+    it("returns a wide product through the v3 register ABI", async () => {
+      const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-v3-muldiv-"));
+      try {
+        const entry = path.join(dir, "ratio.ts");
+        writeFileSync(
+          entry,
+          `import { mulDivCeil, type u64 } from "typehelm";
+export function ratio(a: u64, b: u64, divisor: u64): u64 {
+  return mulDivCeil(a, b, divisor);
+}`,
+        );
+        const programId = (await generateKeyPairSigner()).address;
+        const out = build(entry, dir, programId, { sbpf: "v3" });
+        const svm = new LiteSVM();
+        svm.addProgramFromFile(programId, out.soPath);
+        const idl = out.idl as unknown as Idl;
+        const d = { svm, programId, coder: new BorshCoder(idl), idl };
+        const payer = await fundedSigner(svm);
+        for (const [a, b, divisor] of [
+          [200n, 11_136_809_032n, 10_000n],
+          [(1n << 63n) + 1n, (1n << 61n) + 5n, 1n << 62n],
+        ]) {
+          const args = { a: new BN(a.toString()), b: new BN(b.toString()), divisor: new BN(divisor.toString()) };
+          const result = expectOk(await send(svm, payer, [ix(d, "ratio", args, [])]));
+          expect(Buffer.from(result.returnData().data()).readBigUInt64LE()).toBe((a * b + divisor - 1n) / divisor);
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it("reuses v3 workspace builds and invalidates stale inputs and target changes", () => {
       const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-v3-workspace-"));
       try {
@@ -121,7 +152,8 @@ describe("SBPF versions", () => {
           entry,
           `import { currentSlot, stackHeight, u128 } from "typehelm";
 export function probe(value: u128): u128 {
-  return value / u128(currentSlot()) + u128(stackHeight());
+  const slot = currentSlot();
+  return ((value >> slot) << stackHeight()) / u128(slot) + u128(stackHeight());
 }`,
         );
         const programId = (await generateKeyPairSigner()).address;
@@ -134,7 +166,7 @@ export function probe(value: u128): u128 {
         const value = (1n << 109n) + 123n;
         const tx = await send(svm, await fundedSigner(svm), [ix(d, "probe", { value: new BN(value.toString()) }, [])]);
         const bytes = Buffer.from(expectOk(tx).returnData().data());
-        expect(bytes.readBigUInt64LE() + (bytes.readBigUInt64LE(8) << 64n)).toBe(value / 7n + 1n);
+        expect(bytes.readBigUInt64LE() + (bytes.readBigUInt64LE(8) << 64n)).toBe(((value >> 7n) << 1n) / 7n + 1n);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

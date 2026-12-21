@@ -165,9 +165,7 @@ export function sbfCflags(sbpf: Sbpf = "v0"): string[] {
 
 /** The flags runtime/typesol_builtins.c is compiled with: the program's, and the SBPF version (its assembly differs). */
 export function builtinsCflags(sbpf: Sbpf = "v0"): string[] {
-  // v3 shares the fixed-frame arithmetic implementation with v0. Both objects still target -mcpu=v3.
-  const arithmetic = fixedFrames(sbpf) ? "v0" : sbpf;
-  return [...sbfCflags(sbpf), `-DTS_SBPF_${arithmetic.toUpperCase()}`];
+  return [...sbfCflags(sbpf), `-DTS_SBPF_${sbpf.toUpperCase()}`];
 }
 
 function programInput(cFile: string, sbpf: Sbpf): string[] {

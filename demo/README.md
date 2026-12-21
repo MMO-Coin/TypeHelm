@@ -52,7 +52,8 @@ bash scripts/build-xp.sh
 pnpm exec vitest run test/cli/xp-demo.test.ts
 ```
 
-The script checks the inputs and the 8,608-byte v3 binary against the [manifest](evidence/manifest.json).
+The script checks the original inputs against the [manifest](evidence/manifest.json), with a separate
+pin for the updated v3 arithmetic builtins. The rebuilt binary must still match all 8,608 deployed bytes.
 With `TYPEHELM_V3_LLVM` set, the tests exercise both targets and the release preflight rebuilds v3.
 To check the actual deployment, use the following read-only comparison with a v3-capable Solana CLI
 (we used Agave 4.5.0). The default v0 target still produces a different file.
