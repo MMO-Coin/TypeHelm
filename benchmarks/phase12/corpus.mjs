@@ -13,12 +13,14 @@ const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.rewar
 const checked = "\nconst OPTIMIZE_CU = true;\n";
 const math = process.argv.includes("--math-v3");
 const fast = process.argv.includes("--fast-v3");
-const native = process.argv.includes("--native-v3");
-assert([fast, math, native].filter(Boolean).length <= 1, "Select a single backend");
+const direct = process.argv.includes("--direct-v3");
+const native = direct || process.argv.includes("--native-v3");
+assert([fast, math, direct, process.argv.includes("--native-v3")].filter(Boolean).length <= 1, "Select a single backend");
 const backend =
   (fast || math || native ? "const SBPF_V3_FAST = true;\n" : "") +
   (math || native ? "const SBPF_V3_MATH = true;\n" : "") +
-  (native ? "const SBPF_V3_NATIVE = true;\n" : "");
+  (native ? "const SBPF_V3_NATIVE = true;\n" : "") +
+  (direct ? "const SBPF_V3_DIRECT = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {
@@ -38,7 +40,8 @@ try {
         if (native && index) {
           const report = result.manifest.nativeV3;
           assert(report, "Missing native backend report");
-          console.error(JSON.stringify({ entry, index, ...report }));
+          if (direct) assert(result.manifest.directV3, "Missing lowering report");
+          console.error(JSON.stringify({ entry, index, ...report, lowering: result.manifest.directV3?.status }));
         }
         if (index === 0) expected = result.idl;
         else assert.deepEqual(result.idl, expected, "IDL changed");

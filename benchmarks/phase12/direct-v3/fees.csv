@@ -1,0 +1,5 @@
+signers,rounding,calls,native_bytes,direct_bytes,native_cu,direct_cu,faster,tied,slower
+0,floor,1024,1240,1072,134,127,1024,0,0
+0,ceil,1024,1248,1080,135,128,1024,0,0
+1,floor,1024,1624,1248,146,141,1024,0,0
+1,ceil,1024,1632,1256,147,142,1024,0,0

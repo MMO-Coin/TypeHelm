@@ -3,8 +3,8 @@
 The [fast v3 build](fast-v3/README.md) changed account decoding, register use and token transfers.
 The [v3 arithmetic build](math-v3/README.md) adds range checks at compile time and specializes
 fixed-point operations. The [native v3 pass](native-v3/README.md) allocates registers
-and folds instructions after linking. All three reports use the same inputs and include
-per-call comparisons.
+and folds instructions after linking. The [direct v3 report](direct-v3/README.md)
+compares the same inputs and measures direct code generation for a standalone fee program.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL
