@@ -1,12 +1,12 @@
 """Compare opt-in builds to a completed Phase 12 run. The baseline stays read-only."""
 from collections import Counter
+import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
 import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 from tempfile import mkdtemp
 
 from replay import ACTIONS, COMPILERS, digest, measure, require
@@ -19,13 +19,24 @@ FLAGS = {"checked": "const OPTIMIZE_CU = true;",
          "compact": "const OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;"}
 
 
+def options():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("work", type=Path)
+    parser.add_argument("--fast-v3", action="store_true", help="use the opt-in v3 backend and its own score files")
+    args = parser.parse_args()
+    if not args.fast_v3:
+        return args.work.resolve(), FLAGS, HERE
+    flags = {name: text + "\nconst SBPF_V3_FAST = true;" for name, text in FLAGS.items()}
+    return args.work.resolve(), flags, HERE / "fast-v3"
+
+
 def build(source, output, docker=False):
     command = ["node", CLI, "build", source.name, "--sbpf", "v3", "--out", output]
     subprocess.run(command + (["--docker"] if docker else []), cwd=source.parent, check=True)
     return output / (source.stem + ".so")
 
 
-def compile_profiles(work, scratch, baseline):
+def compile_profiles(work, scratch, baseline, profiles):
     result = {}
     for op in ("full", *ACTIONS):
         original = work / "src" / (op + ".ts")
@@ -34,7 +45,7 @@ def compile_profiles(work, scratch, baseline):
         source.write_bytes(original.read_bytes())
         default = build(source, scratch / "default/bin")
         require(digest(default) == baseline["elfSha256"]["typehelm"][op], op + " default changed")
-        for name, flags in FLAGS.items():
+        for name, flags in profiles.items():
             root = scratch / name
             source = root / "src" / original.name
             source.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +103,7 @@ def summarize(work, scratch, jobs):
                         print(name, label, lane, size, metrics, flush=True)
 
 
-def main(work):
+def main(work, profiles, expected):
     os.umask(0o077)
     release = Path(os.environ.get("CARGO_TARGET_DIR", work / "target")).resolve() / "release"
     baseline = json.loads((HERE / "results.json").read_text())
@@ -101,8 +112,8 @@ def main(work):
             require(digest(work / label / file) == checksum, "baseline changed: " + file)
     scratch = Path(mkdtemp(prefix="typehelm-opt-")).resolve()
     print("Scratch directory:", scratch, flush=True)
-    binaries = compile_profiles(work, scratch, baseline)
-    jobs = [(name, label) for name in FLAGS for label in ("reference", "holdout")]
+    binaries = compile_profiles(work, scratch, baseline, profiles)
+    jobs = [(name, label) for name in profiles for label in ("reference", "holdout")]
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = [pool.submit(replay_profile, work, scratch / name, label, release) for name, label in jobs]
         hashes = {f"{name}/{label}": task.result() for (name, label), task in zip(jobs, results, strict=True)}
@@ -110,13 +121,13 @@ def main(work):
         for op, checksum in artifacts.items():
             require(digest(scratch / name / f"bin/typehelm/{op}.so") == checksum, "ELF changed during replay")
     summarize(work, scratch, jobs)
-    summary = {"baseline": digest(HERE / "results.json"), "flags": FLAGS, "elfSha256": binaries,
+    summary = {"baseline": digest(HERE / "results.json"), "flags": profiles, "elfSha256": binaries,
                "measurements": hashes, "scoresSha256": digest(scratch / "optimized.csv")}
     (scratch / "optimized.json").write_text(json.dumps(summary, sort_keys=True, indent=2) + "\n")
     for name in ("optimized.json", "optimized.csv"):
-        if (HERE / name).exists():
-            require(digest(HERE / name) == digest(scratch / name), name + " differs from recorded run")
+        if (expected / name).exists():
+            require(digest(expected / name) == digest(scratch / name), name + " differs from recorded run")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    main(*options())

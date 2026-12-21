@@ -11,7 +11,7 @@ import sys
 from tempfile import mkdtemp
 
 from harness import replace
-from optimize import FLAGS, HERE, build
+from optimize import HERE, build, options
 from replay import digest, require
 from report import FAILURES, rows, stats
 
@@ -19,12 +19,12 @@ NAMES = ("rootbit", "lean", "rattlec", "default", "checked", "compact")
 REJECT = (*FAILURES, "healthy", "overclose")
 
 
-def sources(work):
+def sources(work, profiles):
     # Branch from repayment, which already debits n from the debt and has identical account checks.
     source = (work / "src/repay.ts").read_text()
     source = replace(source, 'require(n<=v,"bounds");', 'require(v*100n>y*80n && n<=v/2n,"bounds");')
     source = replace(source, "const q=n*y/v;", "const q=n*105n/100n;")
-    for name, flags in {"default": "", **FLAGS}.items():
+    for name, flags in {"default": "", **profiles}.items():
         entry = Path(name, "liquidate.ts")
         entry.parent.mkdir()
         entry.write_text(source + "\n" + flags + "\n")
@@ -45,10 +45,10 @@ def sources(work):
                                          "[`Cases.swap, `Cases.stake, `Cases.repay, `Cases.fill]", "[`Cases.liquidate]"))
 
 
-def prepare(work, release):
+def prepare(work, release, profiles):
     for name in NAMES:
         Path("bin", name).mkdir(parents=True)
-    sources(work)
+    sources(work, profiles)
     subprocess.run([sys.executable, work / "rootbit/rootbit.py", work / "rootbit/integrated/liquidate.root",
                     "-o", "bin/rootbit/liquidate.so"], check=True)
     subprocess.run([release / "rattlec", "build", "liquidate.rt", "-o", "bin/rattlec/liquidate.so"], check=True)
@@ -107,7 +107,7 @@ def collect(inputs, name, directory=Path(".")):
     return values, outcomes, categories
 
 
-def main(work):
+def main(work, profiles, expected):
     os.umask(0o077)
     release = Path(os.environ.get("CARGO_TARGET_DIR", work / "target")).resolve() / "release"
     sys.path.insert(0, str(work / "rootbit/integrated"))
@@ -115,7 +115,7 @@ def main(work):
     scratch = Path(mkdtemp(prefix="typehelm-liquidation-")).resolve()
     print("Scratch directory:", scratch, flush=True)
     os.chdir(scratch)
-    prepare(work, release)
+    prepare(work, release, profiles)
     cases = [row for row in generate(260005, 10000) if row[0] == "liquidate"]
     require(len(cases) == len({c[1] for c in cases}) == 10000, "case count")
     with open("cases.csv", "w", newline="") as out:
@@ -127,7 +127,7 @@ def main(work):
     results = {name: collect(cases, name) for name in NAMES}
     for name in NAMES:
         require(results[name][1][::10] == results["default"][1][::10], "signed action mismatch")
-    for name in FLAGS:
+    for name in profiles:
         require(results[name][1] == results["default"][1], "TypeHelm error changed")
     with open("liquidation.csv", "w", newline="") as out:
         writer = csv.writer(out, lineterminator="\n")
@@ -144,9 +144,9 @@ def main(work):
                 "hashes": {str(f): digest(f) for f in [*Path().glob("*.csv"), *Path("bin").glob("*/*.so")]}}
     Path("liquidation.json").write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
     for file in ("liquidation.csv", "liquidation.json"):
-        if (HERE / file).exists():
-            require(digest(file) == digest(HERE / file), "replay mismatch: " + file)
+        if (expected / file).exists():
+            require(digest(file) == digest(expected / file), "replay mismatch: " + file)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    main(*options())

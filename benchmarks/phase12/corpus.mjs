@@ -10,7 +10,9 @@ import { build } from "../../dist/compiler/index.js";
 const work = mkdtempSync(join(tmpdir(), "typehelm-corpus-"));
 const entries = Object.keys(JSON.parse(readFileSync("test/golden/typesol-0.51.0.json", "utf8")).programs);
 const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.reward.address;
-const flags = ["", "\nconst OPTIMIZE_CU = true;\n", "\nconst OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;\n"];
+const checked = "\nconst OPTIMIZE_CU = true;\n";
+const backend = process.argv.includes("--fast-v3") ? "const SBPF_V3_FAST = true;\n" : "";
+const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {
   const tar = join(work, "sources.tar");

@@ -1,5 +1,8 @@
 # SBPF v3 comparison
 
+See the [fast v3 results](fast-v3/README.md) for a second compiler pass on the same inputs,
+including per-case regressions, register use and program sizes.
+
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL
 Token calls. The calculations use a separate program with one dispatcher and no token transfers.
