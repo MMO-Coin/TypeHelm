@@ -18,7 +18,76 @@ median, nearest-rank p95, maximum, ELF size and paired comparisons. [Reproductio
 includes seeds, hashes and rejection categories. These are local measurements of these ports.
 No external team has reproduced this TypeHelm run yet.
 
-## What we learned
+## Opt-in compiler results
+
+We reran the same TypeScript programs with two compiler settings. The only source changes
+were the constants below. The runner checks the original input and result hashes before
+replaying either sample. Both runs reproduced the same scores and binary hashes.
+
+| TypeHelm build | Signed CU | Calculation CU | Signed failure CU | Rejected calculation CU | Four signed ELFs | Calculation ELF |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Corrected default | 3,809.17 | 430.07 | 1,507.59 | 269.24 | 35,992 B | 26,400 B |
+| Checked | 3,448.86 | 308.45 | 1,249.04 | 223.40 | 34,216 B | 23,912 B |
+| Compact | 3,468.14 | 324.31 | 1,169.71 | 128.49 | 22,640 B | 15,984 B |
+
+For the checked build, put `const OPTIMIZE_CU = true;` at the top level of the program.
+It uses a shorter checked division path for `u64` ratios and checks fixed-width integer
+and public key arguments together. When an instruction immediately checks a canonical
+bump against the same seeds and program, the compiler reuses the derived address.
+It still compares all 32 bytes of the account key.
+
+The checked build kept automatic error logs. It saved 9.46% on signed calls and 28.28%
+on calculations in the reference sample. It beat the default on all 40,000 signed calls.
+Of the 140,000 calculations, 397 cost more, mostly on rent transitions. Rootbit still
+used fewer CU on every reference call. The checked build beat Lean-SVM on average on
+accepted calculations and both signed workloads. Lean-SVM used fewer CU on rejected
+calculations. The checked build beat rattlec on all four averages.
+
+For the compact build, also set `const COMPACT_ERRORS = true;`. This drops automatic
+failure messages from the runtime's error handler. It keeps the error codes and explicit
+program logs. The compact build reduced the size of these five ELFs and cost more than
+the checked build on successful calls. Both settings default to off. Test the instructions
+your users send before enabling either one. A lower CU count alone does not measure
+what a user paid for a transaction.
+
+Across [81 existing programs](corpus.csv), the checked setting produced 61 smaller
+ELFs, nine unchanged sizes and 11 larger ELFs. The largest percentage increase was
+11.08% on `processing-instructions.ts` (344 bytes). The largest increase in bytes
+was 14,136 on `marginfi.ts`. Compact reduced every size in this set.
+All 243 SBPF v3 builds loaded in LiteSVM with the same IDLs as their defaults.
+This corpus check measures build size and loading. Only the transaction runs above
+measure execution cost.
+
+[Per-operation results](optimized.csv) include both samples. Wins, ties and losses
+compare the selected build to the competitor on each individual input. The competitor
+called `default` is the corrected TypeHelm build. [Hashes and flags](optimized.json)
+cover the new builds and raw measurements. The published 0.53.0 CLI predates these options.
+
+## Fifth signed action
+
+The pinned Rootbit suite has a separate liquidation example. We ported the same
+calculation to TypeHelm, Lean-SVM and rattlec. The programs reject a healthy
+position or a repayment above half the debt before calling the token program.
+For a successful call, they reduce debt by the repayment and pay out
+`floor(repayment * 105 / 100)` in the other token. These are synthetic test accounts.
+
+| Build | Accepted CU | Rejected CU | ELF bytes |
+| --- | ---: | ---: | ---: |
+| Rootbit | 3,126.24 | 969.74 | 4,464 |
+| TypeHelm checked | 3,457.54 | 1,258.31 | 8,704 |
+| TypeHelm compact | 3,477.53 | 1,177.63 | 5,688 |
+| TypeHelm default | 3,820.52 | 1,540.63 | 9,224 |
+| Lean-SVM | 5,926.05 | 3,056.59 | 5,352 |
+| rattlec | 8,217.05 | 4,436.04 | 16,464 |
+
+Each build ran 10,000 accepted transactions and 90,000 rejections using the fifth
+action from Rootbit's stress generator with seed 260005. The program address stayed
+the same across builds. The runner checks both token calls, the resulting account
+bytes and rollback on all nine failure paths. It also checks that the two position
+guards reject before the first token call. [Scores](liquidation.csv) and
+[replay hashes](liquidation.json) stay separate from the original four actions.
+
+## What we learned from the default builds
 
 - Rootbit used the fewest CU in both successful workloads. On the signed transactions TypeHelm
   used about 698 CU more per call. That difference includes the whole instruction. The measurements
@@ -49,7 +118,7 @@ For each compiler and each sample we ran the following cases.
 The finance harness uses simulation with signature verification disabled. Signed settlement uses
 real local signatures on deterministic test accounts and preinitialized classic SPL Token state.
 We use the same addresses, account values, VM version and input order across implementations.
-Liquidation is excluded because only one implementation provides it. We do not measure network
+The four-action aggregate excludes the separate liquidation port. We do not measure network
 latency, transaction fees, real funds or end-to-end application performance.
 
 The first sample uses Rootbit's [finance](https://github.com/SrMessiSOL/rootbit/blob/b78b2a954b25d2167f8cccd33ccf21e82f547dc3/compare/RANGE35.md)
@@ -94,7 +163,22 @@ pnpm install --frozen-lockfile
 bash benchmarks/phase12/run.sh
 ```
 
-The script prints its private scratch directory. It builds the tools, generates the fixtures,
+To reproduce the two additional builds, pass the scratch directory printed by the first run.
+Keep the same `CARGO_TARGET_DIR` if you set it. Use the same checkout for the corpus check.
+
+```sh
+python3 -B benchmarks/phase12/optimize.py /path/to/typehelm-compare.XXXXXXXX
+python3 -B benchmarks/phase12/liquidation.py /path/to/typehelm-compare.XXXXXXXX
+node benchmarks/phase12/corpus.mjs > /tmp/typehelm-corpus.csv
+cmp /tmp/typehelm-corpus.csv benchmarks/phase12/corpus.csv
+```
+
+The replay builds all five programs with each setting, compares native and Docker
+bytes, then runs another 2.4 million VM calls across the two samples. It checks every
+TypeHelm result and rejection category against the default before it reports any scores.
+The original scratch directory stays unchanged.
+
+`run.sh` prints its private scratch directory. It builds the tools, generates the fixtures,
 runs both samples, records per-call CSVs and compares the report against this checkout. A changed
 ELF changes the second sample. Keep the reference run intact when evaluating new compilers.
 Use the same inputs for both sides of any follow-up comparison. The final three score columns

@@ -1,0 +1,122 @@
+"""Compare opt-in builds to a completed Phase 12 run. The baseline stays read-only."""
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+import csv
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import mkdtemp
+
+from replay import ACTIONS, COMPILERS, digest, measure, require
+from report import measurements, rows, stats
+
+HERE = Path(__file__).resolve().parent
+CLI = HERE.parents[1] / "dist/bin.js"
+LANES = ("signed", "good", "failure", "bad")
+FLAGS = {"checked": "const OPTIMIZE_CU = true;",
+         "compact": "const OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;"}
+
+
+def build(source, output, docker=False):
+    command = ["node", CLI, "build", source.name, "--sbpf", "v3", "--out", output]
+    subprocess.run(command + (["--docker"] if docker else []), cwd=source.parent, check=True)
+    return output / (source.stem + ".so")
+
+
+def compile_profiles(work, scratch, baseline):
+    result = {}
+    for op in ("full", *ACTIONS):
+        original = work / "src" / (op + ".ts")
+        source = scratch / "default/src" / original.name
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(original.read_bytes())
+        default = build(source, scratch / "default/bin")
+        require(digest(default) == baseline["elfSha256"]["typehelm"][op], op + " default changed")
+        for name, flags in FLAGS.items():
+            root = scratch / name
+            source = root / "src" / original.name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(original.read_bytes() + b"\n" + flags.encode() + b"\n")
+            binary = build(source, root / "bin/typehelm")
+            require(digest(binary) == digest(build(source, root / "docker", True)), op + " Docker mismatch")
+            result.setdefault(name, {})[op] = digest(binary)
+    return result
+
+
+def verify_outcomes(before, after, lane):
+    # Ignore only CU and ELF size. Compare the exact TypeHelm rejection codes too.
+    stop = -1 if lane == "failure" else -2
+    for old, new in zip(rows(before), rows(after), strict=True):
+        require(old[:stop] == new[:stop], "TypeHelm output changed in " + lane)
+
+
+def replay_profile(work, root, label, release):
+    folder = root / label
+    folder.mkdir()
+    (folder / "bin").symlink_to(root / "bin")
+    for file in (work / label).glob("*.csv"):
+        if not file.name.startswith("typehelm."):
+            (folder / file.name).symlink_to(file)
+    measure(folder, release, "typehelm")
+    for lane in LANES:
+        file = f"typehelm.{lane}.csv"
+        verify_outcomes(work / label / file, folder / file, lane)
+    return {lane: digest(folder / f"typehelm.{lane}.csv") for lane in LANES}
+
+
+def summarize(work, scratch, jobs):
+    with (scratch / "optimized.csv").open("w", newline="") as out:
+        writer = csv.writer(out, lineterminator="\n")
+        writer.writerow(["profile", "sample", "lane", "operation", "competitor", "typehelm_bytes",
+                         "cases", "typehelm_mean_cu", "median_cu", "p95_cu", "max_cu",
+                         "wins", "ties", "losses", "competitor_mean_cu"])
+        for name, label in jobs:
+            root = scratch / name
+            for lane in LANES:
+                def read(folder):
+                    return measurements(folder, lane, {impl: Counter() for impl in COMPILERS})
+                original = read(work / label)
+                for key, values in read(root / label).items():
+                    current = values["typehelm"]
+                    ops = ("full",) if lane in ("good", "bad") else (key,) if key in ACTIONS else ACTIONS
+                    size = sum((root / f"bin/typehelm/{op}.so").stat().st_size for op in ops)
+                    metrics = stats(current, current)[:5]
+                    for impl in COMPILERS:
+                        previous = original[key][impl]
+                        comparison = stats(previous, current)
+                        other = "default" if impl == "typehelm" else impl
+                        writer.writerow([name, label, lane, key, other, size, *metrics, *comparison[5:], comparison[1]])
+                    if key == "all":
+                        print(name, label, lane, size, metrics, flush=True)
+
+
+def main(work):
+    os.umask(0o077)
+    release = Path(os.environ.get("CARGO_TARGET_DIR", work / "target")).resolve() / "release"
+    baseline = json.loads((HERE / "results.json").read_text())
+    for label, data in baseline["samples"].items():
+        for file, checksum in data["sha256"].items():
+            require(digest(work / label / file) == checksum, "baseline changed: " + file)
+    scratch = Path(mkdtemp(prefix="typehelm-opt-")).resolve()
+    print("Scratch directory:", scratch, flush=True)
+    binaries = compile_profiles(work, scratch, baseline)
+    jobs = [(name, label) for name in FLAGS for label in ("reference", "holdout")]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = [pool.submit(replay_profile, work, scratch / name, label, release) for name, label in jobs]
+        hashes = {f"{name}/{label}": task.result() for (name, label), task in zip(jobs, results, strict=True)}
+    for name, artifacts in binaries.items():
+        for op, checksum in artifacts.items():
+            require(digest(scratch / name / f"bin/typehelm/{op}.so") == checksum, "ELF changed during replay")
+    summarize(work, scratch, jobs)
+    summary = {"baseline": digest(HERE / "results.json"), "flags": FLAGS, "elfSha256": binaries,
+               "measurements": hashes, "scoresSha256": digest(scratch / "optimized.csv")}
+    (scratch / "optimized.json").write_text(json.dumps(summary, sort_keys=True, indent=2) + "\n")
+    for name in ("optimized.json", "optimized.csv"):
+        if (HERE / name).exists():
+            require(digest(HERE / name) == digest(scratch / name), name + " differs from recorded run")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]).resolve())

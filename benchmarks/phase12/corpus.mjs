@@ -1,0 +1,47 @@
+// Run from the repo root after pnpm build. The only output on stdout is CSV.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { LiteSVM } from "litesvm";
+import { build } from "../../dist/compiler/index.js";
+
+const work = mkdtempSync(join(tmpdir(), "typehelm-corpus-"));
+const entries = Object.keys(JSON.parse(readFileSync("test/golden/typesol-0.51.0.json", "utf8")).programs);
+const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.reward.address;
+const flags = ["", "\nconst OPTIMIZE_CU = true;\n", "\nconst OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;\n"];
+let failures = 0;
+try {
+  const tar = join(work, "sources.tar");
+  execFileSync("git", ["archive", "--output", tar, "HEAD", "examples", "showcase/mainnet", "showcase/program-examples"]);
+  execFileSync("tar", ["-xf", tar, "-C", work]);
+  console.log("program,default_bytes,checked_bytes,compact_bytes");
+  for (const entry of entries) {
+    const source = join(work, entry);
+    const input = readFileSync(source, "utf8");
+    const sizes = [];
+    let expected;
+    for (const [index, flag] of flags.entries()) {
+      writeFileSync(source, input + flag);
+      try {
+        const result = build(source, join(work, "output"), id, { sbpf: "v3" });
+        if (index === 0) expected = result.idl;
+        else assert.deepEqual(result.idl, expected, "IDL changed");
+        const svm = new LiteSVM();
+        svm.addProgramFromFile(id, result.soPath);
+        assert(svm.getAccount(id).exists);
+        sizes.push(statSync(result.soPath).size);
+      } catch (error) {
+        console.error(entry, index, error.message);
+        failures++;
+        sizes.push("failed");
+      }
+    }
+    writeFileSync(source, input);
+    console.log([entry, ...sizes].join(","));
+  }
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
+assert.equal(failures, 0, "Some corpus builds failed");
