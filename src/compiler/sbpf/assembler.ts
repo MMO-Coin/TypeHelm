@@ -32,7 +32,7 @@ function reachable(code: Instruction[]) {
   return kept;
 }
 
-export function assembler(compact: boolean, reduce = false) {
+export function assembler(compact: boolean, reduce = false, specialize = false) {
   const code: Instruction[] = [];
   const errors = new Map<string, { status: number; message: string; branches: Instruction[] }>();
   let data = Buffer.alloc(8);
@@ -45,7 +45,9 @@ export function assembler(compact: boolean, reduce = false) {
   }
   function literal(reg: number, n: bigint) {
     const low = Number(BigInt.asIntN(32, n));
-    if (n <= 0x7fffffffn) ins(IMM, reg, 0, low);
+    // MOV32 zero-extends. MOV64 sign-extends its signed immediate.
+    if (n <= 0x7fffffffn || (specialize && n === BigInt.asUintN(64, BigInt(low)))) ins(IMM, reg, 0, low);
+    else if (specialize && n <= 0xffffffffn) ins(0xb4, reg, 0, low);
     else ins(WIDE, reg, 0, low).high = Number(BigInt.asIntN(32, n >> 32n));
   }
   function fraction(dst: number, scratch: number, rate: number, scale: number, ceil: boolean) {

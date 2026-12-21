@@ -4,10 +4,21 @@ import { CALL, EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 // Internal v3 calling convention: r1, r2, r3 are the two factors and
 // divisor. Return the quotient in r0 and an error code in r1. The VM
 // preserves r6..r9. All scratch values here live in registers.
-export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false, reduce = false) {
+export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false, reduce = false, specialize = false) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
   const wide: Instruction[] = [];
+  const shares: Instruction[] = [];
+  const residuals: Instruction[] = [];
+  const powers = new Map<number, Instruction[]>();
+  function power(unit: number) {
+    let sites = powers.get(unit);
+    if (!sites) powers.set(unit, (sites = []));
+    sites.push(ins(CALL, 0, 1));
+  }
+  function share(residual: boolean) {
+    (residual ? residuals : shares).push(ins(CALL, 0, 1));
+  }
   const decimals = new Map<number, Instruction[]>();
   const bounded = new Map<number, Instruction[]>();
   // Both operands are known to be at most unit^2. The result fits in a
@@ -58,7 +69,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(0x37, 1, 0, unit);
     // In the bounded path the high digit equals unit only at exactly
     // unit^2. The product divided by the scale is then the second factor.
-    const atScale = proven ? ins(0x15, 1, 0, unit) : undefined;
+    const atScale = proven && !specialize ? ins(0x15, 1, 0, unit) : undefined;
     if (square) {
       // (hi * unit + lo)^2 has two identical cross products.
       ins(MOV, 0, 1);
@@ -81,6 +92,10 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(0x0f, 1, 4);
     ins(0x37, 1, 0, unit);
     ins(0x0f, 0, 1);
+    if (proven && specialize) {
+      ins(EXIT);
+      return;
+    }
     if (atScale) {
       ins(EXIT);
       bind(atScale);
@@ -127,7 +142,67 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     }
     bind(exact);
   }
+  function upperProduct(maskReady = false) {
+    if (!maskReady) {
+      if (fusion) ins(0xb4, 8, 0, -1);
+      else literal(8, 0xffffffffn);
+    }
+    low(6, 1);
+    ins(0x77, 1, 0, 32);
+    low(7, 2);
+    ins(0x77, 2, 0, 32);
+    ins(MOV, 5, 1);
+    ins(0x2f, 5, 2);
+    ins(0x2f, 1, 7);
+    ins(0x2f, 2, 6);
+    ins(0x2f, 6, 7);
+    ins(0x77, 6, 0, 32);
+    ins(0x0f, 1, 6);
+    low(6, 1);
+    ins(0x0f, 2, 6);
+    ins(0x77, 1, 0, 32);
+    ins(0x77, 2, 0, 32);
+    ins(0x0f, 5, 1);
+    ins(0x0f, 5, 2);
+  }
+
+  // Base and accumulator never exceed unit squared. Preserve them and the
+  // exponent in callee-saved registers across the rounded products.
+  function powerLoop(unit: number) {
+    literal(0, BigInt(unit) ** 2n);
+    const done = [ins(0x15, 2), ins(0x1d, 1, 0)];
+    ins(MOV, 6, 1);
+    ins(MOV, 7, 2);
+    ins(MOV, 8, 0);
+    const loop = code.length;
+    const odd = ins(0x45, 7, 0, 1);
+    const even = ins(JA);
+    bind(odd);
+    ins(MOV, 1, 8);
+    ins(MOV, 2, 6);
+    fixed(unit, false);
+    done.push(ins(0x15, 0));
+    ins(MOV, 8, 0);
+    bind(even);
+    ins(0x77, 7, 0, 1);
+    const last = ins(0x15, 7);
+    ins(MOV, 1, 6);
+    fixed(unit, true);
+    // If the factor rounds to zero, some remaining set bit must use it.
+    done.push(ins(0x15, 0));
+    ins(MOV, 6, 0);
+    ins(JA).target = loop;
+    bind(last);
+    ins(MOV, 0, 8);
+    bind(...done);
+    ins(EXIT);
+  }
+
   function finish() {
+    for (const [unit, sites] of powers) {
+      bind(...sites);
+      powerLoop(unit);
+    }
     for (const [unit, sites] of bounded) {
       bind(...sites);
       decimal(Math.abs(unit), unit < 0, true);
@@ -135,6 +210,52 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     for (const [unit, sites] of decimals) {
       bind(...sites);
       decimal(Math.abs(unit), unit < 0);
+    }
+    // For x <= d and d > 0, multiply x and d by floor(MAX/d)
+    // before forming the product. Both scaled values fit in u64, the
+    // divisor is normalized, and floor(x*y/d) cannot exceed y.
+    if (shares.length || residuals.length) {
+      const exits: Instruction[] = [];
+      const narrow: Instruction[] = [];
+      if (residuals.length) {
+        // d minus a redeemed amount can be tiny even with a large d.
+        // Use the low word only after a successful exactness check.
+        bind(...residuals);
+        ins(MOV, 0, 2);
+        exits.push(ins(0x15, 2));
+        ins(0x2f, 0, 1);
+        ins(MOV, 5, 0);
+        ins(0x3f, 5, 2);
+        narrow.push(ins(0x1d, 5, 1));
+      }
+      bind(...shares);
+      ins(MOV, 0, 2);
+      exits.push(ins(0x15, 2), ins(0x1d, 1, 3));
+      ins(0xb4, 8, 0, -1);
+      const small = ins(0xbd, 3, 8);
+      ins(IMM, 4, 0, -1);
+      ins(0x3f, 4, 3);
+      ins(0x2f, 1, 4);
+      ins(0x2f, 3, 4);
+      ins(0x2f, 0, 1);
+      upperProduct(true);
+      normalizedDivision();
+      bind(...exits);
+      ins(EXIT);
+      // With x <= d <= UINT32_MAX the remainder product fits in u64.
+      bind(small);
+      ins(0x3f, 0, 3);
+      ins(0x2f, 0, 1);
+      ins(0x9f, 2, 3);
+      ins(0x2f, 2, 1);
+      ins(0x3f, 2, 3);
+      ins(0x0f, 0, 2);
+      ins(EXIT);
+      if (narrow.length) {
+        bind(...narrow);
+        ins(0x3f, 0, 3);
+        ins(EXIT);
+      }
     }
     if (!wide.length) return;
     bind(...wide);
@@ -178,25 +299,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
       ins(MOV, 0, 1);
       ins(0x2f, 0, 2);
     }
-    if (fusion) ins(0xb4, 8, 0, -1);
-    else literal(8, 0xffffffffn);
-    low(6, 1);
-    ins(0x77, 1, 0, 32);
-    low(7, 2);
-    ins(0x77, 2, 0, 32);
-    ins(MOV, 5, 1);
-    ins(0x2f, 5, 2);
-    ins(0x2f, 1, 7);
-    ins(0x2f, 2, 6);
-    ins(0x2f, 6, 7);
-    ins(0x77, 6, 0, 32);
-    ins(0x0f, 1, 6);
-    low(6, 1);
-    ins(0x0f, 2, 6);
-    ins(0x77, 1, 0, 32);
-    ins(0x77, 2, 0, 32);
-    ins(0x0f, 5, 1);
-    ins(0x0f, 5, 2);
+    upperProduct();
     if (needsCeil) {
       const floor = ins(0x15, 4);
       ins(MOV, 4, 3);
@@ -250,6 +353,17 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(0x2f, 0, 1);
     ins(0x2f, 3, 1);
     bind(normalized);
+    normalizedDivision();
+    ok();
+    bind(zero);
+    ins(IMM, 1, 0, 5101);
+    ins(EXIT);
+    bind(overflow);
+    ins(IMM, 1, 0, 5100);
+    ins(EXIT);
+  }
+
+  function normalizedDivision() {
     ins(MOV, 9, 3);
     ins(0x77, 9, 0, 32);
     low(6, 3);
@@ -281,13 +395,6 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     digit(0);
     ins(MOV, 0, 4);
     ins(0x4f, 0, 1);
-    ok();
-    bind(zero);
-    ins(IMM, 1, 0, 5101);
-    ins(EXIT);
-    bind(overflow);
-    ins(IMM, 1, 0, 5100);
-    ins(EXIT);
   }
-  return { emit, fixed, finish };
+  return { emit, fixed, finish, share, power };
 }

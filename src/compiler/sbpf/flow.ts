@@ -1,3 +1,4 @@
+import { powerShape } from "./power.js";
 import { ratios } from "./ratio.js";
 import { promote } from "./promote.js";
 import { partition, type Arm } from "./dispatch.js";
@@ -44,14 +45,15 @@ function lower(model: ProgramModel) {
   const decode = dispatch && model.constants.get("SBPF_V3_DECODE")?.value === true;
   const reduce = decode && model.constants.get("SBPF_V3_REDUCE")?.value === true;
   const abi = reduce && model.constants.get("SBPF_V3_ABI")?.value === true;
+  const specialize = abi && model.constants.get("SBPF_V3_FIXED")?.value === true;
   const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
-  const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce);
+  const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model);
-  const math = ratios(a, fusion, dispatch, decode, reduce);
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize);
   const bodyStart = a.code.length;
   const privateWords = new Set<number>();
   function temporary(n = 1) {
@@ -110,6 +112,10 @@ function lower(model: ProgramModel) {
   }
   // Only local snapshots and arguments carry facts from require.
   // A store or CPI may change the account backing the original expression.
+  let caps = new Set<string>();
+  function capped(x: ts.Expression, d: ts.Expression) {
+    return specialize && !helper && ts.isIdentifier(x) && ts.isIdentifier(d) && caps.has(x.text + ":" + d.text);
+  }
   function refine(n: ts.Expression, truth = true): void {
     if (finance && ts.isParenthesizedExpression(n)) return refine(n.expression, truth);
     if (!ts.isBinaryExpression(n)) return;
@@ -125,6 +131,20 @@ function lower(model: ProgramModel) {
       refine(n.left);
       refine(n.right);
       return;
+    }
+    // Relations are local to this branch. Track only immutable snapshots,
+    // never mutable slots or account fields that a write could invalidate.
+    if (
+      specialize &&
+      truth &&
+      !helper &&
+      ts.isIdentifier(n.left) &&
+      ts.isIdentifier(n.right) &&
+      slots.get(n.left.text)?.writable === false &&
+      slots.get(n.right.text)?.writable === false
+    ) {
+      if (op === K.LessThanEqualsToken || op === K.LessThanToken) caps.add(n.left.text + ":" + n.right.text);
+      if (op === K.GreaterThanEqualsToken || op === K.GreaterThanToken) caps.add(n.right.text + ":" + n.left.text);
     }
     if (!ts.isIdentifier(n.left) || !ts.isBigIntLiteral(n.right)) return;
     const name = n.left.text;
@@ -207,7 +227,7 @@ function lower(model: ProgramModel) {
       return { lo: x.lo + y.lo, hi: x.hi + y.hi > MAX ? MAX : x.hi + y.hi };
     }
     if (op === K.MinusToken || op === K.MinusEqualsToken) {
-      if (x.lo < y.hi) overflow(ins(0xad, r, r + 1));
+      if (x.lo < y.hi && !capped(n.right, n.left)) overflow(ins(0xad, r, r + 1));
       ins(0x1f, r, r + 1);
       return { lo: x.lo >= y.hi ? x.lo - y.hi : 0n, hi: x.hi };
     }
@@ -262,6 +282,26 @@ function lower(model: ProgramModel) {
       args.set(p.name, s);
       facts.set(p.name, value);
     }
+    const shape = specialize && powerShape(h);
+    if (shape && facts.get(h.params[0].name)!.hi <= shape.scale) {
+      const restore = save(r);
+      read(args.get(h.params[0].name)!, 1);
+      read(args.get(h.params[1].name)!, 2);
+      // Each source round consumes one low exponent bit. A last unused
+      // square cannot fail because the base never exceeds the scale.
+      if (facts.get(h.params[1].name)!.hi >= shape.limit) {
+        if (shape.limit <= 0x80000000n) ins(0x57, 2, 0, Number(shape.limit - 1n));
+        else {
+          literal(5, shape.limit - 1n);
+          ins(0x5f, 2, 5);
+        }
+      }
+      math.power(shape.unit);
+      if (r !== 0) ins(MOV, r, 0);
+      restore();
+      fractions += 2;
+      return { lo: 0n, hi: shape.scale };
+    }
     const saved = { slots, ranges, derived };
     const spill = save(r);
     helper = h;
@@ -314,7 +354,20 @@ function lower(model: ProgramModel) {
         if (unit * unit === cap && unit <= 1000000000n) {
           if (x.lo === cap) ins(MOV, 0, 2);
           else if (y.lo === cap) ins(MOV, 0, 1);
-          else math.fixed(Number(unit), square);
+          else if (specialize && (x.hi <= unit || y.hi <= unit)) {
+            // For a <= u, b <= u^2 split only b. Each partial product
+            // fits and the final sum is bounded by u^2.
+            const small = x.hi <= unit ? 1 : 2,
+              large = 3 - small;
+            ins(MOV, 0, large);
+            ins(0x97, 0, 0, Number(unit));
+            ins(0x2f, 0, small);
+            ins(0x37, 0, 0, Number(unit));
+            ins(0x37, large, 0, Number(unit));
+            ins(0x2f, large, small);
+            ins(0x0f, 0, large);
+            ins(0x37, 0, 0, Number(unit));
+          } else math.fixed(Number(unit), square);
           if (r !== 0) ins(MOV, r, 0);
           restore();
           return { lo: (x.lo * y.lo) / cap, hi: (x.hi * y.hi) / cap };
@@ -361,6 +414,12 @@ function lower(model: ProgramModel) {
       ins(0x0f, 0, 1);
       if (r !== 0) ins(MOV, r, 0);
       out = { lo: 0n, hi: x.hi };
+    } else if (!ceil && d.lo > 0n && capped(left, denom)) {
+      let factor = right;
+      while (ts.isParenthesizedExpression(factor)) factor = factor.expression;
+      math.share(ts.isBinaryExpression(factor) && factor.operatorToken.kind === K.MinusToken);
+      if (r !== 0) ins(MOV, r, 0);
+      out = { lo: 0n, hi: y.hi };
     } else {
       if (immediate) literal(3, fixed);
       math.emit(scale, ceil, fusion && square);
@@ -546,7 +605,8 @@ function lower(model: ProgramModel) {
   }
   function scoped(stmt: ts.Statement, when?: ts.Expression, truth = true): Map<string, Range> {
     if (cpi) cpi.frame = undefined;
-    const outer = { slots, ranges, derived };
+    const outer = { slots, ranges, derived, caps };
+    caps = new Set(caps);
     slots = new Map(slots);
     ranges = new Map(ranges);
     derived = new Map(derived);
@@ -554,7 +614,7 @@ function lower(model: ProgramModel) {
     statement(stmt);
     if (cpi) cpi.frame = undefined;
     const result = ranges;
-    ({ slots, ranges, derived } = outer);
+    ({ slots, ranges, derived, caps } = outer);
     return result;
   }
   // Keep only facts that apply after either predecessor. Block-local
