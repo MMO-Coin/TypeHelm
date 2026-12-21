@@ -11,6 +11,8 @@ The [financial arithmetic report](finance-v3/README.md) covers direct code gener
 for the calculation program and measures the changes to account checks and transfers.
 The [register and instruction fusion report](fusion-v3/README.md) compares stack access,
 binary size and compute use with the financial arithmetic build.
+The [Phase 21 report](dispatch-v3/README.md) measures bounded dispatch,
+fixed-point division and repeated transfers against Phase 20 and the pinned ports.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL
