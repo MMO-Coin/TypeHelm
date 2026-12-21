@@ -965,6 +965,28 @@ describe("specialized v3 ratios", () => {
     const tx = await send(d.svm, d.payer, [ix(d, "calc", { x: val(x), y: val(y), z: val(z) }, [])]);
     return tx instanceof FailedTransactionMetadata ? customError(tx) : Buffer.from(tx.returnData().data()).readBigUInt64LE();
   };
+  it.each([ops, ops + compact])("preserves aliases across destructive updates and branch joins, profile %#", async (flags) => {
+    const d = await deploy(
+      prelude +
+        `
+export function calc(x:u64,y:u64,z:u64):u64{
+  let amount=x;
+  const original=amount;
+  if(y>amount){amount=y;}
+  if(z<amount){amount=amount-z;}
+  if(original>amount){return original-amount;}
+  return amount-original;
+}`,
+      flags,
+    );
+    for (const x of [0n, 1n, 1n << 63n, max])
+      for (const y of [0n, x, max])
+        for (const z of [0n, x, y, max]) {
+          const top = y > x ? y : x;
+          const v = z < top ? top - z : top;
+          expect(await run(d, x, y, z)).toBe(x > v ? x - v : v - x);
+        }
+  });
   it.each([ops, ops + compact])("distinguishes saturation, wrapping and checked subtraction, profile %#", async (flags) => {
     for (const overflow of ["18446744073709551615n", "x-(18446744073709551615n-y)-1n", "x-(18446744073709551615n-y)-2n"]) {
       const d = await deploy(

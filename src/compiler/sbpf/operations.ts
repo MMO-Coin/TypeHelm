@@ -120,7 +120,9 @@ function plan(code: Instruction[], start: number, end: number, input: number, wi
   // A definition cannot share a register with a value surviving it.
   // Dead copies are removable. Keep all stores, calls and control edges.
   const clash = (a: number, b: number) => {
-    if (a !== b) {
+    // Copies can overlap while they name the same bits. A destructive
+    // update defines a new identity and conflicts with any surviving copy.
+    if ((identity[a] ?? a) !== (identity[b] ?? b)) {
       conflicts[a].add(b);
       conflicts[b].add(a);
     }
