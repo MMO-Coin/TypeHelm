@@ -110,6 +110,7 @@ export function directV3(model: ProgramModel) {
         "SBPF_V3_FIXED",
         "SBPF_V3_POOL",
         "SBPF_V3_DIV",
+        "SBPF_V3_CLAIM",
         "SBPF_V3_RAW",
         "SBPF_V3_FLOW",
         "SBPF_V3_DIRECT",

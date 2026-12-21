@@ -137,6 +137,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
     "SBPF_V3_FIXED",
     "SBPF_V3_POOL",
     "SBPF_V3_DIV",
+    "SBPF_V3_CLAIM",
     "SBPF_V3_RAW",
   ]) {
     const flag = model.constants.get(name);

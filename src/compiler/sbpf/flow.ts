@@ -49,13 +49,14 @@ function lower(model: ProgramModel) {
   const pool = specialize && model.constants.get("SBPF_V3_POOL")?.value === true;
   const division = pool && model.constants.get("SBPF_V3_DIV")?.value === true;
   const raw = model.constants.get("SBPF_V3_RAW")?.value === true;
+  const claim = division && model.constants.get("SBPF_V3_CLAIM")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model, division);
-  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division);
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim);
   const bodyStart = a.code.length;
   const privateWords = new Set<number>();
   function temporary(n = 1) {

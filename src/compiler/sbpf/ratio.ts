@@ -4,7 +4,17 @@ import { CALL, EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 // Internal v3 calling convention: r1, r2, r3 are the two factors and
 // divisor. Return the quotient in r0 and an error code in r1. The VM
 // preserves r6..r9. All scratch values here live in registers.
-export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false, reduce = false, specialize = false, pool = false, division = false) {
+export function ratios(
+  a: Assembler,
+  fusion = false,
+  dispatch = false,
+  decode = false,
+  reduce = false,
+  specialize = false,
+  pool = false,
+  division = false,
+  claim = false,
+) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
   const wide: Instruction[] = [];
@@ -179,6 +189,18 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(0x2f, 6, 7);
     ins(0x77, 6, 0, 32);
     ins(0x0f, 1, 6);
+    if (claim) {
+      // Sum the cross products in one register. A carry contributes
+      // exactly 2^32 to the upper word after the middle limb is removed.
+      ins(0x0f, 1, 2);
+      const fits = ins(0x3d, 1, 2);
+      ins(0x0f, 5, 8);
+      ins(0x07, 5, 0, 1);
+      bind(fits);
+      ins(0x77, 1, 0, 32);
+      ins(0x0f, 5, 1);
+      return;
+    }
     low(6, 1);
     ins(0x0f, 2, 6);
     ins(0x77, 1, 0, 32);
@@ -229,37 +251,73 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(0x1f, 7, 4);
     ins(0xb4, 8, 0, -1);
     const single = ins(0xbd, 3, 8);
-    ins(MOV, 5, 3);
-    ins(0x77, 5, 0, 42);
-    const large = ins(0x55, 5);
-    // For B=2^21, x=H*B+L and z<=d<B², H*z and L*z are
-    // below 2^63. The remainder times B plus L*z fits in u64.
-    ins(MOV, 0, 2);
-    ins(0x3f, 0, 3);
-    ins(0x2f, 0, 1);
-    ins(0x9f, 2, 3);
-    ins(MOV, 4, 1);
-    ins(0x77, 4, 0, 21);
-    ins(0x57, 1, 0, 0x1fffff);
-    function fraction(z: number, last: boolean) {
-      const product = last ? 4 : 5;
-      const low = last ? 1 : z;
-      if (!last) ins(MOV, product, 4);
-      ins(0x2f, product, z);
-      ins(MOV, 6, product);
-      ins(0x3f, 6, 3);
-      ins(0x67, 6, 0, 21);
-      ins(0x9f, product, 3);
-      ins(0x67, product, 0, 21);
-      ins(0x2f, low, last ? z : 1);
-      ins(0x0f, low, product);
-      ins(0x3f, low, 3);
-      ins(0x0f, low, 6);
+    let large: Instruction;
+    if (claim) {
+      literal(5, (1n << 42n) - 1n);
+      large = ins(0x2d, 3, 5);
+      ins(MOV, 0, 2);
+      ins(0x3f, 0, 3);
+      ins(0x2f, 0, 1);
+      ins(0x9f, 2, 3);
+
+      // Start with the high 21 bits of x. Subtract the partial
+      // quotient times d from the low product modulo 2^64. The exact
+      // residual is below 2 * 2^21 * d, so it fits without a carry.
+      ins(MOV, 4, 1);
+      ins(0x77, 4, 0, 21);
+      ins(MOV, 5, 4);
+      ins(0x2f, 5, 2);
+      ins(0x3f, 5, 3);
+      ins(0x67, 5, 0, 21);
+      ins(0x0f, 0, 5);
+      ins(0x2f, 5, 3);
+      ins(0x2f, 2, 1);
+      ins(0x1f, 2, 5);
+      ins(0x3f, 2, 3);
+      ins(0x0f, 0, 2);
+      ins(0x2f, 4, 7);
+      ins(0x3f, 4, 3);
+      ins(0x67, 4, 0, 21);
+      ins(MOV, 5, 4);
+      ins(0x2f, 5, 3);
+      ins(0x2f, 1, 7);
+      ins(0x1f, 1, 5);
+      ins(0x3f, 1, 3);
+      ins(0x0f, 1, 4);
+      ins(EXIT);
+    } else {
+      ins(MOV, 5, 3);
+      ins(0x77, 5, 0, 42);
+      large = ins(0x55, 5);
+      // For B=2^21, x=H*B+L and z<=d<B², H*z and L*z are
+      // below 2^63. The remainder times B plus L*z fits in u64.
+      ins(MOV, 0, 2);
+      ins(0x3f, 0, 3);
+      ins(0x2f, 0, 1);
+      ins(0x9f, 2, 3);
+      ins(MOV, 4, 1);
+      ins(0x77, 4, 0, 21);
+      ins(0x57, 1, 0, 0x1fffff);
+      function fraction(z: number, last: boolean) {
+        const product = last ? 4 : 5;
+        const low = last ? 1 : z;
+        if (!last) ins(MOV, product, 4);
+        ins(0x2f, product, z);
+        ins(MOV, 6, product);
+        ins(0x3f, 6, 3);
+        ins(0x67, 6, 0, 21);
+        ins(0x9f, product, 3);
+        ins(0x67, product, 0, 21);
+        ins(0x2f, low, last ? z : 1);
+        ins(0x0f, low, product);
+        ins(0x3f, low, 3);
+        ins(0x0f, low, 6);
+      }
+      fraction(2, false);
+      ins(0x0f, 0, 2);
+      fraction(7, true);
+      ins(EXIT);
     }
-    fraction(2, false);
-    ins(0x0f, 0, 2);
-    fraction(7, true);
-    ins(EXIT);
     bind(single);
     ins(MOV, 0, 2);
     ins(0x3f, 0, 3);
@@ -451,6 +509,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
       ok();
       bind(pair);
     }
+    const ready = claim ? ins(0xc5, 3) : undefined;
     const large = ins(0x2d, 3, 8);
     // A single-digit divisor needs just two ordinary divisions.
     ins(MOV, 1, 0);
@@ -471,7 +530,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     // Scale all three words by floor(MAX / divisor), at most 2^32-1.
     // The divisor's top bit is now set and the numerator still fits.
     // A set top bit means the divisor is normalized already.
-    const top = dispatch ? ins(0xc5, 3) : undefined;
+    const top = ready ?? (dispatch ? ins(0xc5, 3) : undefined);
     ins(IMM, 1, 0, -1);
     ins(0x3f, 1, 3);
     const normalized = top ?? ins(0x15, 1, 0, 1);
@@ -514,6 +573,24 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     const input = pool ? 2 : 4;
     ins(MOV, input, 0);
     ins(0x77, input, 0, 32);
+    // With a full high digit, continue into the low digit without
+    // jumping around the one-digit case.
+    if (claim) {
+      const both = ins(0x3d, 5, 9);
+      ins(0x67, 5, 0, 32);
+      ins(0x4f, 5, input);
+      ins(IMM, 4);
+      const tail = ins(JA);
+      bind(both);
+      digit(input, 4, true);
+      ins(0x1f, 5, 7);
+      ins(0x67, 4, 0, 32);
+      bind(tail);
+      low(2, 0);
+      digit(2, 0, false);
+      ins(0x4f, 0, 4);
+      return;
+    }
     const small = ins(0xad, 5, 9);
     digit(input, pool ? 4 : 1, true);
     if (decode) {
