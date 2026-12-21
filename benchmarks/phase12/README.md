@@ -20,6 +20,8 @@ The [Phase 23 report](reduce-v3/README.md) measures how fixed-scale arithmetic,
 account validation and shared error handling affect compute use and binary size.
 The [Phase 24 report](abi-v3/README.md) compares tagged and raw layouts,
 balanced dispatch and smaller direct ELF files. Raw input requires a separate client.
+The [Phase 25 report](fixed-v3/README.md) measures receipt claims, fixed-point
+powers and shorter instructions against Phase 24 on both layouts.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL

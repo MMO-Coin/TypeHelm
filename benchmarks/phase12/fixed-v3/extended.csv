@@ -1,0 +1,11 @@
+profile,operation,scale,rounds,cases
+checked,share,0,0,8192
+checked,power,100,3,1024
+checked,power,10000000000,8,1024
+checked,power,1000000000000000000,32,1024
+checked,power,1000000000000000000,64,1024
+compact,share,0,0,8192
+compact,power,100,3,1024
+compact,power,10000000000,8,1024
+compact,power,1000000000000000000,32,1024
+compact,power,1000000000000000000,64,1024

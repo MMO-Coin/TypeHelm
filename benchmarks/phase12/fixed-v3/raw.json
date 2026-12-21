@@ -1,0 +1,13 @@
+{
+  "checked": "ee29bde2302f21d6bf63c845d89281ca45feb8d79f3b7240d0eccf4658dd2d21",
+  "checked/holdout/rawhelm.bad.csv": "1599037d239b014399eeaa1c11ad7952ba0b668f8a8644f0d88ee766eca27f20",
+  "checked/holdout/rawhelm.good.csv": "e9a3049461d66d5ace95c26badc817044b824cec9a2787aad9d04ef17132cfe6",
+  "checked/reference/rawhelm.bad.csv": "00f861a750c13a637eb30444034c0c5488703b07cb8fade02d33a7e6e8fc82f0",
+  "checked/reference/rawhelm.good.csv": "66cbcc3bee9bba16b37b50ee4043bf785f95deace895be71d0ae82e21ecef474",
+  "compact": "be01ebed21590b6287881b56498b13e2dc0d75ed2521ab263e0779eebf675f70",
+  "compact/holdout/rawhelm.bad.csv": "8073acb2eeb26637f6620c60fcf2f76468dd4206757645d07c0e4e83865452e9",
+  "compact/holdout/rawhelm.good.csv": "0c81fdab647a1389576d1aa35414eda57bcada3a0f16c3fee5a0b462d6fa9000",
+  "compact/reference/rawhelm.bad.csv": "4309e779c0005df2faf00aae90cd91aea63dfc2ff14860d2fefb36a93efef979",
+  "compact/reference/rawhelm.good.csv": "bcc53c8a3364c03841fe97b67f5a0d7a91bcec4ba26ab8346363eab91fd22015",
+  "raw.csv": "af1d0bb504cebdc7002a126d0baf831c17e60f9e4be1772a3b0617e058bbf903"
+}
