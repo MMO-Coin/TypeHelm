@@ -11,6 +11,7 @@ import { buildSharedObject, checkToolchain, measureFrames, shortClang, TESTED_TO
 import { buildWithStackLayout, type StackReport } from "./stack.js";
 import { BUILTINS_SOURCE, RUNTIME_DIR, findToolchain, toolchainInfo, V3_TOOLCHAIN } from "./toolchain.js";
 import type { ProgramModel } from "./model.js";
+import { nativeV3, type NativeReport } from "./sbpf/backend.js";
 
 export { CompileError, formatDiagnostic, type Diagnostic } from "./diagnostics.js";
 export type { ProgramModel } from "./model.js";
@@ -72,6 +73,8 @@ export interface BuildManifest {
   typehelmImports?: Record<string, string>;
   /** sha256 of the .so. */
   binary: string;
+  /** Optional post-link SBPF v3 allocation and instruction selection. */
+  nativeV3?: NativeReport;
   /** The pinned environment used by `typehelm build --docker` or a historical TypeSOL build. */
   container?: ContainerIdentity;
   /**
@@ -224,6 +227,12 @@ export function build(
     throw e;
   }
   const gen = built.gen;
+  let native: NativeReport | undefined;
+  if (sbpf === "v3" && gen.model.constants.get("SBPF_V3_NATIVE")?.value === true) {
+    const { binary, report } = nativeV3(readFileSync(soPath));
+    if (report.status === "optimized") writeFileSync(soPath, binary);
+    native = report;
+  }
   opts.onStep?.("compiled");
   const idl = buildIdl(gen.model, programAddress);
   writeFileSync(idlPath, JSON.stringify(idl, null, 2) + "\n");
@@ -244,6 +253,7 @@ export function build(
     profile: !!opts.profile,
     sources,
     binary: sha256(readFileSync(soPath)),
+    ...(native ? { nativeV3: native } : {}),
     ...(built.report ? { stack: built.report } : {}),
   };
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");

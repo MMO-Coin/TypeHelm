@@ -20,6 +20,7 @@ In order of priority. Line counts at 0.53.0+ (December 2026).
 | 1 | Raw views and the red-black tree | `src/compiler/emit/views.ts`, `rbtree.ts` | 655 | Accounts read without a discriminator at run-time offsets (`loadRaw`, `loadRawAt`, `rawArrayAt`, `BigVec`), their bounds, and the red-black tree's node indexes (`rbTreeAt`) |
 | 1 | Metaplex CPIs | `src/compiler/emit/metaplex.ts` | 1,465 | Token Metadata, Core and Bubblegum instruction layouts and their account lists |
 | 1 | Expressions | `src/compiler/emit/expressions.ts`, `math.ts`, `shared.ts`, `borsh.ts` | 2,518 | Checked arithmetic, v3 range proofs and fixed-point rounding, casts, Borsh encoding of arguments and `@layout borsh` accounts |
+| 1 | SBPF v3 backend | `src/compiler/sbpf/isa.ts`, `allocate.ts`, `fuse.ts`, `backend.ts` | 510 | Register lifetimes across branches and calls, stack aliases, instruction fusion and linked ELF offsets |
 | 2 | Front end | `src/compiler/analyze.ts`, `model.ts` | 3,793 | What the language accepts; constraints and account types as parsed from the source |
 | 2 | Interface | `src/compiler/idl.ts`, `src/tools/clientgen.ts` | 2,462 | The IDL and the generated client must describe the program exactly (a mismatch can make clients sign the wrong thing) |
 | 3 | Build and tooling | `src/compiler/toolchain.ts`, `src/compiler/stack.ts`, `src/cli.ts`, `src/workspace.ts`, `src/tools/` | | Build flags, the stack limits and the layout of a program that does not fit them, deploy and verification commands |

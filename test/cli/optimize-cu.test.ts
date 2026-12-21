@@ -27,6 +27,7 @@ const opt = "\nconst OPTIMIZE_CU = true;\n";
 const compact = "\nconst COMPACT_ERRORS = true;\n";
 const fast = "\nconst SBPF_V3_FAST = true;\n";
 const math = "\nconst SBPF_V3_MATH = true;\n";
+const native = "\nconst SBPF_V3_NATIVE = true;\n";
 const v3 = process.env.TYPEHELM_V3_LLVM ?? process.env.TYPESOL_V3_LLVM;
 
 describe("optional compute optimizations", () => {
@@ -48,7 +49,7 @@ describe("optional compute optimizations", () => {
         canonical.replace("requirePda(vault", "const again = bump; requirePda(vault"),
       ])
         expect(emit(variant + opt)).toContain("ts_require_pda_fit(");
-      for (const flag of [opt, compact, fast, math]) expect(() => emit(canonical + flag.replace("true", "42n"))).toThrow(/must be true or false/);
+      for (const flag of [opt, compact, fast, math, native]) expect(() => emit(canonical + flag.replace("true", "42n"))).toThrow(/must be true or false/);
     }));
 
   it("keeps the register policy and specialized decoder opt-in on v3", () =>
@@ -64,6 +65,10 @@ describe("optional compute optimizations", () => {
         expect(readFileSync(build(file, dir, id, { sbpf }).soPath)).toEqual(baseline);
         writeFileSync(file, canonical + opt + math);
         expect(readFileSync(build(file, dir, id, { sbpf }).soPath)).toEqual(baseline);
+        writeFileSync(file, canonical + opt + math + native);
+        const legacy = build(file, dir, id, { sbpf });
+        expect(legacy.manifest.nativeV3).toBeUndefined();
+        expect(readFileSync(legacy.soPath)).toEqual(baseline);
       }
     }));
 
@@ -78,9 +83,14 @@ export function total(a:TokenAccount,b:TokenAccount,delta:u64):u64 {
   return a.amount+b.amount+delta;
 }`;
         let previous: unknown;
-        for (const flags of [opt, opt + fast]) {
+        for (const flags of [opt, opt + fast, opt + fast + native]) {
           writeFileSync(file, src + flags);
           const out = build(file, dir, programId, { sbpf: "v3" });
+          if (flags.includes(native)) {
+            const report = out.manifest.nativeV3;
+            expect(report?.status).toBe("optimized");
+            if (report?.status === "optimized") expect(report.outputSlots).toBeLessThan(report.inputSlots);
+          }
           if (previous) expect(out.idl).toEqual(previous);
           previous = out.idl;
           const svm = new LiteSVM();
@@ -132,8 +142,8 @@ export function total(a:TokenAccount,b:TokenAccount,delta:u64):u64 {
 
   for (const sbpf of SBPF_VERSIONS) {
     if (sbpf === "v3" && !v3) continue;
-    for (const backend of sbpf === "v3" ? ["", fast, math] : [""])
-      it(`preserves checked arithmetic on ${sbpf}${backend === math ? " with v3 math" : backend ? " with register returns" : ""}`, () =>
+    for (const backend of sbpf === "v3" ? ["", fast, math, math + native] : [""])
+      it(`preserves checked arithmetic on ${sbpf}${backend.includes(native) ? " with native v3" : backend === math ? " with v3 math" : backend ? " with register returns" : ""}`, () =>
         temporary(async (file, dir) => {
           writeFileSync(
             file,
@@ -149,6 +159,11 @@ export function calc(a:u64, b:u64, c:u64, mode:u64):u64 {
           );
           const programId = (await generateKeyPairSigner()).address;
           const out = build(file, dir, programId, { sbpf });
+          if (backend.includes(native)) {
+            const report = out.manifest.nativeV3;
+            expect(["optimized", "unchanged"]).toContain(report?.status);
+            expect(build(file, dir, programId, { sbpf }).manifest.binary).toBe(out.manifest.binary);
+          } else expect(out.manifest.nativeV3).toBeUndefined();
           const svm = new LiteSVM();
           svm.addProgramFromFile(programId, out.soPath);
           const idl = out.idl as unknown as Idl;
