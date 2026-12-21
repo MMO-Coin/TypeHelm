@@ -32,6 +32,9 @@ The [Phase 29 report](ops-v3/README.md) compares all 14 calculations
 with register reuse enabled. It lists costs for both account layouts.
 The [Phase 30 report](settle-v3/README.md) covers signed actions,
 liquidations, dispatcher costs and executable sizes.
+The [Phase 31 report](pack-v3/README.md) compares signed calls and
+liquidations after sharing token checks. It also measures the cost of
+checking vault coverage first across all 14 calculations.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL
