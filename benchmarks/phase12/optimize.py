@@ -28,10 +28,11 @@ def options():
     group.add_argument("--native-v3", action="store_true", help="add post-link register allocation and instruction fusion to the math build")
     group.add_argument("--direct-v3", action="store_true", help="enable direct lowering and the specialized fallback on top of native v3")
     group.add_argument("--flow-v3", action="store_true", help="also lower account operations, branches and transfers directly")
+    group.add_argument("--finance-v3", action="store_true", help="add direct wide arithmetic and transfer optimizations")
     args = parser.parse_args()
     flags = FLAGS
-    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3)):
-        for feature in ("fast", "math", "native", "direct", "flow"):
+    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3)):
+        for feature in ("fast", "math", "native", "direct", "flow", "finance"):
             flags = {name: text + f"\nconst SBPF_V3_{feature.upper()} = true;" for name, text in flags.items()}
             if getattr(args, feature + "_v3"):
                 return args.work.resolve(), flags, HERE / (feature + "-v3")

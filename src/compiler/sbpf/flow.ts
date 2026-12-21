@@ -1,9 +1,10 @@
+import { ratios } from "./ratio.js";
 import ts from "typescript";
-import type { ProgramModel, AccountParam } from "../model.js";
+import type { ProgramModel, AccountParam, Helper } from "../model.js";
 import { assembler, check, Unsupported } from "./assembler.js";
 import { accounts } from "./accounts.js";
-import { findBump, seedList, transfer, location, type Derived } from "./invoke.js";
-import { CALL, EXIT, IMM, JA, type Instruction } from "./isa.js";
+import { findBump, seedList, transfer, location, type Derived, type TransferFrame } from "./invoke.js";
+import { CALL, EXIT, IMM, JA, MOV, writes, type Instruction } from "./isa.js";
 
 const K = ts.SyntaxKind;
 const MAX = (1n << 64n) - 1n;
@@ -35,12 +36,15 @@ export function flowV3(model: ProgramModel) {
 }
 
 function lower(model: ProgramModel) {
+  const finance = model.constants.get("SBPF_V3_FINANCE")?.value === true;
   const ix = model.instructions[0];
-  check(model.instructions.length === 1 && !ix.fallback && ix.node.body && !model.helpers.size && !model.generics.size);
+  check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model);
+  const math = ratios(a);
+  const bodyStart = a.code.length;
   let values = 0,
     fractions = 0;
   let slots = new Map<string, Place>(),
@@ -53,6 +57,7 @@ function lower(model: ProgramModel) {
   }
   function field(node: ts.Expression) {
     check(ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression));
+    check(!helper);
     const p = ac.named(node.expression.text),
       name = node.name.text;
     const f = ac.fields.get(p.name + "." + name);
@@ -74,19 +79,25 @@ function lower(model: ProgramModel) {
     }
     const f = field(node);
     check(f.kind === "int");
-    return { account: f.p, base: 9, offset: f.offset, writable: f.offset >= 96 && f.p.kind.kind === "account" && f.p.kind.mut };
+    return {
+      account: f.p,
+      base: finance && f.p.index === 0 ? 6 : 9,
+      offset: f.offset,
+      writable: f.offset >= 96 && f.p.kind.kind === "account" && f.p.kind.mut,
+    };
   }
   function read(s: Place, reg: number) {
-    if (s.account) ac.record(s.account, s.base);
+    if (s.account && s.base !== 6) ac.record(s.account, s.base);
     ins(0x79, reg, s.base, 0, s.offset);
   }
   function write(s: Place, reg: number) {
-    if (s.account) ac.record(s.account, s.base);
+    if (s.account && s.base !== 6) ac.record(s.account, s.base);
     ins(0x7b, s.base, reg, 0, s.offset);
   }
-  // Only immutable local snapshots and arguments carry facts from require.
+  // Only local snapshots and arguments carry facts from require.
   // A store or CPI may change the account backing the original expression.
-  function refine(n: ts.Expression) {
+  function refine(n: ts.Expression): void {
+    if (finance && ts.isParenthesizedExpression(n)) return refine(n.expression);
     if (!ts.isBinaryExpression(n)) return;
     const op = n.operatorToken.kind;
     if (op === K.AmpersandAmpersandToken) {
@@ -96,7 +107,7 @@ function lower(model: ProgramModel) {
     }
     if (!ts.isIdentifier(n.left) || !ts.isBigIntLiteral(n.right)) return;
     const name = n.left.text;
-    if (slots.get(name)?.writable !== false) return;
+    if (!slots.has(name) || (!finance && slots.get(name)?.writable)) return;
     const old = ranges.get(name) ?? anyU64,
       b = unsignedLiteral(n.right);
     let { lo, hi } = old;
@@ -111,8 +122,39 @@ function lower(model: ProgramModel) {
   // r0..r4 hold expression operands, r5 is arithmetic scratch. Stateful
   // syscalls only occur between expressions, with live locals in the frame.
   function arithmetic(n: ts.BinaryExpression, r: number, x: Range): Range {
-    const y = expr(n.right, r + 1),
-      op = n.operatorToken.kind;
+    const op = n.operatorToken.kind;
+    if (finance && ts.isBigIntLiteral(n.right)) {
+      const value = unsignedLiteral(n.right);
+      const k = Number(value);
+      if (value <= 0x7fffffffn) {
+        if (op === K.AsteriskToken || op === K.AsteriskEqualsToken) {
+          if (x.hi * value > MAX) {
+            literal(5, MAX / value);
+            fail(ins(0x2d, r, 5), 5100, "arithmetic overflow (" + location(n, true) + ")");
+          }
+          ins(0x27, r, 0, k);
+          return { lo: x.lo * value, hi: x.hi * value > MAX ? MAX : x.hi * value };
+        }
+        if (value > 0n && (op === K.SlashToken || op === K.SlashEqualsToken)) {
+          ins(0x37, r, 0, k);
+          return { lo: x.lo / value, hi: x.hi / value };
+        }
+        if (value > 0n && (op === K.PercentToken || op === K.PercentEqualsToken)) {
+          ins(0x97, r, 0, k);
+          return { lo: 0n, hi: value - 1n };
+        }
+        if ((op === K.PlusToken || op === K.PlusEqualsToken) && x.hi + value <= MAX) {
+          ins(0x07, r, 0, k);
+          return { lo: x.lo + value, hi: x.hi + value };
+        }
+        if (op === K.MinusToken || op === K.MinusEqualsToken) {
+          if (x.lo < value) fail(ins(0xa5, r, 0, k), 5100, "arithmetic overflow (" + location(n, true) + ")");
+          ins(0x17, r, 0, k);
+          return { lo: x.lo >= value ? x.lo - value : 0n, hi: x.hi >= value ? x.hi - value : MAX };
+        }
+      }
+    }
+    const y = expr(n.right, r + 1);
     const overflow = (b: Instruction) => fail(b, 5100, "arithmetic overflow (" + location(n, true) + ")");
     if (op === K.PlusToken || op === K.PlusEqualsToken) {
       ins(0x0f, r, r + 1);
@@ -142,7 +184,98 @@ function lower(model: ProgramModel) {
     return { lo: 0n, hi: div ? x.hi / (y.lo || 1n) : y.hi ? y.hi - 1n : MAX };
   }
   function builtin(n: ts.CallExpression) {
-    return ts.isIdentifier(n.expression) ? ix.imports.get(n.expression.text) : undefined;
+    return ts.isIdentifier(n.expression) ? (helper ?? ix).imports.get(n.expression.text) : undefined;
+  }
+  // Helper arguments are snapshots. Inline a non-recursive, file-scope
+  // u64 helper in an isolated scope with one final return. Neither a
+  // temporary nor range information can escape to the caller.
+  let helper: Helper | undefined;
+  function inline(n: ts.CallExpression, r: number): Range {
+    check(!helper && ts.isIdentifier(n.expression) && !slots.has(n.expression.text));
+    const h = model.helpers.get(n.expression.text);
+    check(
+      h &&
+        h.node.getSourceFile() === ix.node.getSourceFile() &&
+        ts.isFunctionDeclaration(h.node) &&
+        ts.isSourceFile(h.node.parent) &&
+        h.node.name?.text === n.expression.text &&
+        !h.noinline &&
+        h.returns?.kind === "int" &&
+        h.returns.name === "u64" &&
+        !h.returns.f64 &&
+        h.params.length === n.arguments.length,
+    );
+    const last = h.statements.at(-1);
+    check(last && ts.isReturnStatement(last) && last.expression);
+    const args = new Map<string, Place>(),
+      facts = new Map<string, Range>();
+    for (const [i, p] of h.params.entries()) {
+      check(!p.inout && p.type.kind === "int" && p.type.name === "u64" && !p.type.f64 && !args.has(p.name));
+      const value = expr(n.arguments[i], r);
+      const s = { base: 10, offset: reserve(), writable: false };
+      write(s, r);
+      args.set(p.name, s);
+      facts.set(p.name, value);
+    }
+    const saved = { slots, ranges, derived };
+    const spill = save(r);
+    helper = h;
+    slots = args;
+    ranges = facts;
+    derived = new Map();
+    for (const stmt of h.statements.slice(0, -1)) statement(stmt);
+    const result = expr(last.expression, r);
+    helper = undefined;
+    ({ slots, ranges, derived } = saved);
+    spill();
+    return result;
+  }
+  function save(r: number) {
+    const base = reserve(r * 8);
+    for (let i = 0; i < r; i++) ins(0x7b, 10, i, 0, base + i * 8);
+    return () => {
+      for (let i = 0; i < r; i++) ins(0x79, i, 10, 0, base + i * 8);
+    };
+  }
+  function ratio(n: ts.CallExpression, r: number, ceil: boolean): Range {
+    const restore = save(r);
+    const x = expr(n.arguments[0], 1),
+      y = expr(n.arguments[1], 2),
+      d = expr(n.arguments[2], 3);
+    const scale = d.lo === d.hi ? d.lo : undefined;
+    const bias = ceil ? d.hi - 1n : 0n;
+    let out = anyU64;
+    if (d.lo > 0n && x.hi * y.hi + bias <= MAX) {
+      ins(0x2f, 1, 2);
+      if (ceil) {
+        ins(0x0f, 1, 3);
+        ins(0x07, 1, 0, -1);
+      }
+      ins(0x3f, 1, 3);
+      if (r !== 1) ins(MOV, r, 1);
+      out = { lo: (x.lo * y.lo) / d.hi, hi: (x.hi * y.hi + bias) / d.lo };
+    } else if (d.lo > 0n && y.hi <= d.lo && (d.hi - 1n) * y.hi + bias <= MAX) {
+      // Split the amount into quotient and remainder first. Only the
+      // smaller product takes the bias and neither product can wrap.
+      ins(MOV, 0, 1);
+      ins(0x9f, 0, 3);
+      ins(0x2f, 0, 2);
+      if (ceil) {
+        ins(0x0f, 0, 3);
+        ins(0x07, 0, 0, -1);
+      }
+      ins(0x3f, 0, 3);
+      ins(0x3f, 1, 3);
+      ins(0x2f, 1, 2);
+      ins(0x0f, 0, 1);
+      if (r !== 0) ins(MOV, r, 0);
+      out = { lo: 0n, hi: x.hi };
+    } else {
+      math.emit(scale, ceil);
+      if (r !== 0) ins(MOV, r, 0);
+    }
+    restore();
+    return out;
   }
   function expr(n: ts.Expression, r: number): Range {
     check(r <= 4 && ++values <= 2048);
@@ -158,7 +291,12 @@ function lower(model: ProgramModel) {
     }
     if (ts.isCallExpression(n)) {
       const fn = builtin(n);
+      if (finance && !fn) return inline(n, r);
       check((fn === "mulDiv" || fn === "mulDivCeil") && n.arguments.length === 3);
+      if (finance) {
+        fractions++;
+        return ratio(n, r, fn === "mulDivCeil");
+      }
       const rate = unsignedLiteral(n.arguments[1]),
         scale = unsignedLiteral(n.arguments[2]);
       check(scale > 0n && rate <= scale && scale <= 0x7fffffffn);
@@ -234,10 +372,13 @@ function lower(model: ProgramModel) {
       return [equal];
     }
     expr(n.left, 0);
+    if (finance && ts.isBigIntLiteral(n.right) && unsignedLiteral(n.right) <= 0x7fffffffn) return [ins(branch - 8, 0, 0, Number(unsignedLiteral(n.right)))];
     expr(n.right, 1);
     return [ins(branch, 0, 1)];
   }
+  const cpi: { frame?: TransferFrame } | undefined = finance ? {} : undefined;
   function call(n: ts.CallExpression) {
+    check(!helper);
     const args = n.arguments;
     const fn = builtin(n);
     if (fn === "require") {
@@ -258,15 +399,33 @@ function lower(model: ProgramModel) {
         ins(0x79, 3, 10, 0, d.out + j);
         fail(ins(0x5d, 2, 3), 2006, "PDA seeds do not match account");
       }
-    } else transfer(a, ac, n, derived, (v) => expr(v, 0));
+    } else transfer(a, ac, n, derived, (v) => expr(v, 0), cpi);
   }
-  function scoped(stmt: ts.Statement) {
+  function scoped(stmt: ts.Statement, when?: ts.Expression): Map<string, Range> {
+    if (cpi) cpi.frame = undefined;
     const outer = { slots, ranges, derived };
     slots = new Map(slots);
     ranges = new Map(ranges);
     derived = new Map(derived);
+    if (finance && when) refine(when);
     statement(stmt);
+    if (cpi) cpi.frame = undefined;
+    const result = ranges;
     ({ slots, ranges, derived } = outer);
+    return result;
+  }
+  // Keep only facts that apply after either predecessor. Block-local
+  // names cannot escape. A writable slot can have a different range on
+  // every edge, including the implicit else of a one-sided branch.
+  function merge(left: Map<string, Range>, right: Map<string, Range>) {
+    if (!finance) return;
+    const merged = new Map<string, Range>();
+    for (const name of slots.keys()) {
+      const x = left.get(name),
+        y = right.get(name);
+      if (x && y) merged.set(name, { lo: x.lo < y.lo ? x.lo : y.lo, hi: x.hi > y.hi ? x.hi : y.hi });
+    }
+    ranges = merged;
   }
   function success() {
     ins(IMM, 0);
@@ -275,18 +434,21 @@ function lower(model: ProgramModel) {
   function statement(stmt: ts.Statement) {
     if (ts.isBlock(stmt)) {
       for (const s of stmt.statements) {
-        if (ts.isBlock(s)) scoped(s);
-        else statement(s);
+        if (ts.isBlock(s)) {
+          const inner = scoped(s);
+          merge(inner, inner);
+        } else statement(s);
       }
     } else if (ts.isIfStatement(stmt)) {
       const otherwise = condition(stmt.expression);
-      scoped(stmt.thenStatement);
+      const left = scoped(stmt.thenStatement, stmt.expression);
       const end = stmt.elseStatement ? ins(JA) : undefined;
       bind(...otherwise);
       if (stmt.elseStatement && end) {
-        scoped(stmt.elseStatement);
+        const right = scoped(stmt.elseStatement);
         bind(end);
-      }
+        merge(left, right);
+      } else merge(left, ranges);
     } else if (ts.isVariableStatement(stmt)) {
       const fixed = !!(stmt.declarationList.flags & ts.NodeFlags.Const);
       for (const d of stmt.declarationList.declarations) {
@@ -295,16 +457,24 @@ function lower(model: ProgramModel) {
           v = d.initializer;
         check(!slots.has(name) && !derived.has(name) && !ix.accounts.some((p) => p.name === name) && !ix.imports.has(name));
         if (ts.isCallExpression(v) && builtin(v) === "findProgramAddressBump") {
+          check(!helper);
           const id = v.arguments[1];
           check(fixed && v.arguments.length === 2 && ts.isCallExpression(id) && builtin(id) === "programId" && !id.arguments.length);
           derived.set(name, findBump(a, ac, v));
         } else {
           check(!d.type || d.type.getText() === "u64");
-          const r = expr(v, 0);
           const s = { base: 10, offset: reserve(), writable: !fixed };
-          write(s, 0);
+          let r: Range;
+          if (finance && ts.isBigIntLiteral(v) && unsignedLiteral(v) <= 0x7fffffffn) {
+            const value = unsignedLiteral(v);
+            ins(0x7a, 10, 0, Number(value), s.offset);
+            r = { lo: value, hi: value };
+          } else {
+            r = expr(v, 0);
+            write(s, 0);
+          }
           slots.set(name, s);
-          if (fixed) ranges.set(name, r);
+          if (fixed || finance) ranges.set(name, r);
         }
       }
     } else if (ts.isExpressionStatement(stmt)) {
@@ -313,13 +483,23 @@ function lower(model: ProgramModel) {
       check(ts.isBinaryExpression(n) && n.operatorToken.kind >= K.FirstAssignment && n.operatorToken.kind <= K.LastAssignment);
       const s = place(n.left);
       check(s.writable);
-      if (n.operatorToken.kind === K.EqualsToken) expr(n.right, 0);
+      if (finance && n.operatorToken.kind === K.EqualsToken && ts.isBigIntLiteral(n.right) && unsignedLiteral(n.right) <= 0x7fffffffn) {
+        const v = unsignedLiteral(n.right);
+        if (s.account && s.base !== 6) ac.record(s.account, s.base);
+        ins(0x7a, s.base, 0, Number(v), s.offset);
+        if (ts.isIdentifier(n.left)) ranges.set(n.left.text, { lo: v, hi: v });
+        return;
+      }
+      let result: Range;
+      if (n.operatorToken.kind === K.EqualsToken) result = expr(n.right, 0);
       else {
         read(s, 0);
-        arithmetic(n, 0, anyU64);
+        result = arithmetic(n, 0, ts.isIdentifier(n.left) ? (ranges.get(n.left.text) ?? anyU64) : anyU64);
       }
       write(s, 0);
+      if (finance && ts.isIdentifier(n.left)) ranges.set(n.left.text, result);
     } else if (ts.isReturnStatement(stmt)) {
+      check(!helper);
       check(!!stmt.expression === !!ix.returns);
       if (stmt.expression) {
         expr(stmt.expression, 0);
@@ -335,6 +515,45 @@ function lower(model: ProgramModel) {
   statement(ix.node.body);
   if (ix.returns) fail(ins(JA), 5114, ix.name + " ended without returning a value");
   else success();
+  if (finance) reuseArguments(a.code, bodyStart);
+  math.finish();
   const binary = a.finish();
   if (binary) return { binary, values, fractions };
+}
+
+// A chain of input checks often reloads the same argument at every
+// comparison. r7 points at immutable instruction data throughout the body.
+// Only remove a load when all incoming paths agree on the value in r0.
+// Do this before binding error blocks and emitting arithmetic subroutines.
+function reuseArguments(code: Instruction[], start: number) {
+  const next = new Map<number, number>(),
+    drop = new Set<number>();
+  const unknown = -1;
+  function edge(p: number, offset: number) {
+    if (next.has(p) && next.get(p) !== offset) offset = unknown;
+    next.set(p, offset);
+  }
+  for (let p = start; p < code.length; p++) {
+    const target = code[p].target;
+    if (target !== undefined && target <= p) edge(target, unknown);
+  }
+  for (let p = start; p < code.length; p++) {
+    const i = code[p];
+    let known = next.get(p) ?? unknown;
+    if (i.op === 0x79 && i.dst === 0 && i.src === 7) {
+      if (known === i.off) drop.add(p);
+      known = i.off;
+    } else if (i.op === CALL || (writes(i.op) && (i.dst === 0 || i.dst === 7))) known = unknown;
+    if (i.target !== undefined && i.target > p) edge(i.target, known);
+    if (i.op !== JA && i.op !== EXIT) edge(p + 1, known);
+  }
+  const position = new Map<number, number>();
+  let length = start;
+  for (let p = start; p < code.length; p++) {
+    position.set(p, length);
+    if (!drop.has(p)) code[length++] = code[p];
+  }
+  position.set(code.length, length);
+  code.length = length;
+  for (const i of code) if (i.target !== undefined && i.target >= start) i.target = position.get(i.target)!;
 }

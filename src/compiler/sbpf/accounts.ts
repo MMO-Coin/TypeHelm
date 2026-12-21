@@ -14,6 +14,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     count = ix.accounts.length,
     limit = accountLimit(model);
   check(count <= limit);
+  const fast = model.constants.get("SBPF_V3_FINANCE")?.value === true;
   const table = reserve(limit * 8);
   const fields = new Map<string, { offset: number; kind: "pubkey" | "int" }>();
   const byName = new Map(ix.accounts.map((p) => [p.name, p]));
@@ -52,7 +53,15 @@ export function accounts(a: Assembler, model: ProgramModel) {
         slow.push(ins(0x55, 3, 0, 255));
         ins(0x7b, 10, 7, 0, table + i * 8);
       }
-      advance();
+      const k = ix.accounts[i].kind;
+      // Use constant strides only after checking the actual byte count.
+      // Overallocated state and token extensions take the general walk.
+      const size = k.kind === "token" ? 165 : k.kind === "account" && k.struct.size ? 8 + k.struct.size : undefined;
+      if (fast && size && size <= 32000) {
+        ins(0x79, 3, 7, 0, 80);
+        slow.push(ins(0x55, 3, 0, size));
+        ins(0x07, 7, 0, 88 + 10240 + 8 + Math.ceil(size / 8) * 8);
+      } else advance();
     }
   }
   const ready: Instruction[] = [];
@@ -88,8 +97,11 @@ export function accounts(a: Assembler, model: ProgramModel) {
   fail(ins(0xa5, 5, 0, length), 100, "instruction data too short");
   ins(length === 1 ? 0x71 : length === 2 ? 0x69 : length === 4 ? 0x61 : 0x79, 3, 7);
   const tag = ix.discriminator.reduceRight((v, b) => (v << 8n) | BigInt(b), 0n);
-  literal(4, tag);
-  fail(ins(0x5d, 3, 4), 101, "unknown instruction");
+  if (fast && tag <= 0x7fffffffn) fail(ins(0x55, 3, 0, Number(tag)), 101, "unknown instruction");
+  else {
+    literal(4, tag);
+    fail(ins(0x5d, 3, 4), 101, "unknown instruction");
+  }
   if (count) fail(ins(0xa5, 9, 0, count), 3005, "not enough accounts");
   ins(MOV, 8, 7);
   ins(0x0f, 8, 5);
@@ -201,8 +213,12 @@ export function accounts(a: Assembler, model: ProgramModel) {
       ins(0x79, 2, 1, 0, 80);
       fail(ins(0xa5, 2, 0, 8 + s.size), 3003, "account data too small");
       ins(0x79, 2, 1, 0, 88);
-      literal(3, Buffer.from(s.accountDiscriminator).readBigUInt64LE());
-      fail(ins(0x5d, 2, 3), 3002, "account discriminator mismatch");
+      const disc = Buffer.from(s.accountDiscriminator).readBigUInt64LE();
+      if (fast && disc <= 0x7fffffffn) fail(ins(0x55, 2, 0, Number(disc)), 3002, "account discriminator mismatch");
+      else {
+        literal(3, disc);
+        fail(ins(0x5d, 2, 3), 3002, "account discriminator mismatch");
+      }
     } else if (k.kind === "token" && !k.init) token();
     else if (k.kind === "system" || (k.kind === "tokenProgram" && k.flavor === "token")) {
       for (const b of k.kind === "system" ? different(8, Buffer.alloc(32)) : classicMismatch(8)) fail(b, 3008, "unexpected program address");

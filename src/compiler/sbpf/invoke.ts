@@ -71,9 +71,24 @@ export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression) {
 }
 export type Derived = ReturnType<typeof findBump>;
 
+export interface TransferFrame {
+  program: string;
+  data: number;
+  metas: number;
+  infos: number;
+  ix: number;
+}
+
 // One SolAccountInfo per meta, in instruction order, just like ts_invoke.
 // Pointers always reference the loader's records, even for repeated metas.
-export function transfer(a: Assembler, ac: Accounts, call: ts.CallExpression, derived: Map<string, Derived>, amount: (node: ts.Expression) => void) {
+export function transfer(
+  a: Assembler,
+  ac: Accounts,
+  call: ts.CallExpression,
+  derived: Map<string, Derived>,
+  amount: (node: ts.Expression) => void,
+  cache?: { frame?: TransferFrame },
+) {
   const { ins, ptr, reserve, bind } = a;
   const target = call.expression;
   check(ts.isPropertyAccessExpression(target) && target.name.text === "transfer" && ts.isIdentifier(target.expression));
@@ -83,22 +98,31 @@ export function transfer(a: Assembler, ac: Accounts, call: ts.CallExpression, de
   const n = token ? 3 : 2;
   const args = call.arguments;
   check(args.length === n + 1 || args.length === n + 2);
-  const data = reserve(16),
-    metas = reserve(n * 16),
-    infos = reserve(n * 56),
-    ix = reserve(40);
+  // Only a preceding call to the same program in this straight-line
+  // scope can initialize the descriptor. Callees receive no pointer to
+  // the caller's metadata. Rebuild the account views and amount every time.
+  const prior = cache?.frame?.program === program.name ? cache.frame : undefined;
+  const frame = prior ?? { program: program.name, data: reserve(16), metas: reserve(n * 16), infos: reserve(n * 56), ix: reserve(40) };
+  const { data, metas, infos, ix } = frame;
+  if (cache) cache.frame = frame;
   amount(args[n]);
-  ins(0x7a, 10, 0, token ? 3 : 2, data);
+  if (!prior) ins(0x7a, 10, 0, token ? 3 : 2, data);
   ins(0x7b, 10, 0, 0, data + (token ? 1 : 4));
   for (let i = 0; i < n; i++) {
     const e = args[i];
     check(ts.isIdentifier(e));
-    ac.record(ac.named(e.text), 1);
+    ac.record(ac.named(e.text), cache ? 2 : 1);
     const info = infos + i * 56,
       meta = metas + i * 16;
-    ptr(2, 1, 8);
+    if (cache) {
+      ins(0x79, 1, 2, 0, 80);
+      ins(0x7b, 10, 1, 0, info + 16);
+      ins(0x61, 1, 2, 0, 1);
+      ins(0x7b, 10, 1, 0, info + 48);
+    }
+    ptr(2, cache ? 2 : 1, 8);
     ins(0x7b, 10, 2, 0, meta);
-    ins(0x7a, 10, 0, token ? (i === 2 ? 256 : 1) : i === 0 ? 257 : 1, meta + 8);
+    if (!prior) ins(0x7a, 10, 0, token ? (i === 2 ? 256 : 1) : i === 0 ? 257 : 1, meta + 8);
     ins(0x7b, 10, 2, 0, info);
     for (const [field, offset] of [
       [32, 32], // key to owner
@@ -108,21 +132,25 @@ export function transfer(a: Assembler, ac: Accounts, call: ts.CallExpression, de
       ptr(2, 2, offset);
       ins(0x7b, 10, 2, 0, info + field);
     }
-    ins(0x79, 2, 1, 0, 80);
-    ins(0x7b, 10, 2, 0, info + 16);
-    ins(0x7a, 10, 0, 0, info + 40);
-    ins(0x61, 2, 1, 0, 1);
-    ins(0x7b, 10, 2, 0, info + 48);
+    if (!cache) {
+      ins(0x79, 2, 1, 0, 80);
+      ins(0x7b, 10, 2, 0, info + 16);
+      ins(0x7a, 10, 0, 0, info + 40);
+      ins(0x61, 2, 1, 0, 1);
+      ins(0x7b, 10, 2, 0, info + 48);
+    } else if (!prior) ins(0x7a, 10, 0, 0, info + 40);
   }
-  ac.record(program, 1);
-  ptr(1, 1, 8);
-  ins(0x7b, 10, 1, 0, ix);
-  ptr(1, 10, metas);
-  ins(0x7b, 10, 1, 0, ix + 8);
-  ins(0x7a, 10, 0, n, ix + 16);
-  ptr(1, 10, data);
-  ins(0x7b, 10, 1, 0, ix + 24);
-  ins(0x7a, 10, 0, token ? 9 : 12, ix + 32);
+  if (!prior) {
+    ac.record(program, 1);
+    ptr(1, 1, 8);
+    ins(0x7b, 10, 1, 0, ix);
+    ptr(1, 10, metas);
+    ins(0x7b, 10, 1, 0, ix + 8);
+    ins(0x7a, 10, 0, n, ix + 16);
+    ptr(1, 10, data);
+    ins(0x7b, 10, 1, 0, ix + 24);
+    ins(0x7a, 10, 0, token ? 9 : 12, ix + 32);
+  }
   if (args.length === n + 2) {
     const list = args[n + 1];
     check(ts.isArrayLiteralExpression(list));

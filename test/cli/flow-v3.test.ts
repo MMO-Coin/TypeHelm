@@ -10,6 +10,7 @@ import { acct, BN, customError, expectOk, fundedSigner, ix, type Meta, pda, send
 
 const llvm = process.env.TYPEHELM_V3_LLVM ?? process.env.TYPESOL_V3_LLVM;
 const flow = "\nconst SBPF_V3_DIRECT=true;\nconst SBPF_V3_FLOW=true;\n";
+const finance = flow + "const SBPF_V3_FINANCE=true;\n";
 const compact = "\nconst SBPF_V3_NATIVE=true;\nconst COMPACT_ERRORS=true;\n";
 const max = (1n << 64n) - 1n;
 const cell = `import {type Mut,type Signer,type AccountInfo,type SystemProgram,type u64,require,mulDivCeil} from "typehelm";
@@ -122,11 +123,11 @@ describe("direct v3 account and transfer lowering", () => {
     });
   }
 
-  it("checks every token owner and extension before reading amounts", async () => {
+  it.each([flow, finance])("checks every token owner and extension before reading amounts, profile %#", async (flags) => {
     const d = await deploy(
       `import {type TokenAccount,type u64} from "typesol";
 export function total(a:TokenAccount,b:TokenAccount):u64 {return a.amount+b.amount;}`,
-      flow + compact,
+      flags + compact,
     );
     const { svm, payer, set } = d;
     const x = await key(),
@@ -156,7 +157,7 @@ export function total(a:TokenAccount,b:TokenAccount):u64 {return a.amount+b.amou
       expect(customError(await run())).toBe(3007);
     }
   });
-  it("checks canonical PDA seeds, signs a token transfer and reads the updated amount", async () => {
+  it.each([flow, finance])("checks canonical PDA seeds, signs a token transfer and reads the updated amount, profile %#", async (flags) => {
     const d = await deploy(
       `import {type Signer,type Mut,type AccountInfo,type TokenAccount,type TokenProgram,type u64,findProgramAddressBump,programId,requirePda,require} from "typehelm";
 export function payout(owner:Signer,vault:AccountInfo,src:Mut<TokenAccount>,dest:Mut<TokenAccount>,spl:TokenProgram,n:u64):u64{
@@ -166,7 +167,7 @@ export function payout(owner:Signer,vault:AccountInfo,src:Mut<TokenAccount>,dest
  spl.transfer(src,dest,vault,n,["escrow",owner.key,bump]);
  return dest.amount;
 }`,
-      flow + compact,
+      flags + compact,
     );
     const { svm, payer, set, programId } = d;
     const owner = await fundedSigner(svm),
@@ -248,5 +249,151 @@ export function math(s:Mut<Cell>,x:u64,y:u64):u64{
         cell + "\nexport function take(s:Mut<Cell>):u64{return s.value>0n?s.value:1n;}",
       ])
         await deploy(source, flow, "fallback");
+    });
+});
+
+const wide = `import {type u64,mulDiv,mulDivCeil} from "typehelm";
+export function calc(x:u64,y:u64,d:u64,mode:u64):u64 {
+ if(mode===0n)return mulDiv(x,y,d);
+ if(mode===1n)return mulDivCeil(x,y,d);
+ if(mode===2n)return mulDiv(x,y,1000000000000000000n);
+ if(mode===3n)return mulDiv(x,y,10000n);
+ return 1n+mulDivCeil(mulDiv(x,y,d),d,y);
+}`;
+
+describe("direct v3 financial arithmetic", () => {
+  for (const flags of [finance, finance + compact]) {
+    it(
+      "matches BigInt for high words, quotient correction, ties and ceiling carries " + (flags === finance ? "before" : "after") + " register allocation",
+      async () => {
+        const d = await deploy(wide, flags);
+        const { svm, payer } = d;
+        const calc = (x: bigint, y: bigint, z: bigint, mode: bigint) =>
+          send(svm, payer, [ix(d, "calc", { x: new BN(x.toString()), y: new BN(y.toString()), d: new BN(z.toString()), mode: new BN(mode.toString()) }, [])]);
+        const scale = 10n ** 18n,
+          base = 1n << 32n;
+        const bounds = [0n, 1n, 2n, 3n, base - 1n, base, base + 1n, scale - 1n, scale, scale + 1n, 1n << 63n, max - 1n, max];
+        const triples: bigint[][] = [
+          [max, max, max],
+          [max - 1n, max - 1n, max - 2n],
+          [max, base + 1n, base],
+          [max, max, 0n],
+          [0n, 0n, 0n],
+          [max - 1n, base - 1n, base - 1n],
+        ];
+        for (const x of bounds) for (const y of bounds) triples.push([x, y, bounds[triples.length % bounds.length]]);
+        let seed = 52019n;
+        const next = () => (seed = (seed * 6364136223846793005n + 1442695040888963407n) & max);
+        for (let i = 0; i < 256; i++) {
+          const x = next(),
+            y = next(),
+            high = (x * y) >> 64n;
+          triples.push([x, y, [high, high + 1n, next(), next() >> 32n][i % 4]]);
+        }
+        for (const [x, y, z] of triples)
+          for (const mode of [0n, 1n, 2n, 3n, 4n]) {
+            const tx = await calc(x, y, z, mode);
+            const divisor = mode === 2n ? scale : mode === 3n ? 10000n : z;
+            if (!divisor) {
+              expect(customError(tx)).toBe(5101);
+              continue;
+            }
+            let value = (x * y + (mode === 1n ? divisor - 1n : 0n)) / divisor;
+            if (mode === 4n && value <= max) {
+              if (!y) {
+                expect(customError(tx)).toBe(5101);
+                continue;
+              }
+              value = 1n + (value * z + y - 1n) / y;
+            }
+            if (value > max) expect(customError(tx)).toBe(5100);
+            else expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(value);
+          }
+      },
+      90000,
+    );
+  }
+  it("isolates helper locals and joins mutable bounds from both branches", async () => {
+    const d = await deploy(
+      `import {type u64,mulDiv,require} from "typesol";
+function adjust(x:u64,y:u64):u64{
+ let factor=1n;
+ if(y>0n){factor=y;}else{factor=2n;}
+ return mulDiv(x,factor,10n);
+}
+export function run(x:u64,y:u64):u64{
+ let factor=3n;
+ if(y>5n){factor=x;}
+ require(y<=10000n,"rate");
+ const a=mulDiv(x,y,10000n);
+ return factor+adjust(a,y);
+}`,
+      finance + compact,
+    );
+    const { svm, payer } = d;
+    const run = (x: bigint, y: bigint) => send(svm, payer, [ix(d, "run", { x: new BN(x.toString()), y: new BN(y.toString()) }, [])]);
+    for (const [x, y] of [
+      [max, 0n],
+      [max, 5n],
+      [100n, 80n],
+      [150n, 10000n],
+      [max, 9999n],
+      [max, 6n],
+    ]) {
+      const value = (y > 5n ? x : 3n) + (((x * y) / 10000n) * (y || 2n)) / 10n;
+      const tx = await run(x, y);
+      if (value > max) expect(customError(tx)).toBe(5100);
+      else expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(value);
+    }
+  });
+  it("reuses transfer descriptors without retaining a previous account or amount", async () => {
+    const d = await deploy(
+      cell +
+        `
+export function sendBoth(from:Mut<Signer>,left:Mut<AccountInfo>,right:Mut<AccountInfo>,book:Mut<Cell>,system:SystemProgram,n:u64):void{
+ book.value+=1n;
+ system.transfer(from,left,5n);
+ system.transfer(from,right,n);
+ if(n===7n){system.transfer(from,right,2n);}
+ system.transfer(from,left,1n);
+}`,
+      finance + compact,
+    );
+    const { svm, payer, set } = d;
+    const from = await fundedSigner(svm),
+      left = await fundedSigner(svm),
+      right = await fundedSigner(svm),
+      book = await key();
+    set(book, Buffer.concat([bytes(0n), Buffer.alloc(17)]));
+    const run = (n: bigint) =>
+      send(svm, payer, [
+        ix(d, "send_both", { n: new BN(n.toString()) }, [
+          { address: from.address, signer: from, writable: true },
+          { address: left.address, writable: true },
+          { address: right.address, writable: true },
+          { address: book, writable: true },
+          { address: SYSTEM_PROGRAM },
+        ]),
+      ]);
+    const balance = (a: Address) => acct(svm, a).lamports;
+    const l = balance(left.address),
+      r = balance(right.address);
+    expectOk(await run(7n));
+    expectOk(await run(3n));
+    expect(await run(20000000000n)).toBeInstanceOf(FailedTransactionMetadata);
+    expect(balance(left.address) - l).toBe(12n);
+    expect(balance(right.address) - r).toBe(12n);
+    expect(Buffer.from(acct(svm, book).data).readBigUInt64LE(8)).toBe(2n);
+  });
+  if (llvm)
+    it("keeps the old fallback for dynamic denominators and unsupported helpers", async () => {
+      await deploy(wide, flow, "fallback");
+      await deploy(
+        `import {type u64} from "typehelm";
+function step(x:u64):u64{if(x>1n)return 1n;return x;}
+export function calc(x:u64):u64{return step(x);}`,
+        finance,
+        "fallback",
+      );
     });
 });

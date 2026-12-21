@@ -99,7 +99,19 @@ function lower(model: ProgramModel) {
 
 export function directV3(model: ProgramModel) {
   for (const key of model.constants.keys())
-    if (!["SBPF_V3_FLOW", "SBPF_V3_DIRECT", "SBPF_V3_NATIVE", "SBPF_V3_MATH", "SBPF_V3_FAST", "OPTIMIZE_CU", "COMPACT_ERRORS", "MAX_ACCOUNTS"].includes(key))
+    if (
+      ![
+        "SBPF_V3_FINANCE",
+        "SBPF_V3_FLOW",
+        "SBPF_V3_DIRECT",
+        "SBPF_V3_NATIVE",
+        "SBPF_V3_MATH",
+        "SBPF_V3_FAST",
+        "OPTIMIZE_CU",
+        "COMPACT_ERRORS",
+        "MAX_ACCOUNTS",
+      ].includes(key)
+    )
       return;
   const ir = lower(model);
   if (!ir) return model.constants.get("SBPF_V3_FLOW")?.value === true ? flowV3(model) : undefined;
