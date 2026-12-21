@@ -35,6 +35,9 @@ liquidations, dispatcher costs and executable sizes.
 The [Phase 31 report](pack-v3/README.md) compares signed calls and
 liquidations after sharing token checks. It also measures the cost of
 checking vault coverage first across all 14 calculations.
+The [Phase 32 report](trim-v3/README.md) compares withdrawal rejections
+and vault coverage across two samples. It measures the extra compute
+needed to fit the raw calculation program into a smaller ELF.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL

@@ -1,0 +1,13 @@
+profile,layout,mode,accepted,underflow,invalid_input
+checked,tagged,balanced,230,538,5
+checked,tagged,preferred,230,538,5
+checked,tagged,small,230,538,5
+checked,raw,balanced,230,538,4
+checked,raw,preferred,230,538,4
+checked,raw,small,230,538,4
+compact,tagged,balanced,230,538,5
+compact,tagged,preferred,230,538,5
+compact,tagged,small,230,538,5
+compact,raw,balanced,230,538,4
+compact,raw,preferred,230,538,4
+compact,raw,small,230,538,4

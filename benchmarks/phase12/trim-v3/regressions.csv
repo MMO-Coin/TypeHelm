@@ -1,0 +1,13 @@
+profile,sample,lane,calls,faster,tied,slower,mean_delta_cu
+checked,reference,good,140000,27985,112015,0,-0.34275
+checked,reference,bad,140000,3245,136755,0,-1.427421
+checked,holdout,good,140000,28008,111992,0,-0.342914
+checked,holdout,bad,140000,3166,136834,0,-1.386071
+checked,liquidation,ok,10000,10000,0,0,-2.0
+checked,liquidation,fail,90000,70000,20000,0,-1.555556
+compact,reference,good,140000,27985,112015,0,-0.414179
+compact,reference,bad,140000,3245,136755,0,-1.427421
+compact,holdout,good,140000,28008,111992,0,-0.414343
+compact,holdout,bad,140000,3166,136834,0,-1.386071
+compact,liquidation,ok,10000,10000,0,0,-2.0
+compact,liquidation,fail,90000,70000,20000,0,-1.555556

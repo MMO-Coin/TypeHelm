@@ -1,0 +1,17 @@
+profile,sample,lane,faster,tied,slower,mean_delta_cu
+checked,reference,signed,40000,0,0,-2.0
+checked,reference,good,7985,132015,0,-0.057036
+checked,reference,failure,200000,80000,0,-1.428571
+checked,reference,bad,3245,136755,0,-1.427421
+compact,reference,signed,40000,0,0,-2.0
+compact,reference,good,7985,132015,0,-0.057036
+compact,reference,failure,200000,80000,0,-1.428571
+compact,reference,bad,3245,136755,0,-1.427421
+checked,holdout,signed,40000,0,0,-2.0
+checked,holdout,good,8008,131992,0,-0.0572
+checked,holdout,failure,200000,80000,0,-1.428571
+checked,holdout,bad,3166,136834,0,-1.386071
+compact,holdout,signed,40000,0,0,-2.0
+compact,holdout,good,8008,131992,0,-0.0572
+compact,holdout,failure,200000,80000,0,-1.428571
+compact,holdout,bad,3166,136834,0,-1.386071
