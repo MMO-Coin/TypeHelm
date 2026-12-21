@@ -28,7 +28,7 @@ def stack_accesses(path):
     return len(loads), len(stores)
 
 
-def compare(before, after, lane, regressions=None, sample=None):
+def compare(before, after, lane, regressions=None, sample=None, by_operation=None):
     stop = -1 if lane == "failure" else -2
     wins = ties = losses = total = 0
     with before.open() as a, after.open() as b:
@@ -44,6 +44,11 @@ def compare(before, after, lane, regressions=None, sample=None):
             ties += delta == 0
             losses += delta > 0
             total += delta
+            if by_operation is not None:
+                # Signed success rows start with the compiler name. Signed
+                # failure rows have no header and group by rejection reason.
+                key = left[1] if lane == "signed" else left[2]
+                by_operation.setdefault(key, []).append(delta)
             if regressions is not None and delta > 0:
                 regressions.writerow([sample, lane, *left[1:3], left[3], left[stop], right[stop], delta])
     if wins + ties + losses == 0:
@@ -51,8 +56,9 @@ def compare(before, after, lane, regressions=None, sample=None):
     return [wins, ties, losses, round(total / (wins + ties + losses), 6)]
 
 
-def main(original, fast, assembly, changes, regressions):
-    builds = [(original, HERE.parent), (fast, HERE)]
+def main(original, fast, assembly, changes, regressions, operations=None):
+    math = operations is not None
+    builds = [(original, HERE), (fast, HERE.parent / "math-v3")] if math else [(original, HERE.parent), (fast, HERE)]
     writer = csv.writer(assembly, lineterminator="\n")
     writer.writerow(["profile", "program", "old_bytes", "new_bytes", "old_ldxdw", "new_ldxdw", "old_stxdw", "new_stxdw"])
     for profile in ["checked", "compact"]:
@@ -69,6 +75,10 @@ def main(original, fast, assembly, changes, regressions):
     pairs.writerow(["profile", "sample", "lane", "faster", "tied", "slower", "mean_delta_cu"])
     slower = csv.writer(regressions, lineterminator="\n")
     slower.writerow(["sample", "lane", "group", "operation", "case", "old_cu", "new_cu", "delta_cu"])
+    if math:
+        groups = csv.writer(operations, lineterminator="\n")
+        groups.writerow(["profile", "sample", "lane", "operation", "faster", "tied", "slower",
+                         "min_delta_cu", "mean_delta_cu", "max_delta_cu"])
     for label in ("reference", "holdout"):
         for profile in ("checked", "compact"):
             key = f"{profile}/{label}"
@@ -80,17 +90,28 @@ def main(original, fast, assembly, changes, regressions):
                     verify(path, proof["measurements"][key][lane])
                     paths.append(path)
                 details = slower if profile == "checked" and lane == "good" else None
-                pairs.writerow([profile, label, lane, *compare(*paths, lane, details, label)])
+                buckets = {} if math else None
+                pairs.writerow([profile, label, lane, *compare(*paths, lane, details, label, buckets)])
+                if buckets:
+                    for op, deltas in buckets.items():
+                        groups.writerow([profile, label, lane, op, sum(d < 0 for d in deltas), deltas.count(0),
+                                         sum(d > 0 for d in deltas), min(deltas),
+                                         round(sum(deltas) / len(deltas), 6), max(deltas)])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", type=Path)
     parser.add_argument("fast", type=Path)
+    parser.add_argument("--math-v3", action="store_true", help="compare the fast v3 run with the v3 math run")
     args = parser.parse_args()
     with (
         (args.fast / "stack.csv").open("w", newline="") as assembly,
         (args.fast / "changes.csv").open("w", newline="") as changes,
         (args.fast / "checked-finance-regressions.csv").open("w", newline="") as regressions,
     ):
-        main(args.original, args.fast, assembly, changes, regressions)
+        if args.math_v3:
+            with (args.fast / "operations.csv").open("w", newline="") as operations:
+                main(args.original, args.fast, assembly, changes, regressions, operations)
+        else:
+            main(args.original, args.fast, assembly, changes, regressions)

@@ -33,6 +33,19 @@ class PairedBuildTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare(self.before, self.after, "failure")
 
+    def test_operation_deltas_use_the_correct_column(self):
+        for lane, key, content in [
+            ("signed", "swap", "header\ntypehelm,swap,42,254,100,99,500,6200\n"),
+            ("failure", "wrong_pda", "swap,42,wrong_pda,Custom(2006),500\n"),
+            ("good", "8", "header\ntypehelm,full,8,123,500,512\n"),
+            ("bad", "7", "header\ntypehelm,Custom(5101),7,38,500,512\n"),
+        ]:
+            self.before.write_text(content)
+            self.after.write_text(content.replace("500", "510"))
+            groups = {}
+            compare(self.before, self.after, lane, by_operation=groups)
+            self.assertEqual(groups, {key: [10]})
+
     def test_missing_measurements_and_hash_mismatch(self):
         self.before.write_text("header\n")
         self.after.write_text("header\n")

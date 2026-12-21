@@ -11,7 +11,10 @@ const work = mkdtempSync(join(tmpdir(), "typehelm-corpus-"));
 const entries = Object.keys(JSON.parse(readFileSync("test/golden/typesol-0.51.0.json", "utf8")).programs);
 const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.reward.address;
 const checked = "\nconst OPTIMIZE_CU = true;\n";
-const backend = process.argv.includes("--fast-v3") ? "const SBPF_V3_FAST = true;\n" : "";
+const math = process.argv.includes("--math-v3");
+const fast = process.argv.includes("--fast-v3");
+assert(!(fast && math), "Select a single backend");
+const backend = (fast || math ? "const SBPF_V3_FAST = true;\n" : "") + (math ? "const SBPF_V3_MATH = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {

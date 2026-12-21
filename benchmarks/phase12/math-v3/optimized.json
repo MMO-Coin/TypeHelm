@@ -1,0 +1,50 @@
+{
+  "baseline": "ad8b6a87b7627a0286b7612f606433662a64a2a71846e033615f23574439e8cd",
+  "elfSha256": {
+    "checked": {
+      "fill": "398bfbcae4d7cdbbb5f684999de8aed90fe9b0d698746c6e5fec3b4ccdf012d3",
+      "full": "049e4e62c9bb714c45a36c39a34f7184384d8a842ed1167779110d41fe692291",
+      "repay": "4c2aabdd697c626d6e9970cf66450cce42dea3299e9bac299aec837d934341bf",
+      "stake": "c04a7fe3e0f5c00ad4098924fc92a5c023908a5a12e0743d05d2bfdad8dfef96",
+      "swap": "0bafccd857157cbb9eda3deb1d22c16698f633d5999081513004b04de6281a45"
+    },
+    "compact": {
+      "fill": "fd93b83dc2f0a55af1a41e58dd9f762422fcf5a0fdfc3ceed850b23a1165687c",
+      "full": "b4f735f74e601bfcde7d36399c01672887a313d29064dc78e1bc44c482888ef9",
+      "repay": "71475e6778db356b1a31d40419da4a04e0a84411006ae9e7d9898ad86fb828d4",
+      "stake": "7dc337464b585056973f3726263ebb9cb1c88f3f7f3a4bcd25eaf90147d076a7",
+      "swap": "f5579423e871ce2d9aa6e7ab683269d51300b4a992927861dbf180852aae8106"
+    }
+  },
+  "flags": {
+    "checked": "const OPTIMIZE_CU = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;",
+    "compact": "const OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;"
+  },
+  "measurements": {
+    "checked/holdout": {
+      "bad": "4650b4a1bab8190306172fdcad5a7393b2ae033bfca65a8c6884c66830571555",
+      "failure": "30a79d03d4bd552214733ab2e8246c36439604b14406add25e3502dc0aa568ae",
+      "good": "ff2f775afce3bb9dddfbf692e7e255b8d4853441be92e929789e01840f644b60",
+      "signed": "fa2f5bf98b415c7812937baaa58909c013131c75fa4ea586ea8cf2dbc3fecbaa"
+    },
+    "checked/reference": {
+      "bad": "5e9dae79b184cd0f5f8e494e90b6a7786c471e2405d6138b8b65c782a858b236",
+      "failure": "a1a72a83fd459cfff359861155cec8c4a40ee7ac94d590eb40bff7ebb95918f4",
+      "good": "b968ec71fa5cf1b396bce5d65b3722946175ee419b48a81a388e5a03e1cc5e99",
+      "signed": "cfefeb82f7a1eb8ec15337d107fd2235df73ae7d4729b22a376590f7a8682062"
+    },
+    "compact/holdout": {
+      "bad": "0a6c6e1b18c88751aa3915c81774dfc35015fc7c700de7e9b015a2809d1c372a",
+      "failure": "dd3a70aaec9ac16d3da0ed8833bd27efcdd60c823cd7053058d1c5b5445a8f3b",
+      "good": "fd603df402c0e5e2b71b9a6b64d37fc65224e6402bfe65c6de0c835b5b84115a",
+      "signed": "482865244db63cff9929b5500ece1d71c3c1a71e4b75f3864e484e859e39857b"
+    },
+    "compact/reference": {
+      "bad": "c9f851fc57add40a8d4c5ba42e50bc116d873968b0a82e6befb4963c1cf42e2c",
+      "failure": "a1c8b9559eae534e817a84e49ce9b8bdb8f0ce02a11c9769690471e2118eb505",
+      "good": "704cceb491d2c172434d89f462a19043599835b9cab0b5b25d58fa5b7a098d8c",
+      "signed": "9bf8c4376fc06758809e80f4866036b4322676beb15d6d3705452d0fceec6b15"
+    }
+  },
+  "scoresSha256": "6be03838bc2c576fdd7d3acdbded0a11d80fd3a72eba924bc798dca036b1967e"
+}

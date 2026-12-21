@@ -22,11 +22,15 @@ FLAGS = {"checked": "const OPTIMIZE_CU = true;",
 def options():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("work", type=Path)
-    parser.add_argument("--fast-v3", action="store_true", help="use the opt-in v3 backend and its own score files")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--fast-v3", action="store_true", help="use the opt-in v3 backend and its own score files")
+    group.add_argument("--math-v3", action="store_true", help="also enable range analysis and fixed-point lowering")
     args = parser.parse_args()
-    if not args.fast_v3:
+    if not (args.fast_v3 or args.math_v3):
         return args.work.resolve(), FLAGS, HERE
     flags = {name: text + "\nconst SBPF_V3_FAST = true;" for name, text in FLAGS.items()}
+    if args.math_v3:
+        return args.work.resolve(), {name: text + "\nconst SBPF_V3_MATH = true;" for name, text in flags.items()}, HERE / "math-v3"
     return args.work.resolve(), flags, HERE / "fast-v3"
 
 
