@@ -1,4 +1,4 @@
-import { CALL, EXIT, IMM, MOV, WIDE, type Instruction } from "./isa.js";
+import { CALL, EXIT, IMM, JA, MOV, WIDE, type Instruction } from "./isa.js";
 import { executable } from "./executable.js";
 
 // A refused lowering discards the entire in-memory program. Compiler bugs
@@ -8,7 +8,31 @@ export function check(ok: unknown): asserts ok {
   if (!ok) throw new Unsupported();
 }
 
-export function assembler(compact: boolean) {
+// Follow both the call edge and the continuation of each internal call.
+// Instruction indices are remapped before wide literals expand into slots.
+function reachable(code: Instruction[]) {
+  const live = new Set<number>();
+  const work = [0];
+  while (work.length) {
+    const p = work.pop()!;
+    if (live.has(p)) continue;
+    const i = code[p];
+    check(i);
+    live.add(p);
+    if (i.target !== undefined) work.push(i.target);
+    if (i.op !== EXIT && i.op !== JA) work.push(p + 1);
+  }
+  const positions = new Map<number, number>();
+  const kept = code.filter((_, p) => {
+    if (!live.has(p)) return false;
+    positions.set(p, positions.size);
+    return true;
+  });
+  for (const i of kept) if (i.target !== undefined) i.target = positions.get(i.target)!;
+  return kept;
+}
+
+export function assembler(compact: boolean, reduce = false) {
   const code: Instruction[] = [];
   const errors = new Map<string, { status: number; message: string; branches: Instruction[] }>();
   let data = Buffer.alloc(8);
@@ -60,18 +84,32 @@ export function assembler(compact: boolean) {
     block.branches.push(branch);
   }
   function finish() {
+    const tails = new Map<string, number>();
+    const messages = new Map<string, number>();
     for (const { status, message, branches } of errors.values()) {
       bind(...branches);
       if (!compact) {
         const text = Buffer.from(message);
-        ins(IMM, 1, 0, constant(text));
+        const address = messages.get(message) ?? constant(text);
+        ins(IMM, 1, 0, address);
+        if (reduce) {
+          messages.set(message, address);
+          // Only the address varies for a matching byte length and status.
+          const key = status + " " + text.length;
+          const tail = tails.get(key);
+          if (tail !== undefined) {
+            ins(JA).target = tail;
+            continue;
+          }
+          tails.set(key, code.length);
+        }
         ins(IMM, 2, 0, text.length);
         ins(CALL, 0, 0, 0x207559bd); // sol_log_
       }
       ins(IMM, 0, 0, status);
       ins(EXIT);
     }
-    return executable(code, data);
+    return executable(reduce ? reachable(code) : code, data);
   }
   return { code, ins, literal, fraction, bind, reserve, ptr, constant, fail, finish };
 }

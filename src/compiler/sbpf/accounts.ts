@@ -45,6 +45,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
   const writable = ix.accounts.filter((p) => isWritable(p.kind));
   const distinct = count <= 12 && writable.length >= (fusion ? 2 : 3);
   const decode = dispatch && model.constants.get("SBPF_V3_DECODE")?.value === true && count <= 12;
+  const reduce = decode && model.constants.get("SBPF_V3_REDUCE")?.value === true;
   const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
   function signer(base: number, offset: number) {
     ins(0x71, 0, base, 0, offset);
@@ -89,95 +90,102 @@ export function accounts(a: Assembler, model: ProgramModel) {
       }
       if (distinct) ins(IMM, 9, 0, 256);
     }
-    const done = ins(JA);
-    bind(...slow);
-    return done;
+    return slow;
   }
-  const decoded = decode ? directInput() : undefined;
-
-  // r6 holds the first record, r7 the instruction data and r8 the program id.
-  ins(0x79, 2, 1);
-  const exact = !decode && dispatch && count > 0 && count <= 12;
-  function checkLimit() {
-    fail(ins(0x25, 2, 0, limit), 5113, `at most ${limit} accounts per instruction`);
-  }
-  // The exact-count path is already bounded by the model's account limit.
-  if (!exact) checkLimit();
-  ptr(6, 1, 8);
+  const misses = decode ? directInput() : undefined;
+  const done = misses && !reduce ? ins(JA) : undefined;
+  const resume = code.length;
   const single = fusion && count === 1;
   const keepLength =
     !decode && dispatch && single && ix.accounts[0].kind.kind === "account" && !!ix.accounts[0].kind.struct.size && ix.accounts[0].kind.struct.size <= 31992;
-  if (!single || decode) ins(MOV, 7, 6);
-  if (!fusion) ins(MOV, 9, 2);
-  function advance() {
-    ins(0x79, 3, 7, 0, 80);
-    ins(0x0f, 7, 3);
-    ins(0x07, 7, 0, 88 + 10240 + 8 + 7);
-    ins(0x57, 7, 0, -8);
-  }
-  // Unroll the common exact-count, distinct-record case. A duplicate
-  // restarts the general walk before any validation or user-visible write.
-  const slow: Instruction[] = [];
-  if (!decode && count && count <= 12) {
-    slow.push(ins(0x55, 2, 0, count));
-    for (let i = 0; i < count; i++) {
-      if (i) {
-        ins(0x71, 3, 7);
-        slow.push(ins(0x55, 3, 0, 255));
-        ins(0x7b, 10, 7, 0, table + i * 8);
-      }
-      const k = ix.accounts[i].kind;
-      // Use constant strides only after checking the actual byte count.
-      // Overallocated state and token extensions take the general walk.
-      const size = k.kind === "token" ? 165 : k.kind === "account" && k.struct.size ? 8 + k.struct.size : undefined;
-      if (fast && size && size <= 32000) {
-        const lengthReg = keepLength ? 9 : 3;
-        ins(0x79, lengthReg, single ? 6 : 7, 0, 80);
-        slow.push(ins(0x55, lengthReg, 0, size));
-        if (single) ins(MOV, 7, 6);
-        ins(0x07, 7, 0, 88 + 10240 + 8 + Math.ceil(size / 8) * 8);
-      } else {
-        if (single) ins(MOV, 7, 6);
-        advance();
+  // The general walk accepts duplicate and extended records. With direct
+  // inputs, put it after the main body so ordinary calls fall through.
+  function walk() {
+    if (misses) bind(...misses);
+    ins(0x79, 2, 1);
+    const exact = !decode && dispatch && count > 0 && count <= 12;
+    function checkLimit() {
+      fail(ins(0x25, 2, 0, limit), 5113, `at most ${limit} accounts per instruction`);
+    }
+    // The exact-count path is already bounded by the model's account limit.
+    if (!exact) checkLimit();
+    ptr(6, 1, 8);
+    if (!single || decode) ins(MOV, 7, 6);
+    if (!fusion) ins(MOV, 9, 2);
+    function advance() {
+      ins(0x79, 3, 7, 0, 80);
+      ins(0x0f, 7, 3);
+      ins(0x07, 7, 0, 88 + 10240 + 8 + 7);
+      ins(0x57, 7, 0, -8);
+    }
+    // Unroll the common exact-count, distinct-record case. A duplicate
+    // restarts the general walk before any validation or user-visible write.
+    const slow: Instruction[] = [];
+    if (!decode && count && count <= 12) {
+      slow.push(ins(0x55, 2, 0, count));
+      for (let i = 0; i < count; i++) {
+        if (i) {
+          ins(0x71, 3, 7);
+          slow.push(ins(0x55, 3, 0, 255));
+          ins(0x7b, 10, 7, 0, table + i * 8);
+        }
+        const k = ix.accounts[i].kind;
+        // Use constant strides only after checking the actual byte count.
+        // Overallocated state and token extensions take the general walk.
+        const size = k.kind === "token" ? 165 : k.kind === "account" && k.struct.size ? 8 + k.struct.size : undefined;
+        if (fast && size && size <= 32000) {
+          const lengthReg = keepLength ? 9 : 3;
+          ins(0x79, lengthReg, single ? 6 : 7, 0, 80);
+          slow.push(ins(0x55, lengthReg, 0, size));
+          if (single) ins(MOV, 7, 6);
+          ins(0x07, 7, 0, 88 + 10240 + 8 + Math.ceil(size / 8) * 8);
+        } else {
+          if (single) ins(MOV, 7, 6);
+          advance();
+        }
       }
     }
+    const ready: Instruction[] = [];
+    if (slow.length) {
+      if (distinct) ins(IMM, 9, 0, 256); // above every legal count, all records unique
+      ready.push(ins(JA));
+      bind(...slow);
+      if (exact) checkLimit();
+      ins(MOV, 7, 6);
+    }
+    if (fusion) ins(MOV, 9, 2);
+    ready.push(ins(0x15, 2));
+    const needsTable = !reduce || count > 1;
+    if (needsTable) ptr(4, 10, table);
+    const loop = code.length;
+    ins(0x71, 3, 7);
+    const repeat = ins(0x55, 3, 0, 255);
+    if (needsTable) ins(0x7b, 4, 7);
+    advance();
+    const next = ins(JA);
+    bind(repeat);
+    if (needsTable) {
+      ins(0x67, 3, 0, 3);
+      ins(0x0f, 3, 10);
+      ins(0x79, 3, 3, 0, table);
+      ins(0x7b, 4, 3);
+    }
+    ins(0x07, 7, 0, 8);
+    bind(next);
+    if (needsTable) ins(0x07, 4, 0, 8);
+    ins(0x07, 2, 0, -1);
+    ins(0x55, 2).target = loop;
+    if (fusion && !distinct && count && count <= 12) ins(MOV, 2, 9);
+    if (keepLength) ins(0x79, 9, 6, 0, 80);
+    bind(...ready);
+    ins(0x79, 5, 7);
+    ins(0x07, 7, 0, 8);
+    checkTag(7);
+    if (count) fail(ins(0xa5, fusion && !distinct && count <= 12 ? 2 : 9, 0, count), 3005, "not enough accounts");
+    if (firstSigner) signer(6, 1);
   }
-  const ready: Instruction[] = [];
-  if (slow.length) {
-    if (distinct) ins(IMM, 9, 0, 256); // above every legal count, all records unique
-    ready.push(ins(JA));
-    bind(...slow);
-    if (exact) checkLimit();
-    ins(MOV, 7, 6);
-  }
-  if (fusion) ins(MOV, 9, 2);
-  ready.push(ins(0x15, 2));
-  ptr(4, 10, table);
-  const loop = code.length;
-  ins(0x71, 3, 7);
-  const repeat = ins(0x55, 3, 0, 255);
-  ins(0x7b, 4, 7);
-  advance();
-  const next = ins(JA);
-  bind(repeat);
-  ins(0x67, 3, 0, 3);
-  ins(0x0f, 3, 10);
-  ins(0x79, 3, 3, 0, table);
-  ins(0x7b, 4, 3);
-  ins(0x07, 7, 0, 8);
-  bind(next);
-  ins(0x07, 4, 0, 8);
-  ins(0x07, 2, 0, -1);
-  ins(0x55, 2).target = loop;
-  if (fusion && !distinct && count && count <= 12) ins(MOV, 2, 9);
-  if (keepLength) ins(0x79, 9, 6, 0, 80);
-  bind(...ready);
-  ins(0x79, 5, 7);
-  ins(0x07, 7, 0, 8);
-  checkTag(7);
-  if (count) fail(ins(0xa5, fusion && !distinct && count <= 12 ? 2 : 9, 0, count), 3005, "not enough accounts");
-  if (firstSigner) signer(6, 1);
-  if (decoded) bind(decoded);
+  if (!reduce) walk();
+  if (done) bind(done);
   if (!fusion || ix.accounts.some((p) => p.kind.kind === "account") || [...ix.imports.values()].includes("findProgramAddressBump")) {
     ins(MOV, 8, 7);
     ins(0x0f, 8, 5);
@@ -246,7 +254,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     if (!otherOwners.length && !deferred.length) return;
     // Keep the uncommon Token-2022 owner path out of the classic path.
     // r5 selects the continuation after the shared check.
-    const done = ins(JA);
+    const done = reduce ? undefined : ins(JA);
     for (const { edges, resume } of deferred) {
       bind(...edges);
       ins(IMM, 5, 0, otherOwners.length);
@@ -269,7 +277,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     ins(MOV, 0, 5);
     tokenId();
     for (const [i, o] of otherOwners.entries()) ins(i === otherOwners.length - 1 ? JA : 0x15, 0, 0, i === otherOwners.length - 1 ? 0 : i).target = o.resume;
-    bind(done);
+    if (done) bind(done);
   }
   for (const [i, p] of ix.accounts.entries()) {
     const k = p.kind;
@@ -296,9 +304,20 @@ export function accounts(a: Assembler, model: ProgramModel) {
         offset += f.type.kind === "int" ? 8 : 32;
       }
       check(offset === 96 + s.size);
-      initialized(base);
+      if (reduce) {
+        // Keep the first owner word in r2 for the program-id comparison.
+        // A nonzero word also proves that the owner is not the system id.
+        ins(0x79, 2, base, 0, 40);
+        const live = [ins(0x55, 2)];
+        for (const offset of [72, 48, 56, 64]) {
+          ins(0x79, 3, base, 0, offset);
+          live.push(ins(0x55, 3));
+        }
+        fail(ins(JA), 3012, "account is not initialized");
+        bind(...live);
+      } else initialized(base);
       for (let j = 0; j < 32; j += 8) {
-        ins(0x79, 2, base, 0, 40 + j);
+        if (!reduce || j) ins(0x79, 2, base, 0, 40 + j);
         ins(0x79, 3, 8, 0, j);
         fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
       }
@@ -318,19 +337,31 @@ export function accounts(a: Assembler, model: ProgramModel) {
       for (const b of k.kind === "system" ? different(8, Buffer.alloc(32)) : classicMismatch(8)) fail(b, 3008, "unexpected program address");
     } else check(k.kind === "signer" || (k.kind === "info" && !k.systemOwned));
   }
-  checkOtherOwners();
+  if (!reduce) checkOtherOwners();
   const skipPairs = distinct ? ins(0x15, 9, 0, 256) : undefined;
+  // Cache record addresses through the pairwise alias checks. r5 still
+  // holds the argument length when no token metadata was needed.
+  const regs = [1, 2, 3, 4, 0];
+  const keepPairs = reduce && writable.length >= 2 && writable.length <= regs.length;
+  if (keepPairs) writable.forEach((p, i) => record(p, regs[i]));
   for (const [i, p] of writable.entries()) {
     if (i + 1 === writable.length) break;
-    record(p, 1);
-    for (const q of writable.slice(i + 1)) {
-      record(q, 2);
-      fail(ins(0x1d, 1, 2), 2040, `${p.name} and ${q.name} must be different accounts`);
+    if (!keepPairs) record(p, 1);
+    for (let j = i + 1; j < writable.length; j++) {
+      const q = writable[j];
+      if (!keepPairs) record(q, 2);
+      fail(ins(0x1d, keepPairs ? regs[i] : 1, keepPairs ? regs[j] : 2), 2040, `${p.name} and ${q.name} must be different accounts`);
     }
   }
   if (skipPairs) bind(skipPairs);
   if (ix.minArgsSize && ix.accounts.some((p) => p.kind.kind === "token" || p.kind.kind === "tokenProgram")) ins(0x79, 5, 7, 0, -8);
   if (ix.minArgsSize) fail(ins(0xa5, 5, 0, length + ix.minArgsSize), 102, "instruction data too short");
-  return { named, record, fields, table };
+  function finish() {
+    if (!reduce) return;
+    walk();
+    ins(JA).target = resume;
+    checkOtherOwners();
+  }
+  return { named, record, fields, table, finish };
 }
 export type Accounts = ReturnType<typeof accounts>;

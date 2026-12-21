@@ -4,8 +4,9 @@ import { CALL, EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 // Internal v3 calling convention: r1, r2, r3 are the two factors and
 // divisor. Return the quotient in r0 and an error code in r1. The VM
 // preserves r6..r9. All scratch values here live in registers.
-export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false) {
+export function ratios(a: Assembler, fusion = false, dispatch = false, decode = false, reduce = false) {
   const { ins, literal, code, bind, fail } = a;
+  let needsCeil = !reduce;
   const wide: Instruction[] = [];
   const decimals = new Map<number, Instruction[]>();
   const bounded = new Map<number, Instruction[]>();
@@ -35,6 +36,7 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
       if (!group) decimals.set(key, (group = []));
       group.push(ins(CALL, 0, 1));
     } else {
+      if (ceil) needsCeil = true;
       ins(IMM, 4, 0, ceil ? 1 : 0);
       wide.push(ins(CALL, 0, 1));
     }
@@ -140,29 +142,42 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     if (fusion) {
       // Test the product before splitting into four partial products.
       // Round with the remainder, so adding d-1 cannot wrap the low word.
+      // For y != 0 the low product divided by y equals x exactly
+      // when no bits were lost. Reuse that product in both paths.
+      if (reduce) {
+        ins(MOV, 0, 1);
+        ins(0x2f, 0, 2);
+      }
       const empty = ins(0x15, 2);
-      ins(IMM, 5, 0, -1);
+      if (reduce) ins(MOV, 5, 0);
+      else ins(IMM, 5, 0, -1);
       ins(0x3f, 5, 2);
-      const high = ins(0x2d, 1, 5);
+      const high = ins(reduce ? 0x5d : 0x2d, 1, 5);
       bind(empty);
-      ins(MOV, 0, 1);
-      ins(0x2f, 0, 2);
-      const floor = ins(0x15, 4);
-      ins(MOV, 5, 0);
-      ins(0x9f, 5, 3);
-      const exact = ins(0x15, 5);
-      ins(0x3f, 0, 3);
-      ins(0x07, 0, 0, 1);
-      ok();
-      bind(floor, exact);
+      if (!reduce) {
+        ins(MOV, 0, 1);
+        ins(0x2f, 0, 2);
+      }
+      if (needsCeil) {
+        const floor = ins(0x15, 4);
+        ins(MOV, 5, 0);
+        ins(0x9f, 5, 3);
+        const exact = ins(0x15, 5);
+        ins(0x3f, 0, 3);
+        ins(0x07, 0, 0, 1);
+        ok();
+        bind(floor, exact);
+      }
       ins(0x3f, 0, 3);
       ok();
       bind(high);
     }
     // Form hi:lo in r5:r0 from four 32-bit partial products. The two
     // cross products include the carry from the preceding digit.
-    ins(MOV, 0, 1);
-    ins(0x2f, 0, 2);
+    if (!reduce) {
+      ins(MOV, 0, 1);
+      ins(0x2f, 0, 2);
+    }
     if (fusion) ins(0xb4, 8, 0, -1);
     else literal(8, 0xffffffffn);
     low(6, 1);
@@ -182,13 +197,15 @@ export function ratios(a: Assembler, fusion = false, dispatch = false, decode = 
     ins(0x77, 2, 0, 32);
     ins(0x0f, 5, 1);
     ins(0x0f, 5, 2);
-    const floor = ins(0x15, 4);
-    ins(MOV, 4, 3);
-    ins(0x07, 4, 0, -1);
-    ins(0x0f, 0, 4);
-    const noCarry = ins(0x3d, 0, 4);
-    ins(0x07, 5, 0, 1);
-    bind(floor, noCarry);
+    if (needsCeil) {
+      const floor = ins(0x15, 4);
+      ins(MOV, 4, 3);
+      ins(0x07, 4, 0, -1);
+      ins(0x0f, 0, 4);
+      const noCarry = ins(0x3d, 0, 4);
+      ins(0x07, 5, 0, 1);
+      bind(floor, noCarry);
+    }
     const overflow = ins(0x3d, 5, 3);
     if (!fusion) {
       const pair = ins(0x55, 5);

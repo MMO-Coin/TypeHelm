@@ -42,13 +42,14 @@ function lower(model: ProgramModel) {
   const fusion = finance && model.constants.get("SBPF_V3_FUSION")?.value === true;
   const dispatch = fusion && model.constants.get("SBPF_V3_DISPATCH")?.value === true;
   const decode = dispatch && model.constants.get("SBPF_V3_DECODE")?.value === true;
+  const reduce = decode && model.constants.get("SBPF_V3_REDUCE")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
-  const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true);
+  const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model);
-  const math = ratios(a, fusion, dispatch, decode);
+  const math = ratios(a, fusion, dispatch, decode, reduce);
   const bodyStart = a.code.length;
   const privateWords = new Set<number>();
   function temporary(n = 1) {
@@ -318,36 +319,48 @@ function lower(model: ProgramModel) {
         }
       }
     }
-    const d = expr(denom, 3);
+    // Positive signed immediates avoid loading a scale into r3. The wide
+    // helper still expects the divisor in r3, even when it is constant.
+    const fixed = reduce && ts.isBigIntLiteral(denom) ? unsignedLiteral(denom) : 0n;
+    const immediate = fixed > 0n && fixed <= 0x7fffffffn ? Number(fixed) : 0;
+    const d = immediate ? { lo: fixed, hi: fixed } : expr(denom, 3);
+    function divide(dst: number, remainder = false) {
+      if (immediate) ins(remainder ? 0x97 : 0x37, dst, 0, immediate);
+      else ins(remainder ? 0x9f : 0x3f, dst, 3);
+    }
+    function roundUp(dst: number) {
+      if (!ceil) return;
+      if (immediate) {
+        if (immediate > 1) ins(0x07, dst, 0, immediate - 1);
+      } else {
+        ins(0x0f, dst, 3);
+        ins(0x07, dst, 0, -1);
+      }
+    }
     const scale = d.lo === d.hi ? d.lo : undefined;
     const bias = ceil ? d.hi - 1n : 0n;
     let out = anyU64;
     if (d.lo > 0n && x.hi * y.hi + bias <= MAX) {
       ins(0x2f, 1, 2);
-      if (ceil) {
-        ins(0x0f, 1, 3);
-        ins(0x07, 1, 0, -1);
-      }
-      ins(0x3f, 1, 3);
+      roundUp(1);
+      divide(1);
       if (r !== 1) ins(MOV, r, 1);
       out = { lo: (x.lo * y.lo) / d.hi, hi: (x.hi * y.hi + bias) / d.lo };
     } else if (d.lo > 0n && y.hi <= d.lo && (d.hi - 1n) * y.hi + bias <= MAX) {
       // Split the amount into quotient and remainder first. Only the
       // smaller product takes the bias and neither product can wrap.
       ins(MOV, 0, 1);
-      ins(0x9f, 0, 3);
+      divide(0, true);
       ins(0x2f, 0, 2);
-      if (ceil) {
-        ins(0x0f, 0, 3);
-        ins(0x07, 0, 0, -1);
-      }
-      ins(0x3f, 0, 3);
-      ins(0x3f, 1, 3);
+      roundUp(0);
+      divide(0);
+      divide(1);
       ins(0x2f, 1, 2);
       ins(0x0f, 0, 1);
       if (r !== 0) ins(MOV, r, 0);
       out = { lo: 0n, hi: x.hi };
     } else {
+      if (immediate) literal(3, fixed);
       math.emit(scale, ceil, fusion && square);
       if (fusion && d.lo > 0n && (x.hi <= d.lo || y.hi <= d.lo)) out = { lo: 0n, hi: x.hi <= d.lo ? y.hi : x.hi };
       if (r !== 0) ins(MOV, r, 0);
@@ -718,6 +731,7 @@ function lower(model: ProgramModel) {
   if (finance) reuseArguments(a.code, bodyStart, dispatch ? ac.table : undefined);
   if (fusion) promote(a.code, bodyStart, privateWords);
   math.finish();
+  ac.finish();
   const binary = a.finish();
   if (binary) return { binary, values, fractions };
 }
