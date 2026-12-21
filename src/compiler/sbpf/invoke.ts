@@ -73,6 +73,7 @@ export type Derived = ReturnType<typeof findBump>;
 
 export interface TransferFrame {
   program: string;
+  accounts: string[];
   data: number;
   metas: number;
   infos: number;
@@ -88,6 +89,8 @@ export function transfer(
   derived: Map<string, Derived>,
   amount: (node: ts.Expression) => void,
   cache?: { frame?: TransferFrame },
+  dispatch = false,
+  tail = false,
 ) {
   const { ins, ptr, reserve, bind } = a;
   const target = call.expression;
@@ -100,9 +103,16 @@ export function transfer(
   check(args.length === n + 1 || args.length === n + 2);
   // Only a preceding call to the same program in this straight-line
   // scope can initialize the descriptor. Callees receive no pointer to
-  // the caller's metadata. Rebuild the account views and amount every time.
+  // the caller's metadata. Refresh the amount and data lengths on each call.
   const prior = cache?.frame?.program === program.name ? cache.frame : undefined;
-  const frame = prior ?? { program: program.name, data: reserve(16), metas: reserve(n * 16), infos: reserve(n * 56), ix: reserve(40) };
+  const frame = prior ?? {
+    program: program.name,
+    accounts: new Array<string>(n),
+    data: reserve(16),
+    metas: reserve(n * 16),
+    infos: reserve(n * 56),
+    ix: reserve(40),
+  };
   const { data, metas, infos, ix } = frame;
   if (cache) cache.frame = frame;
   amount(args[n]);
@@ -117,6 +127,10 @@ export function transfer(
     if (cache) {
       ins(0x79, 1, 2, 0, 80);
       ins(0x7b, 10, 1, 0, info + 16);
+      // The loader keeps the record address and privileges stable. Only
+      // reuse pointers in the same meta position, never the balance or size.
+      if (dispatch && prior && prior.accounts[i] === e.text) continue;
+      frame.accounts[i] = e.text;
       ins(0x61, 1, 2, 0, 1);
       ins(0x7b, 10, 1, 0, info + 48);
     }
@@ -174,6 +188,11 @@ export function transfer(
   ptr(2, 10, infos);
   ins(IMM, 3, 0, n);
   ins(CALL, 0, 0, 0xa22b9c85 | 0); // sol_invoke_signed_c
+  if (tail) {
+    // Both success (zero) and failure are already in the return register.
+    ins(EXIT);
+    return;
+  }
   const success = ins(0x15, 0);
   ins(EXIT);
   bind(success);

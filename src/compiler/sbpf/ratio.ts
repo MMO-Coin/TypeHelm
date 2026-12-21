@@ -4,10 +4,19 @@ import { CALL, EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 // Internal v3 calling convention: r1, r2, r3 are the two factors and
 // divisor. Return the quotient in r0 and an error code in r1. The VM
 // preserves r6..r9. All scratch values here live in registers.
-export function ratios(a: Assembler, fusion = false) {
+export function ratios(a: Assembler, fusion = false, dispatch = false) {
   const { ins, literal, code, bind, fail } = a;
   const wide: Instruction[] = [];
   const decimals = new Map<number, Instruction[]>();
+  const bounded = new Map<number, Instruction[]>();
+  // Both operands are known to be at most unit^2. The result fits in a
+  // u64, so the caller needs neither the divisor nor an error register.
+  function fixed(unit: number, square: boolean) {
+    const key = square ? -unit : unit;
+    let sites = bounded.get(key);
+    if (!sites) bounded.set(key, (sites = []));
+    sites.push(ins(CALL, 0, 1));
+  }
   // v3 MOV32 zero-extends the low digit. The previous sequence first
   // copied the full word and then masked it with r8.
   function low(dst: number, src: number) {
@@ -36,12 +45,12 @@ export function ratios(a: Assembler, fusion = false) {
     ins(IMM, 1);
     ins(EXIT);
   }
-  function decimal(unit: number, square: boolean) {
+  function decimal(unit: number, square: boolean, proven = false) {
     // Split both factors at sqrt(scale). The low product contributes a
     // carry to the middle sum before the final division.
-    const large = [ins(0x2d, 1, 3)];
-    if (!square) large.push(ins(0x2d, 2, 3));
-    const identity = ins(0x1d, 1, 3);
+    const large = proven ? [] : [ins(0x2d, 1, 3)];
+    if (!square && !proven) large.push(ins(0x2d, 2, 3));
+    const identity = proven ? undefined : ins(0x1d, 1, 3);
     ins(MOV, 4, 1);
     ins(0x97, 4, 0, unit);
     ins(0x37, 1, 0, unit);
@@ -67,6 +76,10 @@ export function ratios(a: Assembler, fusion = false) {
     ins(0x0f, 1, 4);
     ins(0x37, 1, 0, unit);
     ins(0x0f, 0, 1);
+    if (!identity) {
+      ins(EXIT);
+      return;
+    }
     ok();
     bind(identity);
     ins(MOV, 0, 2);
@@ -100,6 +113,10 @@ export function ratios(a: Assembler, fusion = false) {
     bind(exact);
   }
   function finish() {
+    for (const [unit, sites] of bounded) {
+      bind(...sites);
+      decimal(Math.abs(unit), unit < 0, true);
+    }
     for (const [unit, sites] of decimals) {
       bind(...sites);
       decimal(Math.abs(unit), unit < 0);
@@ -185,9 +202,11 @@ export function ratios(a: Assembler, fusion = false) {
     bind(large);
     // Scale all three words by floor(MAX / divisor), at most 2^32-1.
     // The divisor's top bit is now set and the numerator still fits.
+    // A set top bit means the divisor is normalized already.
+    const top = dispatch ? ins(0xc5, 3) : undefined;
     ins(IMM, 1, 0, -1);
     ins(0x3f, 1, 3);
-    const normalized = ins(0x15, 1, 0, 1);
+    const normalized = top ?? ins(0x15, 1, 0, 1);
     low(2, 0);
     ins(0x2f, 2, 1);
     ins(0x77, 2, 0, 32);
@@ -232,5 +251,5 @@ export function ratios(a: Assembler, fusion = false) {
     ins(IMM, 1, 0, 5100);
     ins(EXIT);
   }
-  return { emit, finish };
+  return { emit, fixed, finish };
 }

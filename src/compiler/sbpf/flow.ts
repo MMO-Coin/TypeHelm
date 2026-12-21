@@ -1,5 +1,6 @@
 import { ratios } from "./ratio.js";
 import { promote } from "./promote.js";
+import { partition, type Arm } from "./dispatch.js";
 import ts from "typescript";
 import type { ProgramModel, AccountParam, Helper } from "../model.js";
 import { assembler, check, Unsupported } from "./assembler.js";
@@ -39,13 +40,14 @@ export function flowV3(model: ProgramModel) {
 function lower(model: ProgramModel) {
   const finance = model.constants.get("SBPF_V3_FINANCE")?.value === true;
   const fusion = finance && model.constants.get("SBPF_V3_FUSION")?.value === true;
+  const dispatch = fusion && model.constants.get("SBPF_V3_DISPATCH")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model);
-  const math = ratios(a, fusion);
+  const math = ratios(a, fusion, dispatch);
   const bodyStart = a.code.length;
   const privateWords = new Set<number>();
   function temporary(n = 1) {
@@ -141,6 +143,10 @@ function lower(model: ProgramModel) {
     const op = n.operatorToken.kind;
     if (finance && ts.isBigIntLiteral(n.right)) {
       const value = unsignedLiteral(n.right);
+      if (dispatch && value > 0n && (value & (value - 1n)) === 0n && (op === K.SlashToken || op === K.SlashEqualsToken)) {
+        if (value !== 1n) ins(0x77, r, 0, value.toString(2).length - 1);
+        return { lo: x.lo / value, hi: x.hi / value };
+      }
       const k = Number(value);
       if (value <= 0x7fffffffn) {
         if (op === K.AsteriskToken || op === K.AsteriskEqualsToken) {
@@ -274,9 +280,25 @@ function lower(model: ProgramModel) {
         return { lo: (x.lo * rate) / scale, hi: (x.hi * rate + (ceil ? scale - 1n : 0n)) / scale };
       }
     }
-    const x = expr(n.arguments[0], 1),
-      y = expr(n.arguments[1], 2),
-      d = expr(n.arguments[2], 3);
+    const x = expr(left, 1);
+    const square = ts.isIdentifier(left) && ts.isIdentifier(right) && left.text === right.text;
+    const y = expr(right, 2);
+    if (dispatch && !ceil && ts.isBigIntLiteral(denom)) {
+      const cap = unsignedLiteral(denom);
+      if (cap > 0n && x.hi <= cap && y.hi <= cap && x.hi * y.hi > MAX) {
+        let unit = 10n;
+        while (unit * unit < cap) unit *= 10n;
+        if (unit * unit === cap && unit <= 1000000000n) {
+          if (x.lo === cap) ins(MOV, 0, 2);
+          else if (y.lo === cap) ins(MOV, 0, 1);
+          else math.fixed(Number(unit), square);
+          if (r !== 0) ins(MOV, r, 0);
+          restore();
+          return { lo: (x.lo * y.lo) / cap, hi: (x.hi * y.hi) / cap };
+        }
+      }
+    }
+    const d = expr(denom, 3);
     const scale = d.lo === d.hi ? d.lo : undefined;
     const bias = ceil ? d.hi - 1n : 0n;
     let out = anyU64;
@@ -306,7 +328,7 @@ function lower(model: ProgramModel) {
       if (r !== 0) ins(MOV, r, 0);
       out = { lo: 0n, hi: x.hi };
     } else {
-      math.emit(scale, ceil, fusion && ts.isIdentifier(left) && ts.isIdentifier(right) && left.text === right.text);
+      math.emit(scale, ceil, fusion && square);
       if (fusion && d.lo > 0n && (x.hi <= d.lo || y.hi <= d.lo)) out = { lo: 0n, hi: x.hi <= d.lo ? y.hi : x.hi };
       if (r !== 0) ins(MOV, r, 0);
     }
@@ -478,7 +500,7 @@ function lower(model: ProgramModel) {
         ins(0x79, 3, 10, 0, d.out + j);
         fail(ins(0x5d, 2, 3), 2006, "PDA seeds do not match account");
       }
-    } else transfer(a, ac, n, derived, (v) => expr(v, 0), cpi);
+    } else transfer(a, ac, n, derived, (v) => expr(v, 0), cpi, dispatch, dispatch && !ix.returns && ix.node.body?.statements.at(-1) === n.parent);
   }
   function scoped(stmt: ts.Statement, when?: ts.Expression, truth = true): Map<string, Range> {
     if (cpi) cpi.frame = undefined;
@@ -510,6 +532,39 @@ function lower(model: ProgramModel) {
     ins(IMM, 0);
     ins(EXIT);
   }
+  function dispatchTree(selector: ts.Identifier, arms: Arm[], first: boolean) {
+    const entry = ranges;
+    const exits: Instruction[] = [];
+    let joined: Map<string, Range> | undefined;
+    expr(selector, 0);
+    function emit(lo: number, hi: number) {
+      if (hi - lo === 1) {
+        const arm = arms[lo];
+        ranges = new Map(entry);
+        ranges.set(selector.text, { lo: BigInt(arm.lo), hi: BigInt(arm.hi) });
+        const facts = scoped(arm.body);
+        if (joined) {
+          merge(joined, facts);
+          joined = ranges;
+        } else joined = facts;
+        if (hi !== arms.length) exits.push(ins(JA));
+        return;
+      }
+      const mid = (lo + hi) >> 1;
+      const right = ins(0x25, 0, 0, arms[mid - 1].hi);
+      emit(lo, mid);
+      bind(right);
+      emit(mid, hi);
+    }
+    if (first) {
+      const rest = ins(0x55, 0, 0, arms[0].lo);
+      emit(0, 1);
+      bind(rest);
+    }
+    emit(first ? 1 : 0, arms.length);
+    bind(...exits);
+    ranges = joined!;
+  }
   function statement(stmt: ts.Statement) {
     if (ts.isBlock(stmt)) {
       for (const s of stmt.statements) {
@@ -519,6 +574,8 @@ function lower(model: ProgramModel) {
         } else statement(s);
       }
     } else if (ts.isIfStatement(stmt)) {
+      const plan = dispatch && partition(stmt, ranges);
+      if (plan) return dispatchTree(plan.selector, plan.arms, plan.first);
       const otherwise = condition(stmt.expression);
       const left = scoped(stmt.thenStatement, stmt.expression);
       const end = stmt.elseStatement ? ins(JA) : undefined;
@@ -565,6 +622,14 @@ function lower(model: ProgramModel) {
       check(ts.isBinaryExpression(n) && n.operatorToken.kind >= K.FirstAssignment && n.operatorToken.kind <= K.LastAssignment);
       const s = place(n.left);
       check(s.writable);
+      if (dispatch && s.account && n.operatorToken.kind === K.EqualsToken && ts.isIdentifier(n.right)) {
+        const value = ranges.get(n.right.text);
+        if (value && value.lo === value.hi && value.hi <= 0x7fffffffn) {
+          if (s.base !== 6) ac.record(s.account, s.base);
+          ins(0x7a, s.base, 0, Number(value.lo), s.offset);
+          return;
+        }
+      }
       if (finance && n.operatorToken.kind === K.EqualsToken && ts.isBigIntLiteral(n.right) && unsignedLiteral(n.right) <= 0x7fffffffn) {
         const v = unsignedLiteral(n.right);
         if (s.account && s.base !== 6) ac.record(s.account, s.base);
@@ -597,7 +662,7 @@ function lower(model: ProgramModel) {
   statement(ix.node.body);
   if (ix.returns) fail(ins(JA), 5114, ix.name + " ended without returning a value");
   else success();
-  if (finance) reuseArguments(a.code, bodyStart);
+  if (finance) reuseArguments(a.code, bodyStart, dispatch ? ac.table : undefined);
   if (fusion) promote(a.code, bodyStart, privateWords);
   math.finish();
   const binary = a.finish();
@@ -608,10 +673,14 @@ function lower(model: ProgramModel) {
 // comparison. r7 points at immutable instruction data throughout the body.
 // Only remove a load when all incoming paths agree on the value in r0.
 // Do this before binding error blocks and emitting arithmetic subroutines.
-function reuseArguments(code: Instruction[], start: number) {
+function reuseArguments(code: Instruction[], start: number, table?: number) {
   const next = new Map<number, number>(),
     drop = new Set<number>();
   const unknown = -1;
+  // The loader's table of record pointers is immutable. Cache just the
+  // addresses along fallthrough edges. Data, balances and lengths stay live.
+  const pointers = new Map<number, number>();
+  const labels = table === undefined ? undefined : new Set(code.map((i) => i.target));
   function edge(p: number, offset: number) {
     if (next.has(p) && next.get(p) !== offset) offset = unknown;
     next.set(p, offset);
@@ -623,6 +692,13 @@ function reuseArguments(code: Instruction[], start: number) {
   for (let p = start; p < code.length; p++) {
     const i = code[p];
     let known = next.get(p) ?? unknown;
+    if (table !== undefined) {
+      if (labels?.has(p) || i.op === CALL || i.op === EXIT || i.op === JA) pointers.clear();
+      if (i.op === 0x79 && i.src === 10 && i.off >= table && i.off < 0) {
+        if (pointers.get(i.dst) === i.off) drop.add(p);
+        pointers.set(i.dst, i.off);
+      } else if (writes(i.op)) pointers.delete(i.dst);
+    }
     if (i.op === 0x79 && i.dst === 0 && i.src === 7) {
       if (known === i.off) drop.add(p);
       known = i.off;

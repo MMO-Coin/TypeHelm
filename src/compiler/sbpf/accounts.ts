@@ -16,6 +16,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
   check(count <= limit);
   const fast = model.constants.get("SBPF_V3_FINANCE")?.value === true;
   const fusion = fast && model.constants.get("SBPF_V3_FUSION")?.value === true;
+  const dispatch = fusion && model.constants.get("SBPF_V3_DISPATCH")?.value === true;
   const table = reserve(limit * 8);
   const fields = new Map<string, { offset: number; kind: "pubkey" | "int" }>();
   const byName = new Map(ix.accounts.map((p) => [p.name, p]));
@@ -31,9 +32,16 @@ export function accounts(a: Assembler, model: ProgramModel) {
 
   // r6 holds the first record, r7 the instruction data and r8 the program id.
   ins(0x79, 2, 1);
-  fail(ins(0x25, 2, 0, limit), 5113, `at most ${limit} accounts per instruction`);
+  const exact = dispatch && count > 0 && count <= 12;
+  function checkLimit() {
+    fail(ins(0x25, 2, 0, limit), 5113, `at most ${limit} accounts per instruction`);
+  }
+  // The exact-count path is already bounded by the model's account limit.
+  if (!exact) checkLimit();
   ptr(6, 1, 8);
   const single = fusion && count === 1;
+  const keepLength =
+    dispatch && single && ix.accounts[0].kind.kind === "account" && !!ix.accounts[0].kind.struct.size && ix.accounts[0].kind.struct.size <= 31992;
   if (!single) ins(MOV, 7, 6);
   if (!fusion) ins(MOV, 9, 2);
   function advance() {
@@ -60,8 +68,9 @@ export function accounts(a: Assembler, model: ProgramModel) {
       // Overallocated state and token extensions take the general walk.
       const size = k.kind === "token" ? 165 : k.kind === "account" && k.struct.size ? 8 + k.struct.size : undefined;
       if (fast && size && size <= 32000) {
-        ins(0x79, 3, single ? 6 : 7, 0, 80);
-        slow.push(ins(0x55, 3, 0, size));
+        const lengthReg = keepLength ? 9 : 3;
+        ins(0x79, lengthReg, single ? 6 : 7, 0, 80);
+        slow.push(ins(0x55, lengthReg, 0, size));
         if (single) ins(MOV, 7, 6);
         ins(0x07, 7, 0, 88 + 10240 + 8 + Math.ceil(size / 8) * 8);
       } else {
@@ -75,6 +84,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     if (distinct) ins(IMM, 9, 0, 256); // above every legal count, all records unique
     ready.push(ins(JA));
     bind(...slow);
+    if (exact) checkLimit();
     ins(MOV, 7, 6);
   }
   if (fusion) ins(MOV, 9, 2);
@@ -97,6 +107,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
   ins(0x07, 2, 0, -1);
   ins(0x55, 2).target = loop;
   if (fusion && !distinct && count && count <= 12) ins(MOV, 2, 9);
+  if (keepLength) ins(0x79, 9, 6, 0, 80);
   bind(...ready);
   const length = ix.discriminator.length;
   check([1, 2, 4, 8].includes(length));
@@ -236,8 +247,8 @@ export function accounts(a: Assembler, model: ProgramModel) {
         fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
       }
       const sized = fusion && distinct && 8 + s.size <= 32000 ? ins(0x15, 9, 0, 256) : undefined;
-      ins(0x79, 2, base, 0, 80);
-      fail(ins(0xa5, 2, 0, 8 + s.size), 3003, "account data too small");
+      if (!keepLength) ins(0x79, 2, base, 0, 80);
+      fail(ins(0xa5, keepLength ? 9 : 2, 0, 8 + s.size), 3003, "account data too small");
       if (sized) bind(sized);
       ins(0x79, 2, base, 0, 88);
       const disc = Buffer.from(s.accountDiscriminator).readBigUInt64LE();
@@ -264,6 +275,6 @@ export function accounts(a: Assembler, model: ProgramModel) {
   if (skipPairs) bind(skipPairs);
   if (ix.minArgsSize && ix.accounts.some((p) => p.kind.kind === "token" || p.kind.kind === "tokenProgram")) ins(0x79, 5, 7, 0, -8);
   if (ix.minArgsSize) fail(ins(0xa5, 5, 0, length + ix.minArgsSize), 102, "instruction data too short");
-  return { named, record, fields };
+  return { named, record, fields, table };
 }
 export type Accounts = ReturnType<typeof accounts>;

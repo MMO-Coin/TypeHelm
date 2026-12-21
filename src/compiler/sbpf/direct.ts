@@ -103,6 +103,7 @@ export function directV3(model: ProgramModel) {
       ![
         "SBPF_V3_FINANCE",
         "SBPF_V3_FUSION",
+        "SBPF_V3_DISPATCH",
         "SBPF_V3_FLOW",
         "SBPF_V3_DIRECT",
         "SBPF_V3_NATIVE",

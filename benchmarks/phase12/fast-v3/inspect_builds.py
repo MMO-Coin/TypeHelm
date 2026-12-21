@@ -84,10 +84,13 @@ def allocation_report(work, directory="native-v3"):
                 writer.writerow([profile, name, *(reports[0][key] for key in fields)])
 
 
-def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False):
+def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False):
     math = operations is not None
     builds = [(original, HERE), (fast, HERE.parent / "math-v3")] if math else [(original, HERE.parent), (fast, HERE)]
-    if fusion:
+    if dispatch:
+        builds = [(original, HERE.parent / "fusion-v3"), (fast, HERE.parent / "dispatch-v3")]
+        allocation_report(fast, "dispatch-v3")
+    elif fusion:
         builds = [(original, HERE.parent / "finance-v3"), (fast, HERE.parent / "fusion-v3")]
         allocation_report(fast, "fusion-v3")
     elif finance:
@@ -152,6 +155,7 @@ if __name__ == "__main__":
     group.add_argument("--direct-v3", action="store_true", help="compare native v3 with direct v3")
     group.add_argument("--flow-v3", action="store_true", help="compare direct v3 with account and CPI lowering")
     group.add_argument("--finance-v3", action="store_true", help="compare account lowering with the finance backend")
+    group.add_argument("--dispatch-v3", action="store_true", help="compare fusion with dispatch and specialized division")
     group.add_argument("--fusion-v3", action="store_true", help="compare finance with spill reduction and instruction fusion")
     args = parser.parse_args()
     with (
@@ -159,8 +163,8 @@ if __name__ == "__main__":
         (args.fast / "changes.csv").open("w", newline="") as changes,
         (args.fast / "checked-finance-regressions.csv").open("w", newline="") as regressions,
     ):
-        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3:
+        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3:
             with (args.fast / "operations.csv").open("w", newline="") as operations:
-                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3)
+                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3)
         else:
             main(args.original, args.fast, assembly, changes, regressions)
