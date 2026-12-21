@@ -1,10 +1,12 @@
 import { BorshCoder, type Idl } from "@anchor-lang/core";
-import { type Address, address as solanaAddress, generateKeyPairSigner, getAddressEncoder, lamports } from "@solana/kit";
-import { FailedTransactionMetadata, FeatureSet, LiteSVM } from "litesvm";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { type Address, generateKeyPairSigner, getAddressEncoder, lamports } from "@solana/kit";
+import { FailedTransactionMetadata, LiteSVM } from "litesvm";
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { executable } from "../../src/compiler/sbpf/executable.js";
+import { decode as decodeText, IMM } from "../../src/compiler/sbpf/isa.js";
 import { build } from "../../src/compiler/index.js";
 import { acct, BN, customError, expectOk, fundedSigner, ix, type Meta, pda, send, SYSTEM_PROGRAM, TOKEN_2022, TOKEN_PROGRAM } from "../harness.js";
 
@@ -44,20 +46,20 @@ async function deploy(source: string, flags = flow, expected = "direct", legacyL
     const idl = out.idl as unknown as Idl;
     const svm = new LiteSVM();
     if (legacyLoader) {
-      const features = FeatureSet.allEnabled();
-      // Match the original serialized account layout and disable the r2 hint.
-      for (const feature of [
-        "7VgiehxNxu53KdxgLspGQY8myE6f7UokaWa4jsGcaSz", // virtual address space adjustments
-        "CR3dVN2Yoo95Y96kLSTaziWDAQT2MNEpiWh5cqVq2pNE", // direct account data mapping
-        "5xXZc66h4UdB6Yq7FzdBxBiRAFMMScMLwHxk2QZDaNZL", // instruction data address in r2
-      ]) {
-        const id = Uint8Array.from(getAddressEncoder().encode(solanaAddress(feature)));
-        expect(features.isActive(id)).toBe(true);
-        features.deactivate(id);
-      }
-      svm.withFeatureSet(features);
-    }
-    svm.addProgramFromFile(programId, out.soPath);
+      // Modern LiteSVM supplies r2 even when the old feature is disabled.
+      // Prepend one instruction to a test copy of the direct ELF. All
+      // original relative branch and call displacements stay the same.
+      const elf = readFileSync(out.soPath);
+      const segment = (header: number) => {
+        const offset = Number(elf.readBigUInt64LE(header + 8));
+        return elf.subarray(offset, offset + Number(elf.readBigUInt64LE(header + 32)));
+      };
+      const code = decodeText(segment(120))!;
+      expect(code[0]).toMatchObject({ op: 0x15, dst: 2, imm: 0 });
+      for (const ins of code) if (ins.target !== undefined) ins.target++;
+      code.unshift({ op: IMM, dst: 2, src: 0, off: 0, imm: 0 });
+      svm.addProgram(programId, Uint8Array.from(executable(code, segment(64))!));
+    } else svm.addProgramFromFile(programId, out.soPath);
     const payer = await fundedSigner(svm);
     const set = (address: Address, data: Buffer, programAddress = programId) =>
       svm.setAccount({
@@ -618,7 +620,7 @@ export function twice(from:Mut<Signer>,to:Mut<AccountInfo>,system:SystemProgram,
   });
 });
 describe("direct loader inputs", () => {
-  it.each([false, true])("keeps error precedence and checks extra records, legacy loader %s", async (legacy) => {
+  it.each([false, true])("keeps error precedence and checks extra records, simulated zero r2 %s", async (legacy) => {
     const d = await deploy(payment + "\nconst MAX_ACCOUNTS=32n;\n", decode, "direct", legacy);
     const { svm, payer } = d;
     const from = await fundedSigner(svm),
@@ -643,7 +645,7 @@ describe("direct loader inputs", () => {
     expectOk(await run([...keys, keys[3]]));
     expect(Buffer.from(acct(svm, state).data).readBigUInt64LE(8)).toBe(21n);
   });
-  it.each([false, true])("writes only the selected outputs and keeps checked arithmetic, legacy loader %s", async (legacy) => {
+  it.each([false, true])("writes only the selected outputs and keeps checked arithmetic, simulated zero r2 %s", async (legacy) => {
     const d = await deploy(
       cell +
         `
