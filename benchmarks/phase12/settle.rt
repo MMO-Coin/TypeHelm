@@ -1,0 +1,67 @@
+#![dialect(Rust)]
+use sol::*;
+#[path = "cpi.rt"]
+mod cpi;
+use cpi::*;
+
+fn valid_token(acc: u64, owner: u64, token: u64) -> bool {
+    load_u8(acc + ACC_IS_WRITABLE) != 0 && load_u64(acc + ACC_DATA_LEN) == 165 &&
+    key_eq(acc + ACC_OWNER, token + ACC_KEY) &&
+    key_eq(acc + ACC_DATA + 32, owner + ACC_KEY) && load_u8(acc + ACC_DATA + 108) == 1
+}
+
+fn pay(token: u64, src: u64, dst: u64, signer: u64, amount: u64, seeds: u64) -> u64 {
+    store_u8(CPI_DATA, 3);
+    store_u64(CPI_DATA + 1, amount);
+    cpi_meta(0, src + ACC_KEY, true, false);
+    cpi_meta(1, dst + ACC_KEY, true, false);
+    cpi_meta(2, signer + ACC_KEY, false, true);
+    cpi_info(0, src);
+    cpi_info(1, dst);
+    cpi_info(2, signer);
+    cpi_info(3, token);
+    cpi_call(token + ACC_KEY, 3, 9, 4, seeds)
+}
+
+#[entrypoint]
+fn entrypoint(input: u64) -> u64 {
+    if !accounts_ok(input, 7) { return 1; }
+    let a = account(input, 0);
+    let s = account(input, 1);
+    let c = account(input, 2);
+    let e = account(input, 3);
+    let d = account(input, 4);
+    let f = account(input, 5);
+    let token = account(input, 6);
+    let spl = b"\x06\xdd\xf6\xe1\xd7\x65\xa1\x93\xd9\xcb\xe1\x46\xce\xeb\x79\xac\x1c\xb4\x85\xed\x5f\x5b\x37\x91\x3a\x8c\xf5\x85\x7e\xff\x00\xa9".as_ptr();
+    let data = ix_data_at(input);
+    let pid = program_id_at(input);
+    if load_u64(data - 8) != 24 || load_u64(data) != 1 ||
+       load_u8(a + ACC_IS_SIGNER) == 0 || load_u8(s + ACC_IS_WRITABLE) == 0 ||
+       !key_eq(s + ACC_OWNER, pid) || !key_eq(token + ACC_KEY, spl) ||
+       load_u64(s + ACC_DATA_LEN) != 112 || load_u64(s + ACC_DATA) != 43 { return 1; }
+    cpi_seed(0, "vault".as_ptr(), 5);
+    cpi_seed(1, a + ACC_KEY, 32);
+    cpi_find_address(2, pid);
+    if !key_eq(s + ACC_KEY, CPI_ADDRESS) ||
+       !key_eq(s + ACC_DATA + 8, a + ACC_KEY) ||
+       !key_eq(s + ACC_DATA + 48, c + ACC_KEY) ||
+       !key_eq(s + ACC_DATA + 80, d + ACC_KEY) { return 2; }
+    if !valid_token(c, s, token) || !valid_token(d, s, token) ||
+       !valid_token(e, a, token) || !valid_token(f, a, token) ||
+       !key_eq(c + ACC_DATA, e + ACC_DATA) || !key_eq(d + ACC_DATA, f + ACC_DATA) ||
+       key_eq(c + ACC_DATA, d + ACC_DATA) { return 3; }
+    let n = load_u64(data + 8);
+    let minimum = load_u64(data + 16);
+    let x = load_u64(c + ACC_DATA + 64);
+    let y = load_u64(d + ACC_DATA + 64);
+    let v = load_u64(s + ACC_DATA + 40);
+    if n == 0 || x == 0 || y == 0 || v == 0 ||
+       n > 1000000 || x > 1000000 || y > 1000000 || v > 1000000 { return 4; }
+    // QUOTE
+    if q == 0 || q < minimum || q > y || load_u64(f + ACC_DATA + 64) > u64::MAX - q { return 5; }
+    store_u64(s + ACC_DATA + 40, updated);
+    let first = pay(token, e, c, a, n, 0);
+    if first != 0 { return first; }
+    pay(token, d, f, s, q, 3)
+}

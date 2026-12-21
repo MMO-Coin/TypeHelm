@@ -1,0 +1,190 @@
+{
+  "elfSha256": {
+    "lean": {
+      "fill": "a28b3b8390e679cfc7947460aa766935561ed2bde92a370bb0e5fabf1efe5309",
+      "full": "e81be091eaf8b7435ec86585ca1e2c53fea8c2bef007aaacd978961b24a1f2a8",
+      "repay": "246a6861014a7d402bb6b23640771fd7a21f397e92c3da9c91c72d4bd4ab898a",
+      "stake": "7a30486a04de4a0ee174bdbdaa2bc56f3bb91ca5abf8b2c19bb95659fcb847c2",
+      "swap": "591d945a7a9010aa0372d9c621ddac0305346696fadcf511ef14a629448d2eb9"
+    },
+    "npm053": {
+      "fill": "09a0c758825ba780b852a9a498bf205e7f0197e73ed8e1e407295b21e004f647",
+      "full": "d15b0a566884616e666318915516841576362eca7935be5d4bd47aa3f8924290",
+      "repay": "fb8de9bc86008bc9b0f6dd64a0f99b90c8b55804e5867fc897bbca15e5a69d57",
+      "stake": "4c7f1a0a349980473b948115149e13d8bd58c834c6e496b9190b408c4de9b7b8",
+      "swap": "3c0a60e252e808b8545cb7f6ae2ecda4f0e65143b502e28ed493f3e01cc6eb90"
+    },
+    "rattlec": {
+      "fill": "b43f12f4edb1ed4bc86153ee4bb20c5afb8bbf85a47cb5b2eb5497f819b1252b",
+      "full": "f13d3d870ee6d0d32c40cc267bca49c6f98f777a2ea1171e1273ee017bafe626",
+      "repay": "fa20d6430e224537017b2510898e7d7acc5d0032406d3d0595f2e6e8e43d98b1",
+      "stake": "6b8ce94c5b781922c54f6b69d5fa4f27f07b126bc4a88ad64638a31d7f8ef98f",
+      "swap": "43e0495d5cf28dc3be760cdf63ba7e372884be2b55df783e6ee5b4dcd0fcf609"
+    },
+    "rootbit": {
+      "fill": "d72bcf387a0ab694b89f89b7ea9c9cfd0090171160ee5a4f798a7f7dcfeb0c6c",
+      "full": "d1e20ccedc37100b888cd8b567b6b022b22f544f9a7afd63a4cc52106335b88f",
+      "repay": "4e5e8d1ee687e145b8a9d2f206915361cd15d2e647608c30be557f34976eea53",
+      "stake": "280b137e59a056c78ba4ab763157837be0b23ac149102e507db614bd48557d58",
+      "swap": "9ffd72a25e73b24d921b93775da2e980a79147fab4e68cf7a995ae3b3a94bcf5"
+    },
+    "typehelm": {
+      "fill": "09a0c758825ba780b852a9a498bf205e7f0197e73ed8e1e407295b21e004f647",
+      "full": "ae8688cf52ee522973417fa1d0e46aa4e148a3d636499fc8ce3358a53845799e",
+      "repay": "fb8de9bc86008bc9b0f6dd64a0f99b90c8b55804e5867fc897bbca15e5a69d57",
+      "stake": "4c7f1a0a349980473b948115149e13d8bd58c834c6e496b9190b408c4de9b7b8",
+      "swap": "3c0a60e252e808b8545cb7f6ae2ecda4f0e65143b502e28ed493f3e01cc6eb90"
+    }
+  },
+  "samples": {
+    "holdout": {
+      "rejectionCategories": {
+        "lean": {
+          "finance/arithmetic-overflow": 28842,
+          "finance/custom-16": 111158,
+          "second/UnbalancedInstruction": 40000,
+          "slippage/Custom(16)": 40000,
+          "unsigned/Custom(16)": 40000,
+          "wrong_mint/Custom(16)": 40000,
+          "wrong_owner/Custom(16)": 40000,
+          "wrong_pda/Custom(16)": 40000,
+          "zero/Custom(16)": 40000
+        },
+        "rattlec": {
+          "finance/checked-arithmetic": 28842,
+          "finance/custom-1": 111158,
+          "second/UnbalancedInstruction": 40000,
+          "slippage/Custom(5)": 40000,
+          "unsigned/Custom(1)": 40000,
+          "wrong_mint/Custom(3)": 40000,
+          "wrong_owner/Custom(1)": 40000,
+          "wrong_pda/Custom(2)": 40000,
+          "zero/Custom(4)": 40000
+        },
+        "rootbit": {
+          "finance/custom-1": 140000,
+          "second/UnbalancedInstruction": 40000,
+          "slippage/Custom(13)": 40000,
+          "unsigned/Custom(3)": 40000,
+          "wrong_mint/Custom(13)": 40000,
+          "wrong_owner/Custom(9)": 40000,
+          "wrong_pda/Custom(10)": 40000,
+          "zero/Custom(13)": 40000
+        },
+        "typehelm": {
+          "finance/custom-5100": 28842,
+          "finance/custom-6000": 111158,
+          "second/UnbalancedInstruction": 40000,
+          "slippage/Custom(6005)": 20000,
+          "slippage/Custom(6006)": 20000,
+          "unsigned/Custom(3010)": 40000,
+          "wrong_mint/Custom(6002)": 40000,
+          "wrong_owner/Custom(3007)": 40000,
+          "wrong_pda/Custom(2006)": 40000,
+          "zero/Custom(6004)": 40000
+        }
+      },
+      "seeds": [
+        3926763970,
+        296765188,
+        4119898590
+      ],
+      "sha256": {
+        "bad.csv": "4bd6ba4e2fddaa2f445c1a5e64089e6392a77c3b8e63d4b3cfad390225ca6dfa",
+        "cases.csv": "97aa70d1bd59d7cf06d9faaf115a92d8332c1cb25aa2c1371e32041479c88e56",
+        "full.csv": "9cc58195c0ac0ee97e7c64f2dec099e0824a1d1010459eff0159a1729e4ba83c",
+        "lean.bad.csv": "565f4bd3c2fdaa4b261f23addc510baecb863b43c93350537da186a9f1ba113a",
+        "lean.failure.csv": "613af78cce4802035e646ad1fa7265a60685416a66ede225a0eec30969095417",
+        "lean.good.csv": "2e6889c308feda03134d50cba2a679fb11fb1f8012e6122112cf5ce74f7afab5",
+        "lean.signed.csv": "3ba160cb7cd7ad401135aa302a5568338a1bc7cb3501e97fcc7b83d72e07cde5",
+        "rattlec.bad.csv": "9dda21379e7a2138357a38bd2b7b0050653290b27659922e049c0f058879dcee",
+        "rattlec.failure.csv": "068b3e1689c6d0be88f46c155050ca19d93696ac82f002d012602d91d18cf07e",
+        "rattlec.good.csv": "3a72e32ec51a8079d5c7e24a286057eac3b3c803332a67c98f94d5b86eae9fe4",
+        "rattlec.signed.csv": "0b605c290800b7b1787470069b931120252e7f681d3b2ddc040d97fc9200c426",
+        "rootbit.bad.csv": "1a1e55a48c0b0e74160f4500f7770b5ae6a58171a9b9e53a124300dad491656c",
+        "rootbit.failure.csv": "7abff09d1497ff26486a5c743f72ec15e246a33cf72ebeb68fff932de2e9792c",
+        "rootbit.good.csv": "e2ce3890ac09760777f28c33514dfe90de6a7672538ce7e38404107f718affc4",
+        "rootbit.signed.csv": "80c1b76312a4ddffb80d7b32aa23298b404738164e0002bf40d03e9138237f01",
+        "typehelm.bad.csv": "ab5be7c27fd2fb7046d431bd13cb9b1b6b8912af146a2dde16ae83c82c20c8c8",
+        "typehelm.failure.csv": "c4b2d170d26a1c7d4fd320b7e156dcfcf7d773367e2a9a4274d58c8646740c89",
+        "typehelm.good.csv": "e5786b62408f209a8ead029398f81d0eecb3ec80438a715aaf8aab7d6b353f30",
+        "typehelm.signed.csv": "f797736e9295baca6037b77d015035b6623e45a442705b15b6b0e5b5a3e78800"
+      }
+    },
+    "reference": {
+      "rejectionCategories": {
+        "lean": {
+          "finance/arithmetic-overflow": 28985,
+          "finance/custom-16": 111015,
+          "second/UnbalancedInstruction": 40000,
+          "slippage/Custom(16)": 40000,
+          "unsigned/Custom(16)": 40000,
+          "wrong_mint/Custom(16)": 40000,
+          "wrong_owner/Custom(16)": 40000,
+          "wrong_pda/Custom(16)": 40000,
+          "zero/Custom(16)": 40000
+        },
+        "rattlec": {
+          "finance/checked-arithmetic": 28985,
+          "finance/custom-1": 111015,
+          "second/UnbalancedInstruction": 40000,
+          "slippage/Custom(5)": 40000,
+          "unsigned/Custom(1)": 40000,
+          "wrong_mint/Custom(3)": 40000,
+          "wrong_owner/Custom(1)": 40000,
+          "wrong_pda/Custom(2)": 40000,
+          "zero/Custom(4)": 40000
+        },
+        "rootbit": {
+          "finance/custom-1": 140000,
+          "second/UnbalancedInstruction": 40000,
+          "slippage/Custom(13)": 40000,
+          "unsigned/Custom(3)": 40000,
+          "wrong_mint/Custom(13)": 40000,
+          "wrong_owner/Custom(9)": 40000,
+          "wrong_pda/Custom(10)": 40000,
+          "zero/Custom(13)": 40000
+        },
+        "typehelm": {
+          "finance/custom-5100": 28985,
+          "finance/custom-6000": 111015,
+          "second/UnbalancedInstruction": 40000,
+          "slippage/Custom(6005)": 20000,
+          "slippage/Custom(6006)": 20000,
+          "unsigned/Custom(3010)": 40000,
+          "wrong_mint/Custom(6002)": 40000,
+          "wrong_owner/Custom(3007)": 40000,
+          "wrong_pda/Custom(2006)": 40000,
+          "zero/Custom(6004)": 40000
+        }
+      },
+      "seeds": [
+        350035,
+        350036,
+        600034
+      ],
+      "sha256": {
+        "bad.csv": "f9fd103abda75faf08f4ba6de2e7fb02e1c1033acec9e239581b7ce272df98a4",
+        "cases.csv": "049d2743c94fceb2774dd40aa996924ed98d140c6771ced5d4a81c08458ad36e",
+        "full.csv": "12f6deb263de36b2832c680dd93c91c6ef630eb840701dd64e9e162fc0191c0a",
+        "lean.bad.csv": "bbe21ae198c751f9213a6092b8039771f791cf6ea4db16f10bfd7b40e015444d",
+        "lean.failure.csv": "4a85c1d0ccf9ec22312a8151732f09c692c40aa34950ddb95500f06540c5ca97",
+        "lean.good.csv": "a348d6f5427ef23f5a49303c4d3b95f1f095b2c17a552b869c0468c59d1d50ff",
+        "lean.signed.csv": "a03aca2663ae8801379aeed203e1ff7fecd2a326e0b5c333c3f6e3b8c899d933",
+        "rattlec.bad.csv": "5d60ce5cb5f1944f95032684e33919552ef41434de478d81296a31e0dd8d77d4",
+        "rattlec.failure.csv": "c618d23891b9e9ea6c1d6588102713b3b17f52cb5de22e187850e6a313b9f6a9",
+        "rattlec.good.csv": "dd62a7328798fbad7d693b6d7d541cc6fa49da3d9d27530aca151335ac0bbde0",
+        "rattlec.signed.csv": "687564a79576c47d4e6aeb4e0da2f63e85696a888806fae1c1ff94ea91f0d2ec",
+        "rootbit.bad.csv": "9cf4f42cbd7f7352630c7be7dd6b4c2d3103568061d34a8b8d05b12f4bcc93b6",
+        "rootbit.failure.csv": "e0974bba882a5155cef295eeb312f021e72aa94d3d39bfe49b8479bb57348210",
+        "rootbit.good.csv": "73031dbd5e6e939e7edc514c0b6c6fad546c146a3b949501f405e206a0cc4c38",
+        "rootbit.signed.csv": "5ac75592e90f61b83a6fb3578cfa0e294b8bee464ccd3271a222a90fa4722fa9",
+        "typehelm.bad.csv": "2497a1cb81f7091609ca5395d79fd7b952b9db792197931fe08e84940df6b9ef",
+        "typehelm.failure.csv": "54363fbb04537f5010ca14915856d89d43f4a70e16edbcaf06611ec68d4149cf",
+        "typehelm.good.csv": "a9a18d358ec4dbd11f798e0938959dfcac478b3f4555d07f1148003128abc6b2",
+        "typehelm.signed.csv": "f4af00aaad9b5e3624d177a1f38f0af1151a88aae688b63e16fdbb8e87e6a8eb"
+      }
+    }
+  },
+  "scoresSha256": "b1acf3f3d622a15f75c671ef88e1880dbe228e5ab1b0dd4a75b00b6a4d98ebb8"
+}

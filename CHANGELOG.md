@@ -1,5 +1,13 @@
 # TypeHelm changelog
 
+## Unreleased
+
+- Fix wide multiplication and shifts on SBPF v3. The v1.56 LLVM toolchain returns 128-bit results in
+  registers. The previous assembly helpers expected a pointer. Rebuild affected v3 programs and rerun
+  their execution tests. The v0, v1 and v2 targets keep their existing code paths.
+- Add a local LiteSVM comparison with Rootbit, Lean-SVM and rattlec. The XP example checks both the
+  original deployment and the corrected build.
+
 ## 0.53.0 - 2026-12-21
 
 - Build SBPF v3 programs in Docker without installing Agave or LLVM on the host. `verify --docker` selects

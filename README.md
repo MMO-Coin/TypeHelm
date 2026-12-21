@@ -32,6 +32,10 @@ TypeHelm 0.53.0 builds and verifies SBPF v3 programs locally and in Docker.
 The default stays at v0. To use v3, pass `--sbpf v3` or set `"sbpf": "v3"` in your project file.
 Existing TypeSOL projects can keep their imports, `typesol.json` and CLI commands.
 
+**SBPF v3 arithmetic fix on main.** The published 0.53.0 package can fail at runtime on wide
+multiplication or shifts, including some `mulDiv` calls. Build this checkout and rerun your program's
+tests before using those operations on v3. The fix covers native and Docker builds.
+
 For a **new project**, follow the [quick start](#quick-start). The starter includes the compiler and a LiteSVM test.
 If your project already imports `typesol`, use the [TypeSOL instructions](#existing-typesol-projects).
 
@@ -256,6 +260,11 @@ use third-party program binaries and data that are not in the npm package: see [
 [test/programs/SOURCES.md](test/programs/SOURCES.md).
 
 ## Numbers
+
+The [SBPF v3 comparison](https://github.com/MMO-Coin/TypeHelm/tree/main/benchmarks/phase12) runs
+TypeHelm, Rootbit, Lean-SVM and RattleSolana's rattlec in the same LiteSVM harness. It covers four
+signed settlement actions and 14 calculations. The report separates accepted and rejected inputs
+and identifies which results apply to the published package.
 
 We also ran the published TypeHelm 0.52.0 and TypeSOL 0.51.0 compilers on the same counter, vault and XP programs.
 Both produced identical binaries and used the same compute units on successful and rejected calls.

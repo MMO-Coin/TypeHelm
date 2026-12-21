@@ -38,6 +38,11 @@ process on stderr. `TYPEHELM_TOOLCHAIN=strict` makes it an error everywhere, `wa
 
 ## SBPF v3
 
+The published 0.53.0 CLI can emit incorrect calls to wide multiply and shift helpers on v3.
+This checkout fixes the calling convention in both native and Docker builds. Rebuild and run
+your execution tests if your program uses wide arithmetic, including `mulDiv` or `mulDivCeil`.
+Programs built with an earlier compiler may have a different binary hash.
+
 TypeHelm 0.53.0 supports v3 locally and in Docker. The previous 0.52.0 CLI supports v0 through v2.
 For the source examples below, build the checkout with `pnpm install --frozen-lockfile` and `pnpm build`.
 

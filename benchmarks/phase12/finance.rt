@@ -1,0 +1,50 @@
+#![dialect(Rust)]
+use sol::*;
+#[path = "cpi.rt"]
+mod cpi;
+use cpi::*;
+
+fn ratio(a: u64, b: u64, d: u64, ceil: bool) -> u64 {
+    let p = a as u128 * b as u128;
+    let q = p / d as u128;
+    let result = if ceil && p % d as u128 != 0 { q + 1 } else { q };
+    if result > u64::MAX as u128 {
+        log("ratio overflow");
+        sol::abort();
+    }
+    result as u64
+}
+
+fn floor_ratio(a: u64, b: u64, d: u64) -> u64 {
+    ratio(a, b, d, false)
+}
+
+fn ceil_ratio(a: u64, b: u64, d: u64) -> u64 {
+    ratio(a, b, d, true)
+}
+
+fn power(x: u64, n: u64) -> u64 {
+    let mut y: u64 = 1000000000000000000;
+    let mut factor = x;
+    let mut exp = n;
+    while exp > 0 {
+        if exp % 2 == 1 { y = floor_ratio(y, factor, 1000000000000000000); }
+        exp = exp / 2;
+        if exp > 0 { factor = floor_ratio(factor, factor, 1000000000000000000); }
+    }
+    y
+}
+
+#[entrypoint]
+fn entrypoint(input: u64) -> u64 {
+    if !accounts_ok(input, 1) { return 1; }
+    let cell = account(input, 0);
+    let data = ix_data_at(input);
+    if load_u64(data - 8) != 80 || load_u64(cell + ACC_DATA_LEN) != 48 ||
+       load_u8(cell + ACC_IS_WRITABLE) == 0 ||
+       !key_eq(cell + ACC_OWNER, program_id_at(input)) { return 1; }
+    // INPUTS
+    // FORMULAS
+    // OUTPUTS
+    0
+}
