@@ -30,6 +30,8 @@ The [Phase 28 report](claim-v3/README.md) compares wide division across
 three compiler profiles and breaks down receipt claims by input width.
 The [Phase 29 report](ops-v3/README.md) compares all 14 calculations
 with register reuse enabled. It lists costs for both account layouts.
+The [Phase 30 report](settle-v3/README.md) covers signed actions,
+liquidations, dispatcher costs and executable sizes.
 
 We ran four implementations in LiteSVM 0.18.1 on Linux x64 under WSL2. Each column below
 measures mean compute units per instruction. Lower is better. The signed actions include two SPL

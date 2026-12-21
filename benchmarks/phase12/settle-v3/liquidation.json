@@ -1,0 +1,93 @@
+{
+  "errors": {
+    "checked": {
+      "healthy/Custom(6005)": 10000,
+      "overclose/Custom(6005)": 10000,
+      "second/UnbalancedInstruction": 10000,
+      "slippage/Custom(6006)": 10000,
+      "unsigned/Custom(3010)": 10000,
+      "wrong_mint/Custom(6002)": 10000,
+      "wrong_owner/Custom(3007)": 10000,
+      "wrong_pda/Custom(2006)": 10000,
+      "zero/Custom(6004)": 10000
+    },
+    "compact": {
+      "healthy/Custom(6005)": 10000,
+      "overclose/Custom(6005)": 10000,
+      "second/UnbalancedInstruction": 10000,
+      "slippage/Custom(6006)": 10000,
+      "unsigned/Custom(3010)": 10000,
+      "wrong_mint/Custom(6002)": 10000,
+      "wrong_owner/Custom(3007)": 10000,
+      "wrong_pda/Custom(2006)": 10000,
+      "zero/Custom(6004)": 10000
+    },
+    "default": {
+      "healthy/Custom(6005)": 10000,
+      "overclose/Custom(6005)": 10000,
+      "second/UnbalancedInstruction": 10000,
+      "slippage/Custom(6006)": 10000,
+      "unsigned/Custom(3010)": 10000,
+      "wrong_mint/Custom(6002)": 10000,
+      "wrong_owner/Custom(3007)": 10000,
+      "wrong_pda/Custom(2006)": 10000,
+      "zero/Custom(6004)": 10000
+    },
+    "lean": {
+      "healthy/Custom(16)": 10000,
+      "overclose/Custom(16)": 10000,
+      "second/UnbalancedInstruction": 10000,
+      "slippage/Custom(16)": 10000,
+      "unsigned/Custom(16)": 10000,
+      "wrong_mint/Custom(16)": 10000,
+      "wrong_owner/Custom(16)": 10000,
+      "wrong_pda/Custom(16)": 10000,
+      "zero/Custom(16)": 10000
+    },
+    "rattlec": {
+      "healthy/Custom(4)": 10000,
+      "overclose/Custom(4)": 10000,
+      "second/UnbalancedInstruction": 10000,
+      "slippage/Custom(5)": 10000,
+      "unsigned/Custom(1)": 10000,
+      "wrong_mint/Custom(3)": 10000,
+      "wrong_owner/Custom(1)": 10000,
+      "wrong_pda/Custom(2)": 10000,
+      "zero/Custom(4)": 10000
+    },
+    "rootbit": {
+      "healthy/Custom(13)": 10000,
+      "overclose/Custom(13)": 10000,
+      "second/UnbalancedInstruction": 10000,
+      "slippage/Custom(13)": 10000,
+      "unsigned/Custom(3)": 10000,
+      "wrong_mint/Custom(13)": 10000,
+      "wrong_owner/Custom(9)": 10000,
+      "wrong_pda/Custom(10)": 10000,
+      "zero/Custom(13)": 10000
+    }
+  },
+  "hashes": {
+    "bin/checked/liquidate.so": "f4e79cf267a427f35d5219bda5a8e97361584d3e33ecc108648e13498ccd765a",
+    "bin/compact/liquidate.so": "687cbd6d047b5839551a723df691be8029f557852115d80be972b5869bae8a04",
+    "bin/default/liquidate.so": "c2a15e8e25b9a81a41b5012ee1d756f9e6b4a33bf83a88499291e79ddbb848b3",
+    "bin/lean/liquidate.so": "7056c6e6e33fed5a1b200b39acd147492eb2b8736bc85b67996e54b7d06f6935",
+    "bin/rattlec/liquidate.so": "4e15ead8c2e6b9cb57026bcf7ecff07dafb4d03ecf1a5e5b932fd72a9f2fe8a8",
+    "bin/rootbit/liquidate.so": "bb6e83e0a5236e392ecc79c32f4b027a81dc1605ee82f90f9ac4c4cf86c6f2ab",
+    "cases.csv": "ceba446ebe4422c6ccdd9b52525a6dd39a452092e914b9d062caf6a1ca5e259f",
+    "checked.fail.csv": "57200765a90c3aec428d93d14e2be11e802db78efcb36c74a62cb4b74b3fdc12",
+    "checked.ok.csv": "d9bf622fa62cf99b6648ae4fd87d19881cd665ab8143359ee8f01141fedfc09f",
+    "compact.fail.csv": "1f7427766bb04273f837a056cf457df79dfcdafa082a5aa9d0b72f0a69427feb",
+    "compact.ok.csv": "c9a7a2cb1c70012944442abc084c3e02b012075c755958a11c3e3d9a8af50150",
+    "default.fail.csv": "710d933e58f02fd4212f74cb4c3eef7ac44a9accf2b70f7ead0af16bb2dee6b3",
+    "default.ok.csv": "8bd65a9f5016713583c4e1f74290a4302edef5ab3dcab4fa3deb74fb2d78d7a0",
+    "lean.fail.csv": "097361ab93d82f424815e5fb966082bdebc3f788f0a40699a06d631861349b4a",
+    "lean.ok.csv": "a08d97d8446507c7e2af1f4178f5734705f336df93ec38d49a107551f60f37f8",
+    "liquidation.csv": "1cfcc6871c42ee4c75b9056c04e1e30175adf41a024510d208c7fa0e16981b0f",
+    "rattlec.fail.csv": "dcb82a970fef47aa28151fd5600bfc712a5776b21fe7301e24cc73cf1fa2fb3a",
+    "rattlec.ok.csv": "f31646a7f746c372b80dc4ada0a24ff1666d61831334bf218c8e5065aa3689d5",
+    "rootbit.fail.csv": "7ccdb57664d27e2bd739f9345177eb9644e5651fb01ffa395b77efeef8632da9",
+    "rootbit.ok.csv": "63deb077e0fa6d5a93760647229830abaeed951ebdb27d6b1886e09b6780350a"
+  },
+  "seed": 260005
+}
