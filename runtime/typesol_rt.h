@@ -8,6 +8,10 @@
 #pragma once
 #include <solana_sdk.h>
 
+#if defined(TS_FAST_V3) && !defined(TS_OPTIMIZE_CU)
+#define TS_OPTIMIZE_CU 1
+#endif
+
 /*
  * ---- Error codes (returned as Custom(n)) --------------------------------
  * Where Anchor has a framework error with the same meaning, TypeSOL uses Anchor's number, so Anchor and
@@ -1830,12 +1834,30 @@ static inline uint64_t ts_token_cpi(TsParams *params, const TsAccount *program, 
   return ts_invoke(params, &ix, &signer, nseeds > 0 ? 1 : 0);
 }
 
+#ifdef TS_FAST_V3
+/* Keep the constant seed count and account list visible at the invoke site. */
+__attribute__((always_inline))
+#endif
 static inline uint64_t ts_token_transfer(TsParams *params, const TsAccount *program, TsAccount *from,
                                          TsAccount *to, TsAccount *authority, uint64_t amount,
                                          const SolSignerSeed *seeds, int n) {
   uint8_t data[9] = {3}; /* Transfer */
   ts_memcpy(data + 1, &amount, 8);
+#ifdef TS_FAST_V3
+  /* One little-endian store fills both flags and clears the six padding bytes.
+     Source and destination are writable. Only the authority signs. */
+  _Static_assert(sizeof(SolAccountMeta) == 16 && __builtin_offsetof(SolAccountMeta, is_writable) == 8 &&
+                 __builtin_offsetof(SolAccountMeta, is_signer) == 9 && sizeof(bool) == 1, "SolAccountMeta layout");
+  SolAccountMeta metas[3];
+  metas[0].pubkey = &from->key;
+  metas[1].pubkey = &to->key;
+  metas[2].pubkey = &authority->key;
+  ts_st64((uint8_t *)&metas[0] + 8, 1);
+  ts_st64((uint8_t *)&metas[1] + 8, 1);
+  ts_st64((uint8_t *)&metas[2] + 8, 256);
+#else
   SolAccountMeta metas[3] = {{&from->key, true, false}, {&to->key, true, false}, {&authority->key, false, true}};
+#endif
   return ts_token_cpi(params, program, data, sizeof(data), metas, 3, seeds, n);
 }
 
@@ -2731,7 +2753,11 @@ static inline __attribute__((always_inline)) uint64_t ts_div_digit(uint64_t uppe
 }
 
 /* A nonzero divisor and a quotient known to fit in one word (hi < c). */
+#ifdef TS_FAST_V3
+static inline __attribute__((always_inline)) uint64_t ts_div_pair(uint64_t hi, uint64_t lo, uint64_t c) {
+#else
 static __attribute__((noinline, unused)) uint64_t ts_div_pair(uint64_t hi, uint64_t lo, uint64_t c) {
+#endif
   if (c <= UINT32_MAX) {
     uint64_t mid = (hi << 32) | (lo >> 32);
     return ((mid / c) << 32) | (((mid % c) << 32) | (uint32_t)lo) / c;
@@ -2752,7 +2778,11 @@ static __attribute__((noinline, unused)) uint64_t ts_div_pair(uint64_t hi, uint6
 #endif
 
 /* floor or ceil of a * b / c through a 128-bit product; fails on c == 0 or a result above u64. */
+#ifdef TS_FAST_V3
+static inline __attribute__((always_inline)) uint64_t ts_ratio_impl(uint64_t a, uint64_t b, uint64_t c, bool ceil, uint64_t *out) {
+#else
 static inline uint64_t ts_mul_div(uint64_t a, uint64_t b, uint64_t c, bool ceil, uint64_t *out) {
+#endif
   if (c == 0) TS_FAIL(TS_ERR_DIV_ZERO, "TypeSOL: division by zero");
 #ifdef TS_OPTIMIZE_CU
   /* Form the high word from 32-bit partial products without calling __multi3.
@@ -2778,6 +2808,21 @@ static inline uint64_t ts_mul_div(uint64_t a, uint64_t b, uint64_t c, bool ceil,
 #endif
   return SUCCESS;
 }
+
+#ifdef TS_FAST_V3
+/* LLVM's v3 ABI returns a 128-bit integer in two registers. Keep the quotient
+   and status together across the call so no result slot escapes to the callee. */
+static __attribute__((noinline, unused)) unsigned __int128 ts_ratio_result(uint64_t a, uint64_t b, uint64_t c, bool ceil) {
+  uint64_t value = 0;
+  uint64_t status = ts_ratio_impl(a, b, c, ceil, &value);
+  return ((unsigned __int128)status << 64) | value;
+}
+static inline __attribute__((always_inline)) uint64_t ts_mul_div(uint64_t a, uint64_t b, uint64_t c, bool ceil, uint64_t *out) {
+  unsigned __int128 result = ts_ratio_result(a, b, c, ceil);
+  *out = (uint64_t)result;
+  return result >> 64;
+}
+#endif
 
 /* floor or ceil of a * b / c for u128 through a 256-bit product; fails on c == 0 or a result above u128. */
 static uint64_t ts_mul_div_u128(unsigned __int128 a, unsigned __int128 b, unsigned __int128 c, bool ceil, unsigned __int128 *out) {

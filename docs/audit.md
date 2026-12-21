@@ -12,7 +12,7 @@ In order of priority. Line counts at 0.53.0+ (December 2026).
 
 | Priority | Component | Files | Lines | Why |
 | --- | --- | --- | ---: | --- |
-| 1 | C runtime | `runtime/typesol_rt.h` | 3,565 | In every program: input parsing, account checks, checked arithmetic, PDAs, system and token CPIs, account creation, resizing and closing, oracles, signature checks, the heap |
+| 1 | C runtime | `runtime/typesol_rt.h` | 3,610 | In every program: input parsing, account checks, checked arithmetic, PDAs, system and token CPIs, account creation, resizing and closing, oracles, signature checks, the heap |
 | 1 | Compiler builtins | `runtime/typesol_builtins.c` | 531 | Compiled and linked with every program (0.45.0): the functions clang calls for 128-bit multiplication, division and shifts and signed 64-bit division (`__multi3`, `__udivti3`, `__divti3`, `__divdi3`, …), in place of platform-tools' compiler-builtins |
 | 1 | Instruction prologue and constraints | `src/compiler/emit/function.ts` | 956 | Which checks each account parameter gets, and their order |
 | 1 | Account data, Vecs and assignment | `src/compiler/emit/alias.ts`, `storage.ts`, `statements.ts`, `base.ts` | 4,497 | Reads and writes of account data, growable Vec layout and resizing, references and aliasing, closure and helper expansion |

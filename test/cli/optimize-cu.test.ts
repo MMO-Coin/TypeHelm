@@ -1,12 +1,13 @@
 import { BorshCoder, type Idl } from "@anchor-lang/core";
-import { generateKeyPairSigner } from "@solana/kit";
+import { type Address, generateKeyPairSigner, lamports } from "@solana/kit";
 import { LiteSVM, FailedTransactionMetadata } from "litesvm";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { build, generate, SBPF_VERSIONS } from "../../src/compiler/index.js";
-import { BN, customError, expectOk, fundedSigner, ix, pda, send } from "../harness.js";
+import { sbfCflags } from "../../src/compiler/toolchain.js";
+import { BN, customError, expectOk, fundedSigner, ix, pda, send, TOKEN_2022, TOKEN_PROGRAM } from "../harness.js";
 
 async function temporary(run: (file: string, dir: string) => Promise<void>) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-cu-"));
@@ -24,6 +25,8 @@ export function check(user: Signer, vault: AccountInfo): void {
 }`;
 const opt = "\nconst OPTIMIZE_CU = true;\n";
 const compact = "\nconst COMPACT_ERRORS = true;\n";
+const fast = "\nconst SBPF_V3_FAST = true;\n";
+const v3 = process.env.TYPEHELM_V3_LLVM ?? process.env.TYPESOL_V3_LLVM;
 
 describe("optional compute optimizations", () => {
   it("reuses only the same canonical address and preserves default output", () =>
@@ -44,65 +47,144 @@ describe("optional compute optimizations", () => {
         canonical.replace("requirePda(vault", "const again = bump; requirePda(vault"),
       ])
         expect(emit(variant + opt)).toContain("ts_require_pda_fit(");
-      for (const flag of [opt, compact]) expect(() => emit(canonical + flag.replace("true", "42n"))).toThrow(/must be true or false/);
+      for (const flag of [opt, compact, fast]) expect(() => emit(canonical + flag.replace("true", "42n"))).toThrow(/must be true or false/);
     }));
 
-  for (const sbpf of SBPF_VERSIONS) {
-    if (sbpf === "v3" && !(process.env.TYPEHELM_V3_LLVM ?? process.env.TYPESOL_V3_LLVM)) continue;
-    it(`preserves checked arithmetic on ${sbpf}`, () =>
+  it("keeps the register policy and specialized decoder opt-in on v3", () =>
+    temporary(async (file, dir) => {
+      expect(sbfCflags("v3")).not.toContain("-DTS_FAST_V3=1");
+      expect(sbfCflags("v3", true)).toContain("-regalloc-csr-first-time-cost=50");
+      const id = (await generateKeyPairSigner()).address;
+      for (const sbpf of ["v0", "v1", "v2"] as const) {
+        expect(sbfCflags(sbpf, true)).toEqual(sbfCflags(sbpf));
+        writeFileSync(file, canonical + opt);
+        const baseline = readFileSync(build(file, dir, id, { sbpf }).soPath);
+        writeFileSync(file, canonical + opt + fast);
+        expect(readFileSync(build(file, dir, id, { sbpf }).soPath)).toEqual(baseline);
+      }
+    }));
+
+  if (v3)
+    it("decodes classic and extended token accounts with the same keys, lengths and error codes", () =>
       temporary(async (file, dir) => {
-        writeFileSync(
-          file,
-          `import {type u64, mulDiv, mulDivCeil} from "typehelm";
+        const programId = (await generateKeyPairSigner()).address;
+        const first = (await generateKeyPairSigner()).address;
+        const second = (await generateKeyPairSigner()).address;
+        const src = `import {type TokenAccount,type u64} from "typehelm";
+export function total(a:TokenAccount,b:TokenAccount,delta:u64):u64 {
+  return a.amount+b.amount+delta;
+}`;
+        let previous: unknown;
+        for (const flags of [opt, opt + fast]) {
+          writeFileSync(file, src + flags);
+          const out = build(file, dir, programId, { sbpf: "v3" });
+          if (previous) expect(out.idl).toEqual(previous);
+          previous = out.idl;
+          const svm = new LiteSVM();
+          svm.addProgramFromFile(programId, out.soPath);
+          const idl = out.idl as unknown as Idl;
+          const d = { svm, programId, idl, coder: new BorshCoder(idl) };
+          const payer = await fundedSigner(svm);
+          const token = (address: Address, amount: bigint, size: number, owner: Address = TOKEN_PROGRAM) => {
+            const data = Buffer.alloc(size);
+            data.writeBigUInt64LE(amount, 64);
+            data[108] = 1;
+            if (size > 165) data[165] = 2;
+            svm.setAccount({
+              address,
+              data: new Uint8Array(data),
+              lamports: lamports(10_000_000n),
+              executable: false,
+              space: BigInt(size),
+              programAddress: owner,
+            });
+          };
+          token(first, 11n, 165);
+          token(second, 7n, 165);
+          const call = (...keys: (typeof first)[]) =>
+            send(svm, payer, [
+              ix(
+                d,
+                "total",
+                { delta: new BN(2) },
+                keys.map((address) => ({ address })),
+              ),
+            ]);
+          const value = async (...keys: (typeof first)[]) =>
+            Buffer.from(
+              expectOk(await call(...keys))
+                .returnData()
+                .data(),
+            ).readBigUInt64LE();
+          expect(await value(first, second)).toBe(20n);
+          expect(await value(first, first)).toBe(24n);
+          expect(await value(first, second, first)).toBe(20n);
+          expect(customError(await call(first))).toBe(3005);
+          token(first, 13n, 182, TOKEN_2022);
+          expect(await value(first, second)).toBe(22n);
+          token(first, 11n, 165, programId);
+          expect(customError(await call(first, second))).toBe(3007);
+        }
+      }));
+
+  for (const sbpf of SBPF_VERSIONS) {
+    if (sbpf === "v3" && !v3) continue;
+    for (const backend of sbpf === "v3" ? ["", fast] : [""])
+      it(`preserves checked arithmetic on ${sbpf}${backend ? " with register returns" : ""}`, () =>
+        temporary(async (file, dir) => {
+          writeFileSync(
+            file,
+            `import {type u64, mulDiv, mulDivCeil} from "typehelm";
 export function calc(a:u64, b:u64, c:u64, mode:u64):u64 {
  if (mode === 0n) return mulDiv(a,b,c);
  if (mode === 1n) return mulDivCeil(a,b,c);
  return a*b;
 }` +
-            opt +
-            compact,
-        );
-        const programId = (await generateKeyPairSigner()).address;
-        const out = build(file, dir, programId, { sbpf });
-        const svm = new LiteSVM();
-        svm.addProgramFromFile(programId, out.soPath);
-        const idl = out.idl as unknown as Idl;
-        const d = { svm, programId, coder: new BorshCoder(idl), idl };
-        const payer = await fundedSigner(svm);
-        const base = 1n << 32n;
-        const max = base * base - 1n;
-        const samples = [
-          [0n, max, 1n],
-          [max, 0n, 0n],
-          [max, max, max],
-          [max, max, max - 1n],
-          [max, 2n, 2n],
-          [base, base, base - 1n],
-          [base + 1n, max, base],
-          [base + 1n, base + 1n, base + 2n],
-          [max - 1n, max - 1n, max - 2n],
-          [max, base - 2n, base - 1n],
-          [max - 7n, base + 15n, 1n << 63n],
-        ];
-        let seed = 187n;
-        const draw = () => (seed = (seed * 6364136223846793005n + 1442695040888963407n) & max);
-        for (let i = 0; i < 80; i++) samples.push([draw(), draw(), draw()]);
-        const bn = (x: bigint) => new BN(x.toString());
-        for (const [a, b, c] of samples)
-          for (const mode of [0n, 1n, 2n]) {
-            const inst = ix(d, "calc", { a: bn(a), b: bn(b), c: bn(c), mode: bn(mode) }, []);
-            const tx = await send(svm, payer, [inst]);
-            if (mode !== 2n && !c) {
-              expect(customError(tx)).toBe(5101);
-              continue;
+              opt +
+              compact +
+              backend,
+          );
+          const programId = (await generateKeyPairSigner()).address;
+          const out = build(file, dir, programId, { sbpf });
+          const svm = new LiteSVM();
+          svm.addProgramFromFile(programId, out.soPath);
+          const idl = out.idl as unknown as Idl;
+          const d = { svm, programId, coder: new BorshCoder(idl), idl };
+          const payer = await fundedSigner(svm);
+          const base = 1n << 32n;
+          const max = base * base - 1n;
+          const samples = [
+            [0n, max, 1n],
+            [max, 0n, 0n],
+            [max, max, max],
+            [max, max, max - 1n],
+            [max, 2n, 2n],
+            [base, base, base - 1n],
+            [base + 1n, max, base],
+            [base + 1n, base + 1n, base + 2n],
+            [max - 1n, max - 1n, max - 2n],
+            [max, base - 2n, base - 1n],
+            [max - 7n, base + 15n, 1n << 63n],
+          ];
+          let seed = 187n;
+          const draw = () => (seed = (seed * 6364136223846793005n + 1442695040888963407n) & max);
+          for (let i = 0; i < 80; i++) samples.push([draw(), draw(), draw()]);
+          const bn = (x: bigint) => new BN(x.toString());
+          for (const [a, b, c] of samples)
+            for (const mode of [0n, 1n, 2n]) {
+              const inst = ix(d, "calc", { a: bn(a), b: bn(b), c: bn(c), mode: bn(mode) }, []);
+              const tx = await send(svm, payer, [inst]);
+              if (mode !== 2n && !c) {
+                expect(customError(tx)).toBe(5101);
+                continue;
+              }
+              const expected = mode === 2n ? a * b : (a * b + mode * (c - 1n)) / c;
+              if (expected > max) expect(customError(tx)).toBe(5100);
+              else expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(expected);
             }
-            const expected = mode === 2n ? a * b : (a * b + mode * (c - 1n)) / c;
-            if (expected > max) expect(customError(tx)).toBe(5100);
-            else expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(expected);
-          }
-        const inst = ix(d, "calc", { a: bn(1n), b: bn(2n), c: bn(3n), mode: bn(0n) }, []);
-        expect(customError(await send(svm, payer, [{ ...inst, data: inst.data!.slice(0, -1) }]))).toBe(102);
-      }));
+          const inst = ix(d, "calc", { a: bn(1n), b: bn(2n), c: bn(3n), mode: bn(0n) }, []);
+          expect(customError(await send(svm, payer, [{ ...inst, data: inst.data!.slice(0, -1) }]))).toBe(102);
+        }));
   }
 
   it("checks the derived key with duplicate and extra accounts, including the original error log", () =>

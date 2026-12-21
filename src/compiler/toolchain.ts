@@ -140,7 +140,7 @@ export const STACK_FRAME_V1 = 32767;
 export const STACK_TOTAL_V1 = 262144;
 
 /** clang's flags for SBF objects (the SDK's sbf.mk for the chosen SBPF version, plus TypeHelm's warnings). */
-export function sbfCflags(sbpf: Sbpf = "v0"): string[] {
+export function sbfCflags(sbpf: Sbpf = "v0", fastV3 = false): string[] {
   return [
     "-Werror",
     "-Wno-parentheses-equality",
@@ -151,6 +151,9 @@ export function sbfCflags(sbpf: Sbpf = "v0"): string[] {
     // of a call path share 256 KiB (STACK_TOTAL_V1, checked on the linked program by buildSharedObject).
     `-Wframe-larger-than=${fixedFrames(sbpf) ? STACK_FRAME : STACK_FRAME_V1}`,
     "-O2",
+    // On v3, charge the greedy allocator for opening another callee-saved register.
+    // Keep loop invariants near their uses to avoid extending live ranges across calls.
+    ...(sbpf === "v3" && fastV3 ? ["-mllvm", "-regalloc-csr-first-time-cost=50", "-mllvm", "-disable-machine-licm", "-DTS_FAST_V3=1"] : []),
     "-fno-builtin",
     // One section per function and constant, so the linker's --gc-sections can drop what nothing reaches.
     "-ffunction-sections",
@@ -179,10 +182,16 @@ function programInput(cFile: string, sbpf: Sbpf): string[] {
  * reports it cannot lay out (its own messages, printed while clang still succeeds), and on SBPF v1 and v2 a call path
  * whose frames together pass 256 KiB (from the linked program's calls and frame-pointer adjustments).
  */
-export function buildSharedObject(cFile: string, outSo: string, sbpf: Sbpf = "v0", tc = findToolchain(sbpf), opts: { brief?: boolean } = {}): void {
+export function buildSharedObject(
+  cFile: string,
+  outSo: string,
+  sbpf: Sbpf = "v0",
+  tc = findToolchain(sbpf),
+  opts: { brief?: boolean; fastV3?: boolean } = {},
+): void {
   const obj = outSo.replace(/\.so$/, ".o");
   const builtinsObj = outSo.replace(/\.so$/, ".builtins.o");
-  const cflags = sbfCflags(sbpf);
+  const cflags = sbfCflags(sbpf, opts.fastV3);
   const incs = tc.includes.flatMap((i, n) => (n < 2 ? ["-isystem", i] : ["-I", i]));
   try {
     const stderr = run(tc.clang, [...cflags, ...incs, "-o", obj, ...programInput(cFile, sbpf)]);
@@ -626,11 +635,11 @@ export class StackLimitError extends Error {
  * The stack frame of every function clang keeps in the object (helpers it inlined everywhere have none), from a
  * compile of `cFile` with the build's flags but no frame limit, and -fstack-usage. Nothing is kept of that compile.
  */
-export function measureFrames(cFile: string, sbpf: Sbpf = "v0", tc = findToolchain(sbpf)): Map<string, number> {
+export function measureFrames(cFile: string, sbpf: Sbpf = "v0", tc = findToolchain(sbpf), fastV3 = false): Map<string, number> {
   const dir = mkdtempSync(path.join(os.tmpdir(), "typesol-frames-"));
   try {
     const obj = path.join(dir, "m.o");
-    const flags = sbfCflags(sbpf).filter((f) => f !== "-Werror" && !f.startsWith("-Wframe-larger-than"));
+    const flags = sbfCflags(sbpf, fastV3).filter((f) => f !== "-Werror" && !f.startsWith("-Wframe-larger-than"));
     const incs = tc.includes.flatMap((i, n) => (n < 2 ? ["-isystem", i] : ["-I", i]));
     run(tc.clang, [...flags, ...incs, "-w", "-fstack-usage", "-o", obj, ...programInput(cFile, sbpf)]);
     const out = new Map<string, number>();

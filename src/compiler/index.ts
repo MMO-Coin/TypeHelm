@@ -168,6 +168,7 @@ export function build(
   }
   const runtimeHashes = Object.fromEntries(Object.entries(runtime).map(([k, f]) => [k, sha256(readFileSync(f))]));
   const first = generate(entry, { profile: opts.profile });
+  const fastV3 = sbpf === "v3" && first.model.constants.get("SBPF_V3_FAST")?.value === true;
   opts.onStep?.("generated");
   const root = path.dirname(path.resolve(entry));
   const changed = (rel: string) =>
@@ -202,12 +203,12 @@ export function build(
         },
         compile: (c, brief) => {
           writeFileSync(cPath, c);
-          buildSharedObject(cPath, soPath, sbpf, tc, { brief });
+          buildSharedObject(cPath, soPath, sbpf, tc, { brief, fastV3 });
         },
         measure: (c) => {
           writeFileSync(layoutC, c);
           try {
-            return measureFrames(layoutC, sbpf, tc);
+            return measureFrames(layoutC, sbpf, tc, fastV3);
           } finally {
             rmSync(layoutC, { force: true });
           }

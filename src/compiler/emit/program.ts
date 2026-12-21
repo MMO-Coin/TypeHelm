@@ -104,7 +104,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   if (stackAuto && typeof stackAuto.value !== "boolean") reporter.error(analysis.sourceFile, "STACK_AUTO must be true or false");
   const nativeWrites = model.constants.get("NATIVE_ACCOUNT_WRITES");
   if (nativeWrites && typeof nativeWrites.value !== "boolean") reporter.error(analysis.sourceFile, "NATIVE_ACCOUNT_WRITES must be true or false");
-  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS"]) {
+  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS", "SBPF_V3_FAST"]) {
     const flag = model.constants.get(name);
     if (flag && typeof flag.value !== "boolean") reporter.error(analysis.sourceFile, `${name} must be true or false`);
   }
@@ -221,7 +221,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   // Clamping the count to what fits would make extra accounts silently vanish from remainingAccounts():
   // refuse more than the array holds instead (ts_deserialize relies on this bound).
   out.push(`  if (*(const uint64_t *)input > TS_MAX_ACCOUNTS) TS_FAIL(TS_ERR_TOO_MANY_ACCOUNTS, "TypeSOL: at most ${limit} accounts per instruction");`);
-  out.push(`  ts_deserialize(input, &params);`);
+  out.push(...decodeAccounts(model));
   // loadAccountMut's record of the accounts it loaded: set up only in programs that use it (one store otherwise wasted).
   // Above 32 accounts the CPI scratch lists are taken from the heap when first needed.
   if (limit > 32) out.push(`  params.infos_cap = 0;`, `  params.metas = NULL;`);
@@ -252,6 +252,52 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   out.push(fallback ? `  return ix_${fallback.name}(&params);` : `  TS_FAIL(TS_ERR_INSTRUCTION_NOT_FOUND, "TypeSOL: unknown instruction");`);
   out.push(`}`);
   return out.join("\n") + "\n";
+}
+
+/**
+ * Specialize one short account list. Each length and duplicate test dominates
+ * every read at a later offset. Commit the pointers only after the last test.
+ * Dispatch, argument decoding and all account checks still use the ordinary path.
+ */
+function decodeAccounts(model: ProgramModel): string[] {
+  const slow = "  ts_deserialize(input, &params);";
+  const ix = model.instructions[0];
+  if (model.constants.get("SBPF_V3_FAST")?.value !== true || model.instructions.length !== 1 || !ix || ix.fallback) return [slow];
+  const count = ix.accounts.length;
+  if (count < 1 || count > 8) return [slow];
+  const defs = ["  const uint64_t offset0 = 8;"];
+  const guard = [`ts_ld64(input) == ${count}`];
+  const stores = [`    params.ka_num = ${count};`];
+  for (const [i, account] of ix.accounts.entries()) {
+    const k = account.kind;
+    let length: string;
+    if (k.kind === "signer") length = "0";
+    else if (k.kind === "account" && k.struct.layout !== "borsh") length = `sizeof(TSS_${k.struct.name}) + ${k.struct.accountDiscriminator.length}`;
+    else if (k.kind === "token" && !k.init) length = "TS_TOKEN_ACCOUNT_LEN";
+    else if (k.kind === "mint" && !k.init) length = "TS_MINT_LEN";
+    else if (i === count - 1 && count > 1) length = "";
+    else return [slow];
+    const offset = `offset${i}`;
+    const actual = `ts_ld64(input + ${offset} + 80)`;
+    if (i > 0) guard.push(`input[${offset}] == UINT8_MAX`);
+    if (length) guard.push(`${actual} == ${length}`);
+    stores.push(`    params.ka[${i}] = (TsAccount *)(input + ${offset});`);
+    const next = `${offset} + 88 + MAX_PERMITTED_DATA_INCREASE + 8 + (((${length || actual}) + 7) & ~(uint64_t)7)`;
+    if (i + 1 === count) stores.push(`    const uint8_t *end = input + ${next};`);
+    else defs.push(`  const uint64_t offset${i + 1} = ${next};`);
+  }
+  return [
+    "#if defined(TS_FAST_V3) && !defined(TS_RECORD_ENTRY_LEN)",
+    ...defs,
+    `  if (${guard.join(" &&\n      ")}) {`,
+    ...stores,
+    "    params.data_len = ts_ld64(end);",
+    "    params.data = end + 8;",
+    "    params.program_id = (const SolPubkey *)(params.data + params.data_len);",
+    "  } else",
+    "#endif",
+    slow,
+  ];
 }
 
 /** The views whose owner checks share the cache (see ProgramModel.ownerCache). */

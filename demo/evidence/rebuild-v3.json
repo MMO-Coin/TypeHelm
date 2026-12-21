@@ -5,7 +5,7 @@
   "target": "sbpfv3",
   "platformTools": "v1.56",
   "builtinsSha256": "911edc03b6d0846744a973a2bb4126fe48947063e963969a3c18daecb7ba1212",
-  "runtimeSha256": "872e7e7f8794a4bd5d267c45fba3205edb1ffc3fcb5678435e68126fdbaeb706",
+  "runtimeSha256": "7729a48716e75a394bb4db6afa8e52141b0f6fd4e24144be7490721765d54ac7",
   "bytes": 8584,
   "sha256": "960e2731da973578eb22153f5bbcb8ef88fda45a0d0000eeb0ae2ebd5b9a0baa"
 }
