@@ -175,6 +175,7 @@ export abstract class CallEmitter extends ExpressionEmitter {
           else this.line(`if (!${cond.c}) return ts_fail_code(${code.c}, ${cString(`Error: the code returned (${this.location(node)})`)});`);
           return undefined;
         }
+        this.math?.require(node, this.scopes, (name) => this.lookup(name));
         // A built-in ProgramError: its u64 form (the index shifted into the high 32 bits), as solana_program returns it.
         if (ts.isPropertyAccessExpression(args[1]) && this.exportName(args[1].expression) === "ProgramError") {
           if (!PROGRAM_ERRORS.includes(args[1].name.text)) this.fail(args[1].name, `ProgramError has no ${args[1].name.text}`);
@@ -418,8 +419,10 @@ export abstract class CallEmitter extends ExpressionEmitter {
         const [x, y, z] = vals.map((v, i) => this.expect(v.literal !== undefined ? this.literal(v.literal, ty, args[i]) : v, ty, args[i]));
         const t = this.tmp("md");
         this.line(`${wide ? "unsigned __int128" : "uint64_t"} ${t};`);
-        this.line(`TS_TRY(ts_mul_div${wide ? "_u128" : ""}(${x.c}, ${y.c}, ${z.c}, ${builtin === "mulDivCeil"}, &${t}));`);
-        return { c: t, type: ty };
+        const result = { c: t, type: ty };
+        const direct = wide ? undefined : this.math?.ratio(x, y, z, builtin === "mulDivCeil", result);
+        this.line(direct ?? `TS_TRY(ts_mul_div${wide ? "_u128" : ""}(${x.c}, ${y.c}, ${z.c}, ${builtin === "mulDivCeil"}, &${t}));`);
+        return result;
       }
       case "f64FromBits":
       case "f64Bits": {

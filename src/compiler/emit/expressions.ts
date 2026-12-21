@@ -306,6 +306,7 @@ export abstract class ExpressionEmitter extends StorageEmitter {
         if (l.type.kind === "vec" || l.type.kind === "rawArray") this.fail(node, `"${node.text}" is a list; use .get(i) and .length`);
         if (l.type.kind === "rbTree") this.fail(node, `"${node.text}" is a RedBlackTree; use its methods (get, insert, remove, min, max, for … of)`);
         if (l.type.kind === "remaining") return { c: l.c, type: l.type };
+        if (this.math && l.type.kind === "int" && l.type.name === "u64") return this.math.load(l, this.scopes, { c: l.c, type: l.type });
         return l.type.kind === "pubkey" && !l.ptr ? { c: `(&${l.c})`, type: l.type } : { c: l.c, type: l.type };
       }
       const k = this.model.constants.get(node.text);
@@ -1114,6 +1115,14 @@ export abstract class ExpressionEmitter extends StorageEmitter {
     this.line(`${ct} ${t};`);
     const failOverflow = `TS_FAIL(TS_ERR_OVERFLOW, "TypeSOL: arithmetic overflow")`;
     if (type.name === "u256") return this.arith256(op, left, right, node, t, failOverflow);
+    const result = { c: t, type };
+    if (this.math && type.name === "u64") {
+      const direct = this.math.arithmetic(op, left, right, result);
+      if (direct) {
+        this.line(direct);
+        return result;
+      }
+    }
     // Inside panicsAt(location, …): Rust's panic, with the message its overflow checks give this operator.
     const at = this.panicAt;
     const rust = (message: string) => `{ ${this.panicC(message, at!).join(" ")} }`;
@@ -1184,7 +1193,7 @@ export abstract class ExpressionEmitter extends StorageEmitter {
       default:
         this.fail(node, "unsupported arithmetic operator");
     }
-    return { c: t, type };
+    return result;
   }
 
   /** u256 arithmetic through the runtime's limb routines (checked like the other integers). */

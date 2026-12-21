@@ -167,8 +167,9 @@ export function build(
     for (const file of ["sbpf-v3.c", "sbpf-v3.ld"]) runtime["<runtime>/" + file] = path.join(RUNTIME_DIR, file);
   }
   const runtimeHashes = Object.fromEntries(Object.entries(runtime).map(([k, f]) => [k, sha256(readFileSync(f))]));
-  const first = generate(entry, { profile: opts.profile });
-  const fastV3 = sbpf === "v3" && first.model.constants.get("SBPF_V3_FAST")?.value === true;
+  const emit = { profile: opts.profile, sbpfV3: sbpf === "v3" };
+  const first = generate(entry, emit);
+  const fastV3 = emit.sbpfV3 && ["SBPF_V3_FAST", "SBPF_V3_MATH"].some((flag) => first.model.constants.get(flag)?.value === true);
   opts.onStep?.("generated");
   const root = path.dirname(path.resolve(entry));
   const changed = (rel: string) =>
@@ -197,7 +198,7 @@ export function build(
       {
         // Another layout is generated from the same sources, read again: they must not have changed since.
         generate: (plan) => {
-          const g = generate(entry, { profile: opts.profile, stack: plan });
+          const g = generate(entry, { ...emit, stack: plan });
           for (const f of g.files) if (g.texts.get(f) !== first.texts.get(f)) throw changed(path.relative(root, f));
           return g;
         },

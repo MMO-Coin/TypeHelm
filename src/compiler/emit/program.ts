@@ -15,6 +15,7 @@ import {
   type EmitOptions,
 } from "./shared.js";
 import { FunctionEmitter } from "./function.js";
+import { scaleHelpers } from "./math.js";
 import { emitBorshCodecs, emitNativeBorshCodecs } from "./borsh.js";
 import { emitRbTrees } from "./rbtree.js";
 
@@ -24,6 +25,8 @@ import { emitRbTrees } from "./rbtree.js";
  */
 export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string {
   const { model, reporter } = analysis;
+  const math = opts.sbpfV3 && model.constants.get("SBPF_V3_MATH")?.value === true;
+  opts = { ...opts, mathScales: math ? new Set() : undefined };
   model.ownerCache = makesNativeViews(model);
 
   // Bodies first: they register events, string-literal errors and PDA descriptions.
@@ -104,7 +107,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   if (stackAuto && typeof stackAuto.value !== "boolean") reporter.error(analysis.sourceFile, "STACK_AUTO must be true or false");
   const nativeWrites = model.constants.get("NATIVE_ACCOUNT_WRITES");
   if (nativeWrites && typeof nativeWrites.value !== "boolean") reporter.error(analysis.sourceFile, "NATIVE_ACCOUNT_WRITES must be true or false");
-  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS", "SBPF_V3_FAST"]) {
+  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS", "SBPF_V3_FAST", "SBPF_V3_MATH"]) {
     const flag = model.constants.get(name);
     if (flag && typeof flag.value !== "boolean") reporter.error(analysis.sourceFile, `${name} must be true or false`);
   }
@@ -122,7 +125,9 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   if (model.ownerCache) out.push(`#define TS_OWNER_CACHE 1`);
   // An error with code 0 must not return 0 (success): see ts_fail.
   if ([...model.errorEnums.values()].some((m) => [...m.values()].some((e) => e.code === 0))) out.push(`#define TS_CUSTOM_ZERO 1`);
+  if (math) out.push("#define TS_V3_MATH 1");
   out.push(`#include "typesol_rt.h"`, "");
+  if (opts.mathScales) out.push(...scaleHelpers(opts.mathScales));
 
   for (const inner of model.options.values())
     if (inner.kind !== "struct" && inner.kind !== "array")
@@ -221,7 +226,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   // Clamping the count to what fits would make extra accounts silently vanish from remainingAccounts():
   // refuse more than the array holds instead (ts_deserialize relies on this bound).
   out.push(`  if (*(const uint64_t *)input > TS_MAX_ACCOUNTS) TS_FAIL(TS_ERR_TOO_MANY_ACCOUNTS, "TypeSOL: at most ${limit} accounts per instruction");`);
-  out.push(...decodeAccounts(model));
+  out.push(...decodeAccounts(model, !!math));
   // loadAccountMut's record of the accounts it loaded: set up only in programs that use it (one store otherwise wasted).
   // Above 32 accounts the CPI scratch lists are taken from the heap when first needed.
   if (limit > 32) out.push(`  params.infos_cap = 0;`, `  params.metas = NULL;`);
@@ -259,10 +264,10 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
  * every read at a later offset. Commit the pointers only after the last test.
  * Dispatch, argument decoding and all account checks still use the ordinary path.
  */
-function decodeAccounts(model: ProgramModel): string[] {
+function decodeAccounts(model: ProgramModel, math: boolean): string[] {
   const slow = "  ts_deserialize(input, &params);";
   const ix = model.instructions[0];
-  if (model.constants.get("SBPF_V3_FAST")?.value !== true || model.instructions.length !== 1 || !ix || ix.fallback) return [slow];
+  if ((!math && model.constants.get("SBPF_V3_FAST")?.value !== true) || model.instructions.length !== 1 || !ix || ix.fallback) return [slow];
   const count = ix.accounts.length;
   if (count < 1 || count > 8) return [slow];
   const defs = ["  const uint64_t offset0 = 8;"];

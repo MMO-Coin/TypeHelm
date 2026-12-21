@@ -1899,7 +1899,9 @@ export abstract class StatementEmitter extends CpiEmitter {
       else this.line(`${valueC(type)}${type.kind === "account" ? "" : " "}${c} = ${this.ownedString(v).c};`);
       // A struct a helper returned lives in a local this function owns, not in account data.
       const owned = type.kind === "structRef" && ts.isCallExpression(init) && !!this.helperOf(init);
-      this.scopes.at(-1)!.set(name, { c, type, mutable, ...(owned ? { paths: [`@${c}`], owned } : {}) });
+      const local = { c, type, mutable, ...(owned ? { paths: [`@${c}`], owned } : {}) };
+      this.math?.bind(local, v);
+      this.scopes.at(-1)!.set(name, local);
     }
   }
 

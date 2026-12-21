@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { MathV3 } from "./math.js";
 import { type Analysis, type TypeArg, type TypeScope, calleeName, resolveScalarType, structNameOf } from "../analyze.js";
 import type { Reporter } from "../diagnostics.js";
 import {
@@ -34,6 +35,7 @@ import {
  * scopes, evaluation-order snapshots and account lookups.
  */
 export abstract class EmitterBase {
+  protected readonly math?: MathV3;
   protected readonly reporter: Reporter;
   protected readonly model: ProgramModel;
   protected get brand() {
@@ -125,6 +127,7 @@ export abstract class EmitterBase {
   protected scopeBlocks = 0;
 
   constructor(analysis: Analysis, target: Instruction | Helper, opts: EmitOptions = {}) {
+    if (opts.mathScales) this.math = new MathV3(opts.mathScales);
     this.profile = !!opts.profile;
     this.stack = opts.stack ?? {};
     this.scopeTemps = !!this.stack.scope?.has("accounts" in target ? `ix_${target.name}` : `fn_${target.name}`);

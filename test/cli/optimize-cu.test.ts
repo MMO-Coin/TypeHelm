@@ -26,6 +26,7 @@ export function check(user: Signer, vault: AccountInfo): void {
 const opt = "\nconst OPTIMIZE_CU = true;\n";
 const compact = "\nconst COMPACT_ERRORS = true;\n";
 const fast = "\nconst SBPF_V3_FAST = true;\n";
+const math = "\nconst SBPF_V3_MATH = true;\n";
 const v3 = process.env.TYPEHELM_V3_LLVM ?? process.env.TYPESOL_V3_LLVM;
 
 describe("optional compute optimizations", () => {
@@ -47,7 +48,7 @@ describe("optional compute optimizations", () => {
         canonical.replace("requirePda(vault", "const again = bump; requirePda(vault"),
       ])
         expect(emit(variant + opt)).toContain("ts_require_pda_fit(");
-      for (const flag of [opt, compact, fast]) expect(() => emit(canonical + flag.replace("true", "42n"))).toThrow(/must be true or false/);
+      for (const flag of [opt, compact, fast, math]) expect(() => emit(canonical + flag.replace("true", "42n"))).toThrow(/must be true or false/);
     }));
 
   it("keeps the register policy and specialized decoder opt-in on v3", () =>
@@ -60,6 +61,8 @@ describe("optional compute optimizations", () => {
         writeFileSync(file, canonical + opt);
         const baseline = readFileSync(build(file, dir, id, { sbpf }).soPath);
         writeFileSync(file, canonical + opt + fast);
+        expect(readFileSync(build(file, dir, id, { sbpf }).soPath)).toEqual(baseline);
+        writeFileSync(file, canonical + opt + math);
         expect(readFileSync(build(file, dir, id, { sbpf }).soPath)).toEqual(baseline);
       }
     }));
@@ -129,8 +132,8 @@ export function total(a:TokenAccount,b:TokenAccount,delta:u64):u64 {
 
   for (const sbpf of SBPF_VERSIONS) {
     if (sbpf === "v3" && !v3) continue;
-    for (const backend of sbpf === "v3" ? ["", fast] : [""])
-      it(`preserves checked arithmetic on ${sbpf}${backend ? " with register returns" : ""}`, () =>
+    for (const backend of sbpf === "v3" ? ["", fast, math] : [""])
+      it(`preserves checked arithmetic on ${sbpf}${backend === math ? " with v3 math" : backend ? " with register returns" : ""}`, () =>
         temporary(async (file, dir) => {
           writeFileSync(
             file,
@@ -186,6 +189,91 @@ export function calc(a:u64, b:u64, c:u64, mode:u64):u64 {
           expect(customError(await send(svm, payer, [{ ...inst, data: inst.data!.slice(0, -1) }]))).toBe(102);
         }));
   }
+
+  it("narrows immutable u64 operands only after a dominating guard", () =>
+    temporary(async (file) => {
+      const compile = (body: string, sbpfV3 = true) => {
+        writeFileSync(
+          file,
+          `import {type u64, require} from "typehelm";
+export function calc(a:u64, b:u64):u64 { ${body} }` + math,
+        );
+        return generate(file, { sbpfV3 }).c;
+      };
+      const safe = 'require(a <= 4294967295n && b < 4294967296n, "range"); const x = a*b; return x + 1n;';
+      expect(compile(safe)).not.toContain("ts_mul_overflow_u64(");
+      expect(compile(safe)).not.toContain("ts_add_overflow_u64(");
+      expect(compile(safe, false)).toContain("ts_mul_overflow_u64(");
+      for (const body of [
+        'if (b > 0n) { require(a <= 3n, "range"); } return a*4n;',
+        'require(a <= 3n || b <= 3n, "range"); return a*4n;',
+        'let x = a; require(x <= 3n, "range"); x = b; return x*4n;',
+        'require(a <= 4294967296n && b <= 4294967296n, "range"); return a*b;',
+      ])
+        expect(compile(body)).toContain("ts_mul_overflow_u64(");
+    }));
+
+  if (v3)
+    it("matches BigInt across fixed-point scale, carry and overflow boundaries", () =>
+      temporary(async (file, dir) => {
+        writeFileSync(
+          file,
+          `import {type u64, require, mulDiv, mulDivCeil} from "typesol";
+export function calc(a:u64, b:u64, mode:u64):u64 {
+  if (mode === 0n) return mulDiv(a,b,1000000000000000000n);
+  if (mode === 1n) return mulDiv(a,b,4294967297n);
+  if (mode === 2n) return mulDiv(a,b,9223372036854775808n);
+  if (mode === 3n) return mulDiv(a,b,18446744073709551615n);
+  if (mode === 4n) return mulDiv(a,b,1000000000000n);
+  require(b <= 4294967296n,"rate");
+  if (mode === 5n) return mulDivCeil(a,b,4294967296n);
+  if (mode === 6n) return mulDiv(b,a,4294967296n);
+  require(a <= 10000n && b > 0n,"small");
+  return mulDivCeil(a,1234n,b);
+}` + math,
+        );
+        const programId = (await generateKeyPairSigner()).address;
+        const out = build(file, dir, programId, { sbpf: "v3" });
+        const code = generate(file, { sbpfV3: true }).c;
+        expect(code).toContain("ts_fraction(");
+        expect(code.match(/unsigned __int128 ts_scale_result_/g)).toHaveLength(4);
+        const svm = new LiteSVM();
+        svm.addProgramFromFile(programId, out.soPath);
+        const idl = out.idl as unknown as Idl;
+        const d = { svm, programId, coder: new BorshCoder(idl), idl };
+        const payer = await fundedSigner(svm);
+        const max = (1n << 64n) - 1n;
+        const bn = (x: bigint) => new BN(x.toString());
+        const scales = [10n ** 18n, 4294967297n, 1n << 63n, max, 10n ** 12n, 1n << 32n, 1n << 32n];
+        let seed = 90210n;
+        const draw = () => (seed = (seed * 6364136223846793005n + 1442695040888963407n) & max);
+        for (let mode = 0; mode <= 7; mode++) {
+          const scale = scales[mode] ?? 10000n;
+          const pairs = [
+            [0n, max],
+            [max, max],
+            [max, scale],
+            [scale, max],
+            [max, scale - 1n],
+            [max - 1n, 1n],
+            [1n, 0n],
+            [1n, 1n],
+            [max, (scale + 1n) & max],
+          ];
+          for (let i = 0; i < 60; i++) pairs.push([draw(), draw()]);
+          for (let [a, b] of pairs) {
+            if (mode >= 5) b %= 4294967297n;
+            if (mode === 7) {
+              a %= 10001n;
+              b = b || 1n;
+            }
+            const tx = await send(svm, payer, [ix(d, "calc", { a: bn(a), b: bn(b), mode: bn(BigInt(mode)) }, [])]);
+            const expected = mode === 7 ? (a * 1234n + b - 1n) / b : (a * b + (mode === 5 ? scale - 1n : 0n)) / scale;
+            if (expected > max) expect(customError(tx)).toBe(5100);
+            else expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(expected);
+          }
+        }
+      }));
 
   it("checks the derived key with duplicate and extra accounts, including the original error log", () =>
     temporary(async (file, dir) => {

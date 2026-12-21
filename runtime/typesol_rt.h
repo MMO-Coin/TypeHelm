@@ -263,10 +263,25 @@ static inline __attribute__((always_inline)) bool ts_sub_overflow_u64(uint64_t a
   return b > a;
 }
 
+#ifdef TS_V3_MATH
+/* The emitter proves 0 < scale <= 2^32 and rate <= scale. Split before multiplying. */
+static inline __attribute__((always_inline)) uint64_t ts_fraction(uint64_t amount, uint64_t rate, uint64_t scale, bool ceil) {
+  uint64_t tail = (amount % scale) * rate;
+  return (amount / scale) * rate + (tail + (ceil ? scale - 1 : 0)) / scale;
+}
+
+/* v3 DIV64 has a register form. Select it explicitly so LLVM cannot
+   canonicalize the quotient check into a double-width multiplication.
+   The caller must guard the divisor before reaching this instruction. */
+static inline __attribute__((always_inline)) uint64_t ts_div64_nonzero(uint64_t n, uint64_t d) {
+  __asm__ volatile("div64 %0, %1" : "+r"(n) : "r"(d));
+  return n;
+}
+#endif
 /*
- * Checked u64 multiplication. __builtin_mul_overflow widens to 128 bits and calls __multi3 on SBF (tens of CU;
- * clang also rewrites a division-based test back into that call). When both factors fit in 32 bits the product
- * cannot overflow, so only larger factors pay for the full check.
+ * Checked u64 multiplication. __builtin_mul_overflow widens to 128 bits and calls __multi3 on SBF.
+ * A wrapped product is strictly smaller than the true product. Dividing it by a nonzero factor
+ * cannot recover the other factor in that case.
  */
 static inline __attribute__((always_inline)) bool ts_mul_overflow_u64(uint64_t a, uint64_t b, uint64_t *out) {
 #ifdef TS_OPTIMIZE_CU
@@ -274,10 +289,14 @@ static inline __attribute__((always_inline)) bool ts_mul_overflow_u64(uint64_t a
   if (!a) return false;
   if (__builtin_constant_p(b)) return b != 0 && a > UINT64_MAX / b;
   if (__builtin_constant_p(a)) return b > UINT64_MAX / a;
+#ifdef TS_V3_MATH
+  return ts_div64_nonzero(*out, a) != b;
+#else
   uint64_t limit = UINT64_MAX / a;
   /* Keep LLVM from turning this test back into a call to __multi3. */
   __asm__("" : "+r"(limit));
   return b > limit;
+#endif
 #else
   if (((a | b) >> 32) == 0) {
     *out = a * b;
@@ -2765,6 +2784,10 @@ static __attribute__((noinline, unused)) uint64_t ts_div_pair(uint64_t hi, uint6
   /* Scale into the upper half of a word. c > UINT32_MAX, so the scale
      fits one digit. Since hi < c, the scaled numerator still fits two words. */
   uint64_t scale = UINT64_MAX / c;
+#ifdef TS_V3_MATH
+  /* A constant divisor can be normalized with shifts alone. Here c > UINT32_MAX. */
+  if (__builtin_constant_p(c)) scale = 1ULL << __builtin_clzll(c);
+#endif
   if (scale > 1) {
     uint64_t carry = ((lo >> 32) * scale + (((uint32_t)lo * scale) >> 32)) >> 32;
     hi = hi * scale + carry;

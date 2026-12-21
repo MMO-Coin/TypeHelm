@@ -474,6 +474,10 @@ export interface HeapCandidate {
 }
 
 export interface EmitOptions {
+  /** Enable target-specific lowering only when compiling for SBPF v3. */
+  sbpfV3?: boolean;
+  /** Internal pool shared by functions in a single translation unit. */
+  mathScales?: Set<bigint>;
   /** Log a marker and the remaining compute units before every statement (`typesol build --profile`). */
   profile?: boolean;
   /** Source text by absolute path (an editor's unsaved buffers), read instead of the files on disk. */
