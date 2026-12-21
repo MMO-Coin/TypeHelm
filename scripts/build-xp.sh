@@ -54,7 +54,11 @@ const hash = file => createHash("sha256").update(readFileSync(file)).digest("hex
 // Verify the corrected compiler separately from the original deployment.
 const current = JSON.parse(readFileSync("evidence/rebuild-v3.json", "utf8"));
 assert.equal(current.address, proof.address);
-const rebuilt = { ...proof.inputs, "../runtime/typesol_builtins.c": current.builtinsSha256 };
+const rebuilt = {
+  ...proof.inputs,
+  "../runtime/typesol_builtins.c": current.builtinsSha256,
+  "../runtime/typesol_rt.h": current.runtimeSha256,
+};
 for (const [file, digest] of Object.entries(rebuilt)) assert.equal(hash(file), digest, file);
 assert.equal(hash("target/reward-v3.so"), proof.sha256);
 assert.equal(hash("target/reward/reward.so"), current.sha256);

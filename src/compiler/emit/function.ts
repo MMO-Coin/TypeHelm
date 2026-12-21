@@ -92,7 +92,8 @@ export class FunctionEmitter extends StatementEmitter {
   emitInstruction(): string {
     const ix = this.ix!;
     const head: string[] = [];
-    head.push(`__attribute__((noinline)) static uint64_t ix_${ix.name}(TsParams *params) {`);
+    const inline = this.model.constants.get("OPTIMIZE_CU")?.value === true && this.model.instructions.length === 1 && ix.accounts.length <= 1;
+    head.push(`__attribute__((${inline ? "always_inline" : "noinline"})) static uint64_t ix_${ix.name}(TsParams *params) {`);
     const n = ix.accounts.length;
     const limit = accountLimit(this.model);
     if (n > limit) this.reporter.fail(ix.node, `instructions may take at most ${limit} accounts (const MAX_ACCOUNTS = …n raises it, up to 255)`);
@@ -305,8 +306,15 @@ export class FunctionEmitter extends StatementEmitter {
     // only a transaction wrong in both ways sees a different error.
     const argsStart = head.length;
     if (ix.args.length) head.push(`  uint64_t off = ${ix.discriminator.length};`);
-    const need = (bytes: string) =>
+    // Integer and key decoders cannot fail once all bytes are present. A single bounds check preserves error order.
+    const fixed =
+      this.model.constants.get("OPTIMIZE_CU")?.value === true && ix.args.length > 0 && ix.args.every((a) => a.type.kind === "pubkey" || a.type.kind === "int");
+    const check = (bytes: string) =>
       head.push(`  if (params->data_len < off + ${bytes}) TS_FAIL(TS_ERR_INSTRUCTION_DATA, "TypeSOL: instruction data too short");`);
+    if (fixed) check(String(ix.args.reduce((n, a) => n + (a.type.kind === "int" ? INT_INFO[a.type.name].bytes : 32), 0)));
+    const need = (bytes: string) => {
+      if (!fixed) check(bytes);
+    };
     for (const a of ix.args) {
       const at = `params->data + off`;
       if (a.type.kind === "string") {

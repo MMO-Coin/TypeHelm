@@ -104,6 +104,15 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   if (stackAuto && typeof stackAuto.value !== "boolean") reporter.error(analysis.sourceFile, "STACK_AUTO must be true or false");
   const nativeWrites = model.constants.get("NATIVE_ACCOUNT_WRITES");
   if (nativeWrites && typeof nativeWrites.value !== "boolean") reporter.error(analysis.sourceFile, "NATIVE_ACCOUNT_WRITES must be true or false");
+  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS"]) {
+    const flag = model.constants.get(name);
+    if (flag && typeof flag.value !== "boolean") reporter.error(analysis.sourceFile, `${name} must be true or false`);
+  }
+  if (model.constants.get("OPTIMIZE_CU")?.value === true) {
+    out.push("#define TS_OPTIMIZE_CU 1");
+    if (model.instructions.length === 1 && model.instructions[0]!.accounts.length === 1) out.push("#define TS_SINGLE_ACCOUNT 1");
+  }
+  if (model.constants.get("COMPACT_ERRORS")?.value === true) out.push("#define TS_COMPACT_ERRORS 1");
   // resizeAccount on a remaining account: the entrypoint records every account's size when the instruction starts.
   if ([...helperBodies, ...ixBodies].some((b) => b.includes("ts_entry_len("))) out.push(`#define TS_RECORD_ENTRY_LEN 1`);
   // The account-creating runtime helpers leave out the check of the seed limits when every seed list this program

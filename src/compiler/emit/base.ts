@@ -639,7 +639,7 @@ export abstract class EmitterBase {
     extra: number,
     bound?: boolean,
     withBump?: boolean,
-  ): { name: string; count: number; idl: IdlSeed[] | undefined; fit: boolean };
+  ): { name: string; count: number; idl: IdlSeed[] | undefined; fit: boolean; identity?: string };
   protected abstract recordPda(account: AccountParam, idl: IdlSeed[] | undefined): void;
   protected abstract create(node: ts.CallExpression, target: AccountParam, topLevel: boolean, ifNeeded?: boolean): Value;
   protected abstract createAta(node: ts.CallExpression, target: AccountParam, topLevel: boolean): Value | undefined;

@@ -72,8 +72,14 @@
 extern __attribute__((noreturn)) void abort(void); /* declared again with the other syscalls below */
 #endif
 /* Every failure logs through this one sol_log_ call: each syscall call site costs a 16-byte relocation in the binary. */
+#ifdef TS_COMPACT_ERRORS
+static inline __attribute__((always_inline)) uint64_t ts_fail(uint64_t code, const char *msg, uint64_t len) {
+  (void)msg;
+  (void)len;
+#else
 static __attribute__((noinline)) uint64_t ts_fail(uint64_t code, const char *msg, uint64_t len) {
   sol_log_(msg, len);
+#endif
 #ifdef TS_PANIC_ON_OVERFLOW
   /* PANIC_ON_OVERFLOW: arithmetic fails as a Rust `checked_*().unwrap()` does, with a panic (ProgramFailedToComplete). */
 #ifdef TS_PANIC_ABORT
@@ -259,11 +265,22 @@ static inline __attribute__((always_inline)) bool ts_sub_overflow_u64(uint64_t a
  * cannot overflow, so only larger factors pay for the full check.
  */
 static inline __attribute__((always_inline)) bool ts_mul_overflow_u64(uint64_t a, uint64_t b, uint64_t *out) {
+#ifdef TS_OPTIMIZE_CU
+  *out = a * b;
+  if (!a) return false;
+  if (__builtin_constant_p(b)) return b != 0 && a > UINT64_MAX / b;
+  if (__builtin_constant_p(a)) return b > UINT64_MAX / a;
+  uint64_t limit = UINT64_MAX / a;
+  /* Keep LLVM from turning this test back into a call to __multi3. */
+  __asm__("" : "+r"(limit));
+  return b > limit;
+#else
   if (((a | b) >> 32) == 0) {
     *out = a * b;
     return false;
   }
   return __builtin_mul_overflow(a, b, out);
+#endif
 }
 
 /*
@@ -690,7 +707,23 @@ static inline __attribute__((always_inline)) void ts_deserialize(const uint8_t *
   uint64_t n = *(const uint64_t *)input;
   input += 8;
   params->ka_num = n;
+#ifdef TS_SINGLE_ACCOUNT
+  /* The loader only duplicates earlier accounts. Decode the first record
+     directly and leave any remaining accounts to the general decoder. */
+  uint64_t i = 0;
+  if (n) {
+    TsAccount *first = (TsAccount *)input;
+    params->ka[0] = first;
+#ifdef TS_RECORD_ENTRY_LEN
+    *(ts_u32_unaligned *)first->padding = (uint32_t)first->data_len;
+#endif
+    input = (const uint8_t *)(((uint64_t)(input + 88 + first->data_len + MAX_PERMITTED_DATA_INCREASE) + 7) & ~(uint64_t)7) + 8;
+    i = 1;
+  }
+  for (; i < n; i++) {
+#else
   for (uint64_t i = 0; i < n; i++) {
+#endif
     uint8_t dup = input[0];
     if (dup != UINT8_MAX) {
       params->ka[i] = params->ka[dup]; /* the loader only ever points back at an earlier account */
@@ -812,6 +845,9 @@ static __attribute__((noinline, unused)) void ts_log_base64(const char *prefix, 
  * tries the bumps 255 down to 1: bump 0 is never tried, and seeds whose 255 attempts all land on the curve have no
  * address.
  */
+#ifdef TS_OPTIMIZE_CU
+__attribute__((always_inline))
+#endif
 static inline uint64_t ts_find_pda_fit(const SolSignerSeed *seeds, int n, const SolPubkey *program, SolPubkey *out, uint8_t *bump_out) {
   /* The seed list is built once; each attempt only changes the bump byte it points at. */
   SolBytes parts[TS_MAX_PDA_SEEDS + 2];
@@ -1306,6 +1342,10 @@ static inline int64_t ts_key_cmp(const SolPubkey *a, const SolPubkey *b) {
 }
 
 /* ---- PDA ----------------------------------------------------------------- */
+static inline uint64_t ts_check_canonical_pda(const TsAccount *a, const SolPubkey *derived) {
+  if (!ts_key_eq(derived, &a->key)) TS_FAIL(TS_ERR_SEEDS, "TypeSOL: PDA seeds do not match account");
+  return SUCCESS;
+}
 static inline uint64_t ts_require_pda(const TsAccount *a, const SolSignerSeed *seeds, int n,
                                       const SolPubkey *program_id) {
   SolPubkey derived;
@@ -2676,14 +2716,66 @@ static inline uint64_t ts_str_copy(TS_Str a, TS_Str *out) {
   return SUCCESS;
 }
 
+#ifdef TS_OPTIMIZE_CU
+/* One base-2^32 quotient digit, as in ts_divlu_norm in typesol_builtins.c.
+   The normalized high digit is at least 2^31, so the estimate is at most two too large. */
+static inline __attribute__((always_inline)) uint64_t ts_div_digit(uint64_t upper, uint32_t digit, uint64_t divisor) {
+  const uint64_t base = 1ULL << 32, high = divisor >> 32;
+  uint64_t q = upper / high, r = upper - q * high;
+  while (q >= base || q * (uint32_t)divisor > (r << 32 | digit)) {
+    q--;
+    r += high;
+    if (r >= base) break;
+  }
+  return q;
+}
+
+/* A nonzero divisor and a quotient known to fit in one word (hi < c). */
+static __attribute__((noinline, unused)) uint64_t ts_div_pair(uint64_t hi, uint64_t lo, uint64_t c) {
+  if (c <= UINT32_MAX) {
+    uint64_t mid = (hi << 32) | (lo >> 32);
+    return ((mid / c) << 32) | (((mid % c) << 32) | (uint32_t)lo) / c;
+  }
+  /* Scale into the upper half of a word. c > UINT32_MAX, so the scale
+     fits one digit. Since hi < c, the scaled numerator still fits two words. */
+  uint64_t scale = UINT64_MAX / c;
+  if (scale > 1) {
+    uint64_t carry = ((lo >> 32) * scale + (((uint32_t)lo * scale) >> 32)) >> 32;
+    hi = hi * scale + carry;
+    lo *= scale;
+    c *= scale;
+  }
+  uint64_t first = hi < (c >> 32) ? 0 : ts_div_digit(hi, lo >> 32, c);
+  uint64_t rest = ((hi << 32) | (lo >> 32)) - first * c;
+  return (first << 32) | ts_div_digit(rest, (uint32_t)lo, c);
+}
+#endif
+
 /* floor or ceil of a * b / c through a 128-bit product; fails on c == 0 or a result above u64. */
 static inline uint64_t ts_mul_div(uint64_t a, uint64_t b, uint64_t c, bool ceil, uint64_t *out) {
   if (c == 0) TS_FAIL(TS_ERR_DIV_ZERO, "TypeSOL: division by zero");
+#ifdef TS_OPTIMIZE_CU
+  /* Form the high word from 32-bit partial products without calling __multi3.
+     Neither cross product plus its incoming carry can reach 2^64. */
+  uint64_t al = (uint32_t)a, bl = (uint32_t)b, ah = a >> 32, bh = b >> 32;
+  uint64_t left = ah * bl + ((al * bl) >> 32);
+  uint64_t right = al * bh + (uint32_t)left;
+  uint64_t hi = ah * bh + (left >> 32) + (right >> 32);
+  uint64_t lo = a * b;
+  /* The largest rounded numerator is (2^64 - 1)^2 + 2^64 - 2. */
+  if (ceil) {
+    lo += c - 1;
+    hi += lo < c - 1;
+  }
+  if (hi >= c) TS_FAIL(TS_ERR_OVERFLOW, "TypeSOL: arithmetic overflow");
+  *out = hi ? ts_div_pair(hi, lo, c) : lo / c;
+#else
   unsigned __int128 p = (unsigned __int128)a * b;
   unsigned __int128 q = p / c;
   if (ceil && p % c != 0) q += 1;
   if (q > UINT64_MAX) TS_FAIL(TS_ERR_OVERFLOW, "TypeSOL: arithmetic overflow");
   *out = (uint64_t)q;
+#endif
   return SUCCESS;
 }
 

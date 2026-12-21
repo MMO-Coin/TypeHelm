@@ -93,6 +93,25 @@ const LIST_METHODS = new Set(["forEach", "some", "every", "find", "findIndex", "
 const BYTE_METHODS = new Set(["pushLE", "pushKey", "pushBorsh", "setLE", "truncate"]);
 
 export abstract class CallEmitter extends ExpressionEmitter {
+  private canonical?: { use: ts.CallExpression; identity: string; address: string; line: number; emitted: string };
+
+  // Limit reuse to a single const binding immediately followed by a standalone check of that binding.
+  // The seed emitter supplies an identity only when evaluating the list emitted no code.
+  private rememberCanonical(node: ts.CallExpression, identity: string, address: string) {
+    const decl = node.parent;
+    if (!ts.isVariableDeclaration(decl) || decl.initializer !== node || !ts.isIdentifier(decl.name)) return;
+    const list = decl.parent;
+    if (!ts.isVariableDeclarationList(list) || !(list.flags & ts.NodeFlags.Const) || list.declarations.length !== 1) return;
+    const stmt = list.parent;
+    if (!ts.isVariableStatement(stmt) || !ts.isBlock(stmt.parent)) return;
+    const block = stmt.parent.statements;
+    const next = block[block.indexOf(stmt) + 1];
+    if (!next || !ts.isExpressionStatement(next) || !ts.isCallExpression(next.expression)) return;
+    const bump = next.expression.arguments[2];
+    if (bump && ts.isIdentifier(bump) && bump.text === decl.name.text)
+      this.canonical = { use: next.expression, identity, address, line: this.lines.length - 1, emitted: this.lines.at(-1)! };
+  }
+
   /**
    * Closing an account of this program (`close`, `CloseTo<…>`): TS_CLOSE with the smallest size the account was
    * checked to hold when it loaded (its discriminator and the struct's empty size, or a @layout borsh struct's smallest
@@ -277,6 +296,12 @@ export abstract class CallEmitter extends ExpressionEmitter {
         const seeds = this.seeds(args[1], 1);
         const bump = this.expect(this.expr(args[2], U8), U8, args[2]);
         this.recordPda(a, seeds.idl);
+        const found = this.canonical;
+        if (found?.use === node && found.identity === seeds.identity && this.lines[found.line] === found.emitted) {
+          this.line(`(void)${seeds.name};`);
+          this.line(`TS_TRY(ts_check_canonical_pda(a_${a.name}, &${found.address}));`);
+          return undefined;
+        }
         const b = this.tmp("bump");
         this.line(`uint8_t ${b} = ${bump.c};`);
         this.line(`${seeds.name}[${seeds.count}] = (SolSignerSeed){&${b}, 1};`);
@@ -671,6 +696,8 @@ export abstract class CallEmitter extends ExpressionEmitter {
         this.line(
           `if (ts_find_pda${fitSuffix(seeds)}(${seeds.name}, ${seeds.count}, ${program.c}, &${t}, &${b}) != SUCCESS) TS_FAIL(TS_ERR_SEEDS, "TypeSOL: no program address for these seeds");`,
         );
+        if (this.model.constants.get("OPTIMIZE_CU")?.value === true && seeds.identity !== undefined && program.c === "params->program_id")
+          this.rememberCanonical(node, seeds.identity, t);
         return { c: `((uint64_t)${b})`, type: { kind: "int", name: "u8" } };
       }
       case "initAccount": {

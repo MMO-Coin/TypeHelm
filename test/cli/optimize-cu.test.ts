@@ -1,0 +1,132 @@
+import { BorshCoder, type Idl } from "@anchor-lang/core";
+import { generateKeyPairSigner } from "@solana/kit";
+import { LiteSVM, FailedTransactionMetadata } from "litesvm";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { build, generate, SBPF_VERSIONS } from "../../src/compiler/index.js";
+import { BN, customError, expectOk, fundedSigner, ix, pda, send } from "../harness.js";
+
+async function temporary(run: (file: string, dir: string) => Promise<void>) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "typehelm-cu-"));
+  try {
+    await run(path.join(dir, "test.ts"), dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const canonical = `import {type AccountInfo,type Signer, findProgramAddressBump, programId, requirePda} from "typesol";
+export function check(user: Signer, vault: AccountInfo): void {
+  const bump = findProgramAddressBump(["vault", user.key], programId());
+  requirePda(vault, ["vault", user.key], bump);
+}`;
+const opt = "\nconst OPTIMIZE_CU = true;\n";
+const compact = "\nconst COMPACT_ERRORS = true;\n";
+
+describe("optional compute optimizations", () => {
+  it("reuses only the same canonical address and preserves default output", () =>
+    temporary(async (file) => {
+      const emit = (src: string) => {
+        writeFileSync(file, src);
+        return generate(file).c;
+      };
+      const original = emit(canonical);
+      expect(original).toContain("ts_require_pda_fit(");
+      expect(emit(canonical + opt.replace("true", "false") + compact.replace("true", "false"))).toBe(original);
+      expect(emit(canonical + opt)).toContain("ts_check_canonical_pda(");
+      for (const variant of [
+        canonical.replace("const bump", "let bump"),
+        canonical.replace("programId()", "user.key"),
+        canonical.replace('["vault"', '["other"'),
+        canonical.replace("], bump);", "], 1n);"),
+        canonical.replace("requirePda(vault", "const again = bump; requirePda(vault"),
+      ])
+        expect(emit(variant + opt)).toContain("ts_require_pda_fit(");
+      for (const flag of [opt, compact]) expect(() => emit(canonical + flag.replace("true", "42n"))).toThrow(/must be true or false/);
+    }));
+
+  for (const sbpf of SBPF_VERSIONS) {
+    if (sbpf === "v3" && !(process.env.TYPEHELM_V3_LLVM ?? process.env.TYPESOL_V3_LLVM)) continue;
+    it(`preserves checked arithmetic on ${sbpf}`, () =>
+      temporary(async (file, dir) => {
+        writeFileSync(
+          file,
+          `import {type u64, mulDiv, mulDivCeil} from "typehelm";
+export function calc(a:u64, b:u64, c:u64, mode:u64):u64 {
+ if (mode === 0n) return mulDiv(a,b,c);
+ if (mode === 1n) return mulDivCeil(a,b,c);
+ return a*b;
+}` +
+            opt +
+            compact,
+        );
+        const programId = (await generateKeyPairSigner()).address;
+        const out = build(file, dir, programId, { sbpf });
+        const svm = new LiteSVM();
+        svm.addProgramFromFile(programId, out.soPath);
+        const idl = out.idl as unknown as Idl;
+        const d = { svm, programId, coder: new BorshCoder(idl), idl };
+        const payer = await fundedSigner(svm);
+        const base = 1n << 32n;
+        const max = base * base - 1n;
+        const samples = [
+          [0n, max, 1n],
+          [max, 0n, 0n],
+          [max, max, max],
+          [max, max, max - 1n],
+          [max, 2n, 2n],
+          [base, base, base - 1n],
+          [base + 1n, max, base],
+          [base + 1n, base + 1n, base + 2n],
+          [max - 1n, max - 1n, max - 2n],
+          [max, base - 2n, base - 1n],
+          [max - 7n, base + 15n, 1n << 63n],
+        ];
+        let seed = 187n;
+        const draw = () => (seed = (seed * 6364136223846793005n + 1442695040888963407n) & max);
+        for (let i = 0; i < 80; i++) samples.push([draw(), draw(), draw()]);
+        const bn = (x: bigint) => new BN(x.toString());
+        for (const [a, b, c] of samples)
+          for (const mode of [0n, 1n, 2n]) {
+            const inst = ix(d, "calc", { a: bn(a), b: bn(b), c: bn(c), mode: bn(mode) }, []);
+            const tx = await send(svm, payer, [inst]);
+            if (mode !== 2n && !c) {
+              expect(customError(tx)).toBe(5101);
+              continue;
+            }
+            const expected = mode === 2n ? a * b : (a * b + mode * (c - 1n)) / c;
+            if (expected > max) expect(customError(tx)).toBe(5100);
+            else expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(expected);
+          }
+        const inst = ix(d, "calc", { a: bn(1n), b: bn(2n), c: bn(3n), mode: bn(0n) }, []);
+        expect(customError(await send(svm, payer, [{ ...inst, data: inst.data!.slice(0, -1) }]))).toBe(102);
+      }));
+  }
+
+  it("checks the derived key with duplicate and extra accounts, including the original error log", () =>
+    temporary(async (file, dir) => {
+      const programId = (await generateKeyPairSigner()).address;
+      for (const flags of ["", opt, opt + compact]) {
+        writeFileSync(file, canonical + flags);
+        const out = build(file, dir, programId);
+        const svm = new LiteSVM();
+        svm.addProgramFromFile(programId, out.soPath);
+        const idl = out.idl as unknown as Idl;
+        const d = { svm, programId, coder: new BorshCoder(idl), idl };
+        const signer = await fundedSigner(svm);
+        const [address] = await pda(programId, ["vault", signer.address]);
+        const user = { address: signer.address, signer };
+        expectOk(await send(svm, signer, [ix(d, "check", {}, [user, { address }, user])]));
+        expect(customError(await send(svm, signer, [ix(d, "check", {}, [user])]))).toBe(3005);
+        const failed = await send(svm, signer, [ix(d, "check", {}, [user, user])]);
+        expect(customError(failed)).toBe(2006);
+        const logs = (failed as FailedTransactionMetadata)
+          .meta()
+          .logs()
+          .filter((x) => x.includes("TypeSOL:"));
+        expect(logs).toEqual(flags.includes("COMPACT_ERRORS") ? [] : ["Program log: TypeSOL: PDA seeds do not match account"]);
+      }
+    }));
+});

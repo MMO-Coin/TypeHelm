@@ -40,7 +40,7 @@ export abstract class CpiCoreEmitter extends ViewEmitter {
     extra: number,
     bound = false,
     withBump = false,
-  ): { name: string; count: number; idl: IdlSeed[] | undefined; fit: boolean } {
+  ): { name: string; count: number; idl: IdlSeed[] | undefined; fit: boolean; identity?: string } {
     if (!ts.isArrayLiteralExpression(node)) this.fail(node, "seeds must be an array literal");
     if (withBump && node.elements.length > MAX_SEEDS) this.fail(node, `at most ${MAX_SEEDS} seeds, the bump included (Solana's limit)`);
     if (!withBump && node.elements.length > MAX_SEEDS - 1)
@@ -134,14 +134,16 @@ export abstract class CpiCoreEmitter extends ViewEmitter {
     // nothing was copied into temporaries (every entry points at a literal or at the place itself, so the array reads
     // what a new one would), it has no spare slot (callers never write into those arrays) and it is still in scope.
     const key = parts.join(", ");
-    const reusable = extra === 0 && parts.length > 0 && this.lines.length === mark;
+    const identity = this.lines.length === mark ? key : undefined;
+    const reusable = extra === 0 && parts.length > 0 && identity !== undefined;
     const known = reusable ? this.seedArrays.get(key) : undefined;
-    if (known && this.scopes.includes(known.scope) && this.lines[known.at]?.trim() === known.text) return { name: known.name, count: parts.length, idl, fit };
+    if (known && this.scopes.includes(known.scope) && this.lines[known.at]?.trim() === known.text)
+      return { name: known.name, count: parts.length, idl, fit, identity };
     const name = this.tmp("seeds");
     const slots = parts.length + extra;
     this.line(`SolSignerSeed ${name}[${Math.max(slots, 1)}] = {${parts.join(", ")}};`);
     if (reusable) this.seedArrays.set(key, { name, scope: this.scopes[this.scopes.length - 1]!, at: this.lines.length - 1, text: this.lines.at(-1)!.trim() });
-    return { name, count: parts.length, idl, fit };
+    return { name, count: parts.length, idl, fit, identity };
   }
 
   /**
