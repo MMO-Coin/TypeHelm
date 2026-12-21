@@ -1,4 +1,5 @@
 import { ratios } from "./ratio.js";
+import { promote } from "./promote.js";
 import ts from "typescript";
 import type { ProgramModel, AccountParam, Helper } from "../model.js";
 import { assembler, check, Unsupported } from "./assembler.js";
@@ -37,14 +38,21 @@ export function flowV3(model: ProgramModel) {
 
 function lower(model: ProgramModel) {
   const finance = model.constants.get("SBPF_V3_FINANCE")?.value === true;
+  const fusion = finance && model.constants.get("SBPF_V3_FUSION")?.value === true;
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model);
-  const math = ratios(a);
+  const math = ratios(a, fusion);
   const bodyStart = a.code.length;
+  const privateWords = new Set<number>();
+  function temporary(n = 1) {
+    const base = reserve(n * 8);
+    if (fusion) for (let i = 0; i < n; i++) privateWords.add(base + i * 8);
+    return base;
+  }
   let values = 0,
     fractions = 0;
   let slots = new Map<string, Place>(),
@@ -96,10 +104,17 @@ function lower(model: ProgramModel) {
   }
   // Only local snapshots and arguments carry facts from require.
   // A store or CPI may change the account backing the original expression.
-  function refine(n: ts.Expression): void {
-    if (finance && ts.isParenthesizedExpression(n)) return refine(n.expression);
+  function refine(n: ts.Expression, truth = true): void {
+    if (finance && ts.isParenthesizedExpression(n)) return refine(n.expression, truth);
     if (!ts.isBinaryExpression(n)) return;
-    const op = n.operatorToken.kind;
+    let op = n.operatorToken.kind;
+    if (!truth) {
+      if (op === K.GreaterThanToken) op = K.LessThanEqualsToken;
+      else if (op === K.GreaterThanEqualsToken) op = K.LessThanToken;
+      else if (op === K.LessThanToken) op = K.GreaterThanEqualsToken;
+      else if (op === K.LessThanEqualsToken) op = K.GreaterThanToken;
+      else return;
+    }
     if (op === K.AmpersandAmpersandToken) {
       refine(n.left);
       refine(n.right);
@@ -111,6 +126,7 @@ function lower(model: ProgramModel) {
     const old = ranges.get(name) ?? anyU64,
       b = unsignedLiteral(n.right);
     let { lo, hi } = old;
+    if (fusion && op === K.EqualsEqualsEqualsToken) lo = hi = b;
     if (op === K.GreaterThanToken) lo = b + 1n;
     if (op === K.GreaterThanEqualsToken) lo = b;
     if (op === K.LessThanToken) hi = b - 1n;
@@ -212,7 +228,7 @@ function lower(model: ProgramModel) {
     for (const [i, p] of h.params.entries()) {
       check(!p.inout && p.type.kind === "int" && p.type.name === "u64" && !p.type.f64 && !args.has(p.name));
       const value = expr(n.arguments[i], r);
-      const s = { base: 10, offset: reserve(), writable: false };
+      const s = { base: 10, offset: temporary(), writable: false };
       write(s, r);
       args.set(p.name, s);
       facts.set(p.name, value);
@@ -231,7 +247,7 @@ function lower(model: ProgramModel) {
     return result;
   }
   function save(r: number) {
-    const base = reserve(r * 8);
+    const base = temporary(r);
     for (let i = 0; i < r; i++) ins(0x7b, 10, i, 0, base + i * 8);
     return () => {
       for (let i = 0; i < r; i++) ins(0x79, i, 10, 0, base + i * 8);
@@ -239,6 +255,25 @@ function lower(model: ProgramModel) {
   }
   function ratio(n: ts.CallExpression, r: number, ceil: boolean): Range {
     const restore = save(r);
+    const [left, right, denom] = n.arguments;
+    if (fusion && ts.isBigIntLiteral(right) && ts.isBigIntLiteral(denom)) {
+      const rate = unsignedLiteral(right),
+        scale = unsignedLiteral(denom);
+      if (scale > 0n && rate <= scale && scale <= 0x7fffffffn) {
+        const x = expr(left, r);
+        if (rate === 0n) ins(IMM, r);
+        else if (rate !== scale) {
+          const bias = ceil ? scale - 1n : 0n;
+          if (x.hi * rate + bias <= MAX) {
+            if (rate !== 1n) ins(0x27, r, 0, Number(rate));
+            if (ceil) ins(0x07, r, 0, Number(bias));
+            ins(0x37, r, 0, Number(scale));
+          } else a.fraction(r, 5, Number(rate), Number(scale), ceil);
+        }
+        restore();
+        return { lo: (x.lo * rate) / scale, hi: (x.hi * rate + (ceil ? scale - 1n : 0n)) / scale };
+      }
+    }
     const x = expr(n.arguments[0], 1),
       y = expr(n.arguments[1], 2),
       d = expr(n.arguments[2], 3);
@@ -271,7 +306,8 @@ function lower(model: ProgramModel) {
       if (r !== 0) ins(MOV, r, 0);
       out = { lo: 0n, hi: x.hi };
     } else {
-      math.emit(scale, ceil);
+      math.emit(scale, ceil, fusion && ts.isIdentifier(left) && ts.isIdentifier(right) && left.text === right.text);
+      if (fusion && d.lo > 0n && (x.hi <= d.lo || y.hi <= d.lo)) out = { lo: 0n, hi: x.hi <= d.lo ? y.hi : x.hi };
       if (r !== 0) ins(MOV, r, 0);
     }
     restore();
@@ -354,16 +390,37 @@ function lower(model: ProgramModel) {
     const pair = compare.get(op);
     check(pair);
     const branch = pair[truth ? 0 : 1];
+    // A set-bit test branches directly without materializing the remainder.
+    if (fusion && ts.isBigIntLiteral(n.right) && (branch === 0x1d || branch === 0x5d)) {
+      const v = unsignedLiteral(n.right);
+      const left = ts.isParenthesizedExpression(n.left) ? n.left.expression : n.left;
+      if (
+        ts.isBinaryExpression(left) &&
+        left.operatorToken.kind === K.PercentToken &&
+        ts.isBigIntLiteral(left.right) &&
+        unsignedLiteral(left.right) === 2n &&
+        v <= 1n
+      ) {
+        expr(left.left, 0);
+        const odd = ins(0x45, 0, 0, 1);
+        if ((branch === 0x1d) === (v === 1n)) return [odd];
+        const even = ins(JA);
+        bind(odd);
+        return [even];
+      }
+    }
     if (ts.isPropertyAccessExpression(n.left) && field(n.left).kind === "pubkey") {
       const x = field(n.left),
         y = field(n.right);
       check(y.kind === "pubkey" && (branch === 0x1d || branch === 0x5d));
-      ac.record(x.p, 1);
-      ac.record(y.p, 2);
+      const lhs = fusion && x.p.index === 0 ? 6 : 1;
+      const rhs = fusion && y.p.index === 0 ? 6 : 2;
+      if (lhs !== 6) ac.record(x.p, 1);
+      if (rhs !== 6) ac.record(y.p, 2);
       const different: Instruction[] = [];
       for (let j = 0; j < 32; j += 8) {
-        ins(0x79, 3, 1, 0, x.offset + j);
-        ins(0x79, 4, 2, 0, y.offset + j);
+        ins(0x79, 3, lhs, 0, x.offset + j);
+        ins(0x79, 4, rhs, 0, y.offset + j);
         different.push(ins(0x5d, 3, 4));
       }
       if (branch === 0x5d) return different;
@@ -377,6 +434,27 @@ function lower(model: ProgramModel) {
     return [ins(branch, 0, 1)];
   }
   const cpi: { frame?: TransferFrame } | undefined = finance ? {} : undefined;
+  // Only a local compared with a literal is safe to discard. An expression
+  // with an account load or checked arithmetic must still be evaluated.
+  function proven(n: ts.Expression): boolean {
+    if (ts.isParenthesizedExpression(n)) return proven(n.expression);
+    if (!ts.isBinaryExpression(n) || !ts.isIdentifier(n.left) || !ts.isBigIntLiteral(n.right)) return false;
+    const r = ranges.get(n.left.text);
+    if (!r) return false;
+    const v = unsignedLiteral(n.right);
+    switch (n.operatorToken.kind) {
+      case K.LessThanToken:
+        return r.hi < v;
+      case K.LessThanEqualsToken:
+        return r.hi <= v;
+      case K.GreaterThanToken:
+        return r.lo > v;
+      case K.GreaterThanEqualsToken:
+        return r.lo >= v;
+      default:
+        return false;
+    }
+  }
   function call(n: ts.CallExpression) {
     check(!helper);
     const args = n.arguments;
@@ -387,6 +465,7 @@ function lower(model: ProgramModel) {
       check(!msg.includes("\0"));
       const def = model.errors.find((e) => e.msg === msg && e.name.startsWith("RequireFailed"));
       check(def && def.code >= 6000 && def.code <= 0x7fffffff);
+      if (fusion && proven(args[0])) return;
       for (const edge of condition(args[0])) fail(edge, def.code, `Error ${def.code} ${def.name}: ${msg} (${location(n)})`, true);
       refine(args[0]);
     } else if (fn === "requirePda") {
@@ -401,13 +480,13 @@ function lower(model: ProgramModel) {
       }
     } else transfer(a, ac, n, derived, (v) => expr(v, 0), cpi);
   }
-  function scoped(stmt: ts.Statement, when?: ts.Expression): Map<string, Range> {
+  function scoped(stmt: ts.Statement, when?: ts.Expression, truth = true): Map<string, Range> {
     if (cpi) cpi.frame = undefined;
     const outer = { slots, ranges, derived };
     slots = new Map(slots);
     ranges = new Map(ranges);
     derived = new Map(derived);
-    if (finance && when) refine(when);
+    if (finance && when) refine(when, truth);
     statement(stmt);
     if (cpi) cpi.frame = undefined;
     const result = ranges;
@@ -445,10 +524,13 @@ function lower(model: ProgramModel) {
       const end = stmt.elseStatement ? ins(JA) : undefined;
       bind(...otherwise);
       if (stmt.elseStatement && end) {
-        const right = scoped(stmt.elseStatement);
+        const right = scoped(stmt.elseStatement, fusion ? stmt.expression : undefined, false);
         bind(end);
         merge(left, right);
-      } else merge(left, ranges);
+      } else {
+        if (fusion) refine(stmt.expression, false);
+        merge(left, ranges);
+      }
     } else if (ts.isVariableStatement(stmt)) {
       const fixed = !!(stmt.declarationList.flags & ts.NodeFlags.Const);
       for (const d of stmt.declarationList.declarations) {
@@ -463,7 +545,7 @@ function lower(model: ProgramModel) {
           derived.set(name, findBump(a, ac, v));
         } else {
           check(!d.type || d.type.getText() === "u64");
-          const s = { base: 10, offset: reserve(), writable: !fixed };
+          const s = { base: 10, offset: temporary(), writable: !fixed };
           let r: Range;
           if (finance && ts.isBigIntLiteral(v) && unsignedLiteral(v) <= 0x7fffffffn) {
             const value = unsignedLiteral(v);
@@ -516,6 +598,7 @@ function lower(model: ProgramModel) {
   if (ix.returns) fail(ins(JA), 5114, ix.name + " ended without returning a value");
   else success();
   if (finance) reuseArguments(a.code, bodyStart);
+  if (fusion) promote(a.code, bodyStart, privateWords);
   math.finish();
   const binary = a.finish();
   if (binary) return { binary, values, fractions };

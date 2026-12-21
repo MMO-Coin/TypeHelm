@@ -11,6 +11,7 @@ import { acct, BN, customError, expectOk, fundedSigner, ix, type Meta, pda, send
 const llvm = process.env.TYPEHELM_V3_LLVM ?? process.env.TYPESOL_V3_LLVM;
 const flow = "\nconst SBPF_V3_DIRECT=true;\nconst SBPF_V3_FLOW=true;\n";
 const finance = flow + "const SBPF_V3_FINANCE=true;\n";
+const fusion = finance + "const SBPF_V3_FUSION=true;\n";
 const compact = "\nconst SBPF_V3_NATIVE=true;\nconst COMPACT_ERRORS=true;\n";
 const max = (1n << 64n) - 1n;
 const cell = `import {type Mut,type Signer,type AccountInfo,type SystemProgram,type u64,require,mulDivCeil} from "typehelm";
@@ -65,8 +66,16 @@ function bytes(n: bigint) {
 const key = async () => (await generateKeyPairSigner()).address;
 
 describe("direct v3 account and transfer lowering", () => {
-  for (const flags of [flow, flow + compact, ...(llvm ? ["\nconst SBPF_V3_DIRECT=true;\n"] : [])]) {
-    const mode = flags === flow ? "direct" : flags.includes("COMPACT") ? "native compact" : "LLVM fallback";
+  for (const flags of [flow, flow + compact, fusion, fusion + compact, ...(llvm ? ["\nconst SBPF_V3_DIRECT=true;\n"] : [])]) {
+    const mode = flags.startsWith(fusion)
+      ? flags.includes("COMPACT")
+        ? "fused compact"
+        : "fused"
+      : flags === flow
+        ? "direct"
+        : flags.includes("COMPACT")
+          ? "native compact"
+          : "LLVM fallback";
     it("branches, reads live balances and rolls back a failed transfer in " + mode, async () => {
       const d = await deploy(payment, flags, mode === "LLVM fallback" ? "fallback" : "direct");
       const { svm, payer, set } = d;
@@ -123,7 +132,7 @@ describe("direct v3 account and transfer lowering", () => {
     });
   }
 
-  it.each([flow, finance])("checks every token owner and extension before reading amounts, profile %#", async (flags) => {
+  it.each([flow, finance, fusion])("checks every token owner and extension before reading amounts, profile %#", async (flags) => {
     const d = await deploy(
       `import {type TokenAccount,type u64} from "typesol";
 export function total(a:TokenAccount,b:TokenAccount):u64 {return a.amount+b.amount;}`,
@@ -157,7 +166,7 @@ export function total(a:TokenAccount,b:TokenAccount):u64 {return a.amount+b.amou
       expect(customError(await run())).toBe(3007);
     }
   });
-  it.each([flow, finance])("checks canonical PDA seeds, signs a token transfer and reads the updated amount, profile %#", async (flags) => {
+  it.each([flow, finance, fusion])("checks canonical PDA seeds, signs a token transfer and reads the updated amount, profile %#", async (flags) => {
     const d = await deploy(
       `import {type Signer,type Mut,type AccountInfo,type TokenAccount,type TokenProgram,type u64,findProgramAddressBump,programId,requirePda,require} from "typehelm";
 export function payout(owner:Signer,vault:AccountInfo,src:Mut<TokenAccount>,dest:Mut<TokenAccount>,spl:TokenProgram,n:u64):u64{
@@ -262,9 +271,12 @@ export function calc(x:u64,y:u64,d:u64,mode:u64):u64 {
 }`;
 
 describe("direct v3 financial arithmetic", () => {
-  for (const flags of [finance, finance + compact]) {
+  for (const flags of [finance, finance + compact, fusion, fusion + compact]) {
     it(
-      "matches BigInt for high words, quotient correction, ties and ceiling carries " + (flags === finance ? "before" : "after") + " register allocation",
+      "matches BigInt for high words, quotient correction, ties and ceiling carries " +
+        (flags.includes("COMPACT") ? "after" : "before") +
+        " register allocation" +
+        (flags.startsWith(fusion) ? " with fusion" : ""),
       async () => {
         const d = await deploy(wide, flags);
         const { svm, payer } = d;
@@ -396,4 +408,85 @@ export function calc(x:u64):u64{return step(x);}`,
         "fallback",
       );
     });
+});
+
+describe("direct v3 register promotion and fused math", () => {
+  it.each([fusion, fusion + compact])("keeps live locals across branches, squares, and ratios, profile %#", async (flags) => {
+    const d = await deploy(
+      `import { type u64, mulDiv, mulDivCeil } from "typesol";
+export function calc(x:u64,y:u64,d:u64):u64 {
+ let factor=y;
+ if(x%2n===1n){factor=mulDiv(y,y,1000000000000000000n);}
+ const price=mulDivCeil(x,97n,10000n);
+ const fraction=mulDiv(price,factor,d);
+ let adjustment=0n;
+ if(x%2n===0n){adjustment=mulDivCeil(fraction,1n,4n);}
+ return price+adjustment+fraction;
+}`,
+      flags,
+    );
+    const base = 10n ** 18n;
+    for (const x of [0n, 1n, 2n, 123456789123n, max - 1n, max]) {
+      for (const y of [1n, base - 1n, base, base + 7n, max]) {
+        for (const den of [0n, 1n, (1n << 32n) + 1n, max]) {
+          const tx = await send(d.svm, d.payer, [ix(d, "calc", { x: new BN(x.toString()), y: new BN(y.toString()), d: new BN(den.toString()) }, [])]);
+          const factor = x % 2n === 1n ? (y * y) / base : y;
+          if (factor > max || den === 0n) {
+            expect(customError(tx)).toBe(factor > max ? 5100 : 5101);
+            continue;
+          }
+          const price = (x * 97n + 9999n) / 10000n;
+          const fraction = (price * factor) / den;
+          const result = price + fraction + (x % 2n === 0n ? (fraction + 3n) / 4n : 0n);
+          if (result > max) expect(customError(tx)).toBe(5100);
+          else expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(result);
+        }
+      }
+    }
+  });
+  it("validates every record when a fixed stride fails or an account repeats", async () => {
+    const d = await deploy(
+      `import {type Mut,type TokenAccount,type u64} from "typehelm";
+export function total(a:Mut<TokenAccount>,b:Mut<TokenAccount>):u64{return a.amount+b.amount;}`,
+      fusion + compact,
+    );
+    const a = await key(),
+      b = await key();
+    const put = (address: Address, owner: Address, len: number, tag = 2) => {
+      const data = Buffer.alloc(len);
+      data.writeBigUInt64LE(11n, 64);
+      data[108] = 1;
+      if (len > 165) data[165] = tag;
+      d.set(address, data, owner);
+    };
+    const run = (second = b) =>
+      send(d.svm, d.payer, [
+        ix(d, "total", {}, [
+          { address: a, writable: true },
+          { address: second, writable: true },
+        ]),
+      ]);
+    put(a, TOKEN_PROGRAM, 165);
+    for (const owner of [TOKEN_PROGRAM, TOKEN_2022]) {
+      put(b, owner, 165);
+      expect(
+        Buffer.from(
+          expectOk(await run())
+            .returnData()
+            .data(),
+        ).readBigUInt64LE(),
+      ).toBe(22n);
+      put(b, owner, 164);
+      expect(customError(await run())).toBe(3003);
+    }
+    put(b, TOKEN_PROGRAM, 180);
+    expect(customError(await run())).toBe(3003);
+    put(b, TOKEN_2022, 180);
+    expectOk(await run());
+    put(b, TOKEN_2022, 180, 1);
+    expect(customError(await run())).toBe(3003);
+    expect(customError(await run(a))).toBe(2040);
+    put(a, d.programId, 165);
+    expect(customError(await run())).toBe(3007);
+  });
 });

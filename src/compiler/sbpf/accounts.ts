@@ -15,6 +15,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     limit = accountLimit(model);
   check(count <= limit);
   const fast = model.constants.get("SBPF_V3_FINANCE")?.value === true;
+  const fusion = fast && model.constants.get("SBPF_V3_FUSION")?.value === true;
   const table = reserve(limit * 8);
   const fields = new Map<string, { offset: number; kind: "pubkey" | "int" }>();
   const byName = new Map(ix.accounts.map((p) => [p.name, p]));
@@ -32,8 +33,9 @@ export function accounts(a: Assembler, model: ProgramModel) {
   ins(0x79, 2, 1);
   fail(ins(0x25, 2, 0, limit), 5113, `at most ${limit} accounts per instruction`);
   ptr(6, 1, 8);
-  ins(MOV, 7, 6);
-  ins(MOV, 9, 2);
+  const single = fusion && count === 1;
+  if (!single) ins(MOV, 7, 6);
+  if (!fusion) ins(MOV, 9, 2);
   function advance() {
     ins(0x79, 3, 7, 0, 80);
     ins(0x0f, 7, 3);
@@ -43,7 +45,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
   // Unroll the common exact-count, distinct-record case. A duplicate
   // restarts the general walk before any validation or user-visible write.
   const writable = ix.accounts.filter((p) => isWritable(p.kind));
-  const distinct = count <= 12 && writable.length >= 3;
+  const distinct = count <= 12 && writable.length >= (fusion ? 2 : 3);
   const slow: Instruction[] = [];
   if (count && count <= 12) {
     slow.push(ins(0x55, 2, 0, count));
@@ -58,10 +60,14 @@ export function accounts(a: Assembler, model: ProgramModel) {
       // Overallocated state and token extensions take the general walk.
       const size = k.kind === "token" ? 165 : k.kind === "account" && k.struct.size ? 8 + k.struct.size : undefined;
       if (fast && size && size <= 32000) {
-        ins(0x79, 3, 7, 0, 80);
+        ins(0x79, 3, single ? 6 : 7, 0, 80);
         slow.push(ins(0x55, 3, 0, size));
+        if (single) ins(MOV, 7, 6);
         ins(0x07, 7, 0, 88 + 10240 + 8 + Math.ceil(size / 8) * 8);
-      } else advance();
+      } else {
+        if (single) ins(MOV, 7, 6);
+        advance();
+      }
     }
   }
   const ready: Instruction[] = [];
@@ -71,6 +77,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
     bind(...slow);
     ins(MOV, 7, 6);
   }
+  if (fusion) ins(MOV, 9, 2);
   ready.push(ins(0x15, 2));
   ptr(4, 10, table);
   const loop = code.length;
@@ -89,6 +96,7 @@ export function accounts(a: Assembler, model: ProgramModel) {
   ins(0x07, 4, 0, 8);
   ins(0x07, 2, 0, -1);
   ins(0x55, 2).target = loop;
+  if (fusion && !distinct && count && count <= 12) ins(MOV, 2, 9);
   bind(...ready);
   const length = ix.discriminator.length;
   check([1, 2, 4, 8].includes(length));
@@ -102,13 +110,16 @@ export function accounts(a: Assembler, model: ProgramModel) {
     literal(4, tag);
     fail(ins(0x5d, 3, 4), 101, "unknown instruction");
   }
-  if (count) fail(ins(0xa5, 9, 0, count), 3005, "not enough accounts");
-  ins(MOV, 8, 7);
-  ins(0x0f, 8, 5);
+  if (count) fail(ins(0xa5, fusion && !distinct && count <= 12 ? 2 : 9, 0, count), 3005, "not enough accounts");
+  if (!fusion || ix.accounts.some((p) => p.kind.kind === "account") || [...ix.imports.values()].includes("findProgramAddressBump")) {
+    ins(MOV, 8, 7);
+    ins(0x0f, 8, 5);
+  }
 
   // r1 is the current record. Consecutive token checks share the four
   // words of the program id in r2..r5. Reload the argument length later.
   const otherOwners: { edge: Instruction; resume: number }[] = [];
+  const deferred: { edges: Instruction[]; resume: number }[] = [];
   let cached = false;
   function tokenId() {
     for (let i = 0; i < 4; i++) literal(i + 2, TOKEN.readBigUInt64LE(i * 8));
@@ -123,10 +134,10 @@ export function accounts(a: Assembler, model: ProgramModel) {
     }
     return edges;
   }
-  function different(off: number, key: Buffer) {
+  function different(off: number, key: Buffer, base = 1) {
     const branches: Instruction[] = [];
     for (let j = 0; j < 32; j += 8) {
-      ins(0x79, 2, 1, 0, off + j);
+      ins(0x79, 2, base, 0, off + j);
       const word = key.readBigUInt64LE(j);
       if (word === 0n) branches.push(ins(0x55, 2));
       else {
@@ -136,31 +147,44 @@ export function accounts(a: Assembler, model: ProgramModel) {
     }
     return branches;
   }
-  function initialized() {
-    ins(0x79, 2, 1, 0, 72);
+  function initialized(base = 1) {
+    ins(0x79, 2, base, 0, 72);
     const funded = ins(0x55, 2);
-    const owned = different(40, Buffer.alloc(32));
+    const owned = different(40, Buffer.alloc(32), base);
     fail(ins(JA), 3012, "account is not initialized");
     bind(funded, ...owned);
   }
   function token() {
     const other = classicMismatch(40);
+    // The fast walk already observed each exact length. A duplicate,
+    // extension or extra account uses the normal checks in source order.
+    const sized = fusion && distinct ? ins(0x15, 9, 0, 256) : undefined;
     ins(0x79, 0, 1, 0, 80);
     fail(ins(0x55, 0, 0, 165), 3003, "not an initialized token account");
-    const classic = ins(JA);
-    bind(...other);
-    ins(IMM, 5, 0, otherOwners.length);
-    const edge = ins(JA);
-    otherOwners.push({ edge, resume: code.length });
-    bind(classic);
+    if (sized) {
+      bind(sized);
+      deferred.push({ edges: other, resume: code.length });
+    } else {
+      const classic = ins(JA);
+      bind(...other);
+      ins(IMM, 5, 0, otherOwners.length);
+      const edge = ins(JA);
+      otherOwners.push({ edge, resume: code.length });
+      bind(classic);
+    }
     ins(0x71, 0, 1, 0, 88 + 108);
     fail(ins(0x15, 0), 3003, "not an initialized token account");
   }
   function checkOtherOwners() {
-    if (!otherOwners.length) return;
-    // Only a non-classic owner takes this detour. r5 selects the
-    // continuation for the current account after the shared check.
+    if (!otherOwners.length && !deferred.length) return;
+    // Keep the uncommon Token-2022 owner path out of the classic path.
+    // r5 selects the continuation after the shared check.
     const done = ins(JA);
+    for (const { edges, resume } of deferred) {
+      bind(...edges);
+      ins(IMM, 5, 0, otherOwners.length);
+      otherOwners.push({ edge: ins(JA), resume });
+    }
     bind(...otherOwners.map((o) => o.edge));
     const wrong = different(40, TOKEN22);
     ins(0x79, 4, 1, 0, 80);
@@ -184,13 +208,14 @@ export function accounts(a: Assembler, model: ProgramModel) {
     const k = p.kind;
     check(i === p.index && !p.group && !p.optional && !p.constraints.hasOne.length && Object.keys(p.constraints).every((key) => key === "hasOne"));
     if (k.kind !== "token" && k.kind !== "tokenProgram") cached = false;
-    record(p, 1);
+    const base = fusion && !i && (k.kind === "account" || k.kind === "signer" || k.kind === "info") ? 6 : 1;
+    if (base === 1) record(p, 1);
     if (k.kind === "signer") {
-      ins(0x71, 2, 1, 0, 1);
+      ins(0x71, 2, base, 0, 1);
       fail(ins(0x15, 2), 3010, "account must sign");
     }
     if (isWritable(k)) {
-      ins(0x71, 0, 1, 0, 2);
+      ins(0x71, 0, base, 0, 2);
       fail(ins(0x15, 0), 2000, "account must be writable (mut)");
     }
     if (k.kind === "account") {
@@ -204,15 +229,17 @@ export function accounts(a: Assembler, model: ProgramModel) {
         offset += f.type.kind === "int" ? 8 : 32;
       }
       check(offset === 96 + s.size);
-      initialized();
+      initialized(base);
       for (let j = 0; j < 32; j += 8) {
-        ins(0x79, 2, 1, 0, 40 + j);
+        ins(0x79, 2, base, 0, 40 + j);
         ins(0x79, 3, 8, 0, j);
         fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
       }
-      ins(0x79, 2, 1, 0, 80);
+      const sized = fusion && distinct && 8 + s.size <= 32000 ? ins(0x15, 9, 0, 256) : undefined;
+      ins(0x79, 2, base, 0, 80);
       fail(ins(0xa5, 2, 0, 8 + s.size), 3003, "account data too small");
-      ins(0x79, 2, 1, 0, 88);
+      if (sized) bind(sized);
+      ins(0x79, 2, base, 0, 88);
       const disc = Buffer.from(s.accountDiscriminator).readBigUInt64LE();
       if (fast && disc <= 0x7fffffffn) fail(ins(0x55, 2, 0, Number(disc)), 3002, "account discriminator mismatch");
       else {

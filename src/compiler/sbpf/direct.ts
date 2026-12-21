@@ -102,6 +102,7 @@ export function directV3(model: ProgramModel) {
     if (
       ![
         "SBPF_V3_FINANCE",
+        "SBPF_V3_FUSION",
         "SBPF_V3_FLOW",
         "SBPF_V3_DIRECT",
         "SBPF_V3_NATIVE",

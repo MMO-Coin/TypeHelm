@@ -4,16 +4,26 @@ import { CALL, EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 // Internal v3 calling convention: r1, r2, r3 are the two factors and
 // divisor. Return the quotient in r0 and an error code in r1. The VM
 // preserves r6..r9. All scratch values here live in registers.
-export function ratios(a: Assembler) {
+export function ratios(a: Assembler, fusion = false) {
   const { ins, literal, code, bind, fail } = a;
   const wide: Instruction[] = [];
   const decimals = new Map<number, Instruction[]>();
-  function emit(scale: bigint | undefined, ceil: boolean) {
+  // v3 MOV32 zero-extends the low digit. The previous sequence first
+  // copied the full word and then masked it with r8.
+  function low(dst: number, src: number) {
+    if (fusion) ins(0xbc, dst, src);
+    else {
+      if (dst !== src) ins(MOV, dst, src);
+      ins(0x5f, dst, 8);
+    }
+  }
+  function emit(scale: bigint | undefined, ceil: boolean, square = false) {
     let unit = 10n;
     if (scale && !ceil) while (unit * unit < scale) unit *= 10n;
     if (!ceil && scale === unit * unit && 2n * scale + unit <= 0xffffffffffffffffn && unit <= 0x7fffffffn) {
-      let group = decimals.get(Number(unit));
-      if (!group) decimals.set(Number(unit), (group = []));
+      const key = square ? -Number(unit) : Number(unit);
+      let group = decimals.get(key);
+      if (!group) decimals.set(key, (group = []));
       group.push(ins(CALL, 0, 1));
     } else {
       ins(IMM, 4, 0, ceil ? 1 : 0);
@@ -26,23 +36,33 @@ export function ratios(a: Assembler) {
     ins(IMM, 1);
     ins(EXIT);
   }
-  function decimal(unit: number) {
+  function decimal(unit: number, square: boolean) {
     // Split both factors at sqrt(scale). The low product contributes a
     // carry to the middle sum before the final division.
-    const large = [ins(0x2d, 1, 3), ins(0x2d, 2, 3)];
+    const large = [ins(0x2d, 1, 3)];
+    if (!square) large.push(ins(0x2d, 2, 3));
     const identity = ins(0x1d, 1, 3);
     ins(MOV, 4, 1);
     ins(0x97, 4, 0, unit);
     ins(0x37, 1, 0, unit);
-    ins(MOV, 5, 2);
-    ins(0x97, 5, 0, unit);
-    ins(0x37, 2, 0, unit);
-    ins(MOV, 0, 1);
-    ins(0x2f, 0, 2);
-    ins(0x2f, 1, 5);
-    ins(0x2f, 2, 4);
-    ins(0x0f, 1, 2);
-    ins(0x2f, 4, 5);
+    if (square) {
+      // (hi * unit + lo)^2 has two identical cross products.
+      ins(MOV, 0, 1);
+      ins(0x2f, 0, 1);
+      ins(0x2f, 1, 4);
+      ins(0x0f, 1, 1);
+      ins(0x2f, 4, 4);
+    } else {
+      ins(MOV, 5, 2);
+      ins(0x97, 5, 0, unit);
+      ins(0x37, 2, 0, unit);
+      ins(MOV, 0, 1);
+      ins(0x2f, 0, 2);
+      ins(0x2f, 1, 5);
+      ins(0x2f, 2, 4);
+      ins(0x0f, 1, 2);
+      ins(0x2f, 4, 5);
+    }
     ins(0x37, 4, 0, unit);
     ins(0x0f, 1, 4);
     ins(0x37, 1, 0, unit);
@@ -82,21 +102,42 @@ export function ratios(a: Assembler) {
   function finish() {
     for (const [unit, sites] of decimals) {
       bind(...sites);
-      decimal(unit);
+      decimal(Math.abs(unit), unit < 0);
     }
     if (!wide.length) return;
     bind(...wide);
     const zero = ins(0x15, 3);
+    if (fusion) {
+      // Test the product before splitting into four partial products.
+      // Round with the remainder, so adding d-1 cannot wrap the low word.
+      const empty = ins(0x15, 2);
+      ins(IMM, 5, 0, -1);
+      ins(0x3f, 5, 2);
+      const high = ins(0x2d, 1, 5);
+      bind(empty);
+      ins(MOV, 0, 1);
+      ins(0x2f, 0, 2);
+      const floor = ins(0x15, 4);
+      ins(MOV, 5, 0);
+      ins(0x9f, 5, 3);
+      const exact = ins(0x15, 5);
+      ins(0x3f, 0, 3);
+      ins(0x07, 0, 0, 1);
+      ok();
+      bind(floor, exact);
+      ins(0x3f, 0, 3);
+      ok();
+      bind(high);
+    }
     // Form hi:lo in r5:r0 from four 32-bit partial products. The two
     // cross products include the carry from the preceding digit.
     ins(MOV, 0, 1);
     ins(0x2f, 0, 2);
-    literal(8, 0xffffffffn);
-    ins(MOV, 6, 1);
-    ins(0x5f, 6, 8);
+    if (fusion) ins(0xb4, 8, 0, -1);
+    else literal(8, 0xffffffffn);
+    low(6, 1);
     ins(0x77, 1, 0, 32);
-    ins(MOV, 7, 2);
-    ins(0x5f, 7, 8);
+    low(7, 2);
     ins(0x77, 2, 0, 32);
     ins(MOV, 5, 1);
     ins(0x2f, 5, 2);
@@ -105,8 +146,7 @@ export function ratios(a: Assembler) {
     ins(0x2f, 6, 7);
     ins(0x77, 6, 0, 32);
     ins(0x0f, 1, 6);
-    ins(MOV, 6, 1);
-    ins(0x5f, 6, 8);
+    low(6, 1);
     ins(0x0f, 2, 6);
     ins(0x77, 1, 0, 32);
     ins(0x77, 2, 0, 32);
@@ -120,10 +160,12 @@ export function ratios(a: Assembler) {
     ins(0x07, 5, 0, 1);
     bind(floor, noCarry);
     const overflow = ins(0x3d, 5, 3);
-    const pair = ins(0x55, 5);
-    ins(0x3f, 0, 3);
-    ok();
-    bind(pair);
+    if (!fusion) {
+      const pair = ins(0x55, 5);
+      ins(0x3f, 0, 3);
+      ok();
+      bind(pair);
+    }
     const large = ins(0x2d, 3, 8);
     // A single-digit divisor needs just two ordinary divisions.
     ins(MOV, 1, 0);
@@ -135,7 +177,7 @@ export function ratios(a: Assembler) {
     ins(0x67, 1, 0, 32);
     ins(0x9f, 5, 3);
     ins(0x67, 5, 0, 32);
-    ins(0x5f, 0, 8);
+    low(0, 0);
     ins(0x4f, 0, 5);
     ins(0x3f, 0, 3);
     ins(0x4f, 0, 1);
@@ -146,8 +188,7 @@ export function ratios(a: Assembler) {
     ins(IMM, 1, 0, -1);
     ins(0x3f, 1, 3);
     const normalized = ins(0x15, 1, 0, 1);
-    ins(MOV, 2, 0);
-    ins(0x5f, 2, 8);
+    low(2, 0);
     ins(0x2f, 2, 1);
     ins(0x77, 2, 0, 32);
     ins(MOV, 4, 0);
@@ -162,8 +203,7 @@ export function ratios(a: Assembler) {
     bind(normalized);
     ins(MOV, 9, 3);
     ins(0x77, 9, 0, 32);
-    ins(MOV, 6, 3);
-    ins(0x5f, 6, 8);
+    low(6, 3);
     ins(MOV, 4, 0);
     ins(0x77, 4, 0, 32);
     const small = ins(0xad, 5, 9);
@@ -180,7 +220,7 @@ export function ratios(a: Assembler) {
     ins(0x4f, 5, 4);
     ins(IMM, 4);
     bind(second);
-    ins(0x5f, 0, 8);
+    low(0, 0);
     digit(0);
     ins(MOV, 0, 4);
     ins(0x4f, 0, 1);
