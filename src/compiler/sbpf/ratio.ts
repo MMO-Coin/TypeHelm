@@ -54,6 +54,9 @@ export function ratios(a: Assembler, fusion = false, dispatch = false) {
     ins(MOV, 4, 1);
     ins(0x97, 4, 0, unit);
     ins(0x37, 1, 0, unit);
+    // In the bounded path the high digit equals unit only at exactly
+    // unit^2. The product divided by the scale is then the second factor.
+    const atScale = proven ? ins(0x15, 1, 0, unit) : undefined;
     if (square) {
       // (hi * unit + lo)^2 has two identical cross products.
       ins(MOV, 0, 1);
@@ -76,12 +79,15 @@ export function ratios(a: Assembler, fusion = false, dispatch = false) {
     ins(0x0f, 1, 4);
     ins(0x37, 1, 0, unit);
     ins(0x0f, 0, 1);
-    if (!identity) {
+    if (atScale) {
+      ins(EXIT);
+      bind(atScale);
+      ins(MOV, 0, 2);
       ins(EXIT);
       return;
     }
     ok();
-    bind(identity);
+    bind(identity!);
     ins(MOV, 0, 2);
     ok();
     bind(...large);
