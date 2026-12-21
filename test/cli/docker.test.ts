@@ -514,6 +514,27 @@ describe.skipIf(!!reason)(`with Docker${reason ? ` (skipped: ${reason})` : ""}`,
     expect(mismatch.status, mismatch.stderr).toBe(3);
   });
 
+  it("matches the host for direct account writes and conditional System CPI", () => {
+    const dir = tmp();
+    writeFileSync(
+      path.join(dir, "pay.ts"),
+      `import {type Signer,type Mut,type SystemProgram,type AccountInfo,type u64} from "typesol";
+const SBPF_V3_DIRECT=true;
+const SBPF_V3_FLOW=true;
+export interface Ledger { total:u64; }
+export function pay(from:Mut<Signer>,to:Mut<AccountInfo>,book:Mut<Ledger>,sys:SystemProgram,n:u64):void {
+  if(n>0n){book.total+=n;sys.transfer(from,to,n);}
+}`,
+    );
+    for (const target of ["local", "container"]) {
+      const result = run(["build", "pay.ts", "--sbpf", "v3", "--out", target, ...(target === "container" ? ["--docker"] : [])], dir);
+      expect(result.status, result.stderr).toBe(0);
+      const manifest = JSON.parse(readFileSync(path.join(dir, target, "pay.build.json"), "utf8"));
+      expect(manifest.directV3.status).toBe("direct");
+      expect(manifest.binary).toBe(sha256(path.join(dir, "local/pay.so")));
+    }
+  });
+
   it("builds the same direct v3 fee program on the host and in Docker", () => {
     const dir = tmp();
     writeFileSync(

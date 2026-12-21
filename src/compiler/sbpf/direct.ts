@@ -1,8 +1,9 @@
 import ts from "typescript";
 import type { ProgramModel } from "../model.js";
 import { accountLimit } from "../emit/shared.js";
-import { CALL, EXIT, IMM, MOV, WIDE, type Instruction } from "./isa.js";
-import { executable } from "./executable.js";
+import { CALL, EXIT, IMM, MOV, type Instruction } from "./isa.js";
+import { assembler } from "./assembler.js";
+import { flowV3 } from "./flow.js";
 
 type Op = "add" | "sub" | "mul" | "div" | "mod";
 type Value =
@@ -38,8 +39,6 @@ function lower(model: ProgramModel) {
         Object.keys(signer.constraints).some((k) => k !== "hasOne")))
   )
     return;
-  for (const key of model.constants.keys())
-    if (!["SBPF_V3_DIRECT", "SBPF_V3_NATIVE", "SBPF_V3_MATH", "SBPF_V3_FAST", "OPTIMIZE_CU", "COMPACT_ERRORS", "MAX_ACCOUNTS"].includes(key)) return;
   const args = new Map<string, number>(),
     locals = new Map<string, number>();
   const values: Value[] = [];
@@ -99,26 +98,13 @@ function lower(model: ProgramModel) {
 }
 
 export function directV3(model: ProgramModel) {
+  for (const key of model.constants.keys())
+    if (!["SBPF_V3_FLOW", "SBPF_V3_DIRECT", "SBPF_V3_NATIVE", "SBPF_V3_MATH", "SBPF_V3_FAST", "OPTIMIZE_CU", "COMPACT_ERRORS", "MAX_ACCOUNTS"].includes(key))
+      return;
   const ir = lower(model);
-  if (!ir) return;
+  if (!ir) return model.constants.get("SBPF_V3_FLOW")?.value === true ? flowV3(model) : undefined;
   const { ix, values, result } = ir;
-  const code: Instruction[] = [];
-  const ins = (op: number, dst = 0, src = 0, imm = 0, off = 0) => {
-    const i: Instruction = { op, dst, src, imm, off };
-    code.push(i);
-    return i;
-  };
-  function literal(reg: number, n: bigint) {
-    const low = Number(BigInt.asIntN(32, n));
-    if (n <= 0x7fffffffn) ins(IMM, reg, 0, low);
-    else ins(WIDE, reg, 0, low).high = Number(BigInt.asIntN(32, n >> 32n));
-  }
-  const errors = new Map<number, { message: string; branches: Instruction[] }>();
-  function fail(branch: Instruction, status: number, message: string) {
-    let block = errors.get(status);
-    if (!block) errors.set(status, (block = { message, branches: [] }));
-    block.branches.push(branch);
-  }
+  const { code, ins, literal, fraction, fail, finish } = assembler(model.constants.get("COMPACT_ERRORS")?.value === true);
   const limit = accountLimit(model);
   const length = ix.discriminator.length;
   // Walk the loader's variable-length records, including duplicate markers.
@@ -177,15 +163,7 @@ export function directV3(model: ProgramModel) {
     if (v.kind === "arg") ins(0x79, dst, 7, 0, v.offset);
     else if (v.kind === "literal") literal(dst, v.value);
     else if (v.kind === "fraction") {
-      // floor(a/c)*b + floor(((a%c)*b + bias)/c). b <= c bounds both products.
-      ins(MOV, 8, dst);
-      ins(0x97, 8, 0, v.scale);
-      ins(0x27, 8, 0, v.rate);
-      if (v.ceil) ins(0x07, 8, 0, v.scale - 1);
-      ins(0x37, 8, 0, v.scale);
-      ins(0x37, dst, 0, v.scale);
-      ins(0x27, dst, 0, v.rate);
-      ins(0x0f, dst, 8);
+      fraction(dst, 8, v.rate, v.scale, v.ceil);
     } else {
       const right = regs[v.right];
       if (v.kind === "add") {
@@ -215,19 +193,6 @@ export function directV3(model: ProgramModel) {
   ins(CALL, 0, 0, 0xa226d3eb | 0); // sol_set_return_data
   ins(IMM, 0);
   ins(EXIT);
-  let data = Buffer.alloc(8);
-  for (const [status, { message, branches }] of errors) {
-    for (const branch of branches) branch.target = code.length;
-    if (model.constants.get("COMPACT_ERRORS")?.value !== true) {
-      const text = Buffer.from("TypeSOL: " + message);
-      ins(IMM, 1, 0, data.length);
-      ins(IMM, 2, 0, text.length);
-      ins(CALL, 0, 0, 0x207559bd); // sol_log_
-      data = Buffer.concat([data, text]);
-    }
-    ins(IMM, 0, 0, status);
-    ins(EXIT);
-  }
-  const binary = executable(code, data);
+  const binary = finish();
   if (binary) return { binary, values: values.length, fractions: values.filter((v) => v.kind === "fraction").length };
 }

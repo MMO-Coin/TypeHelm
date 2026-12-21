@@ -56,9 +56,9 @@ def compare(before, after, lane, regressions=None, sample=None, by_operation=Non
     return [wins, ties, losses, round(total / (wins + ties + losses), 6)]
 
 
-def allocation_report(work, direct=False):
+def allocation_report(work, direct=False, flow=False):
     """Match the native pass counters to both local and Docker artifacts."""
-    directory = "direct-v3" if direct else "native-v3"
+    directory = "flow-v3" if flow else "direct-v3" if direct else "native-v3"
     expected = json.loads((HERE.parent / directory / "optimized.json").read_text())["elfSha256"]
     fields = ["inputSlots", "outputSlots", "coalesced", "fused", "narrowed", "forwarded", "thunks"]
     with (work / "allocation.csv").open("w", newline="") as out:
@@ -84,10 +84,13 @@ def allocation_report(work, direct=False):
                 writer.writerow([profile, name, *(reports[0][key] for key in fields)])
 
 
-def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False):
+def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False):
     math = operations is not None
     builds = [(original, HERE), (fast, HERE.parent / "math-v3")] if math else [(original, HERE.parent), (fast, HERE)]
-    if direct:
+    if flow:
+        builds = [(original, HERE.parent / "direct-v3"), (fast, HERE.parent / "flow-v3")]
+        allocation_report(fast, True, True)
+    elif direct:
         builds = [(original, HERE.parent / "native-v3"), (fast, HERE.parent / "direct-v3")]
         allocation_report(fast, True)
     elif native:
@@ -141,14 +144,15 @@ if __name__ == "__main__":
     group.add_argument("--math-v3", action="store_true", help="compare the fast v3 run with the v3 math run")
     group.add_argument("--native-v3", action="store_true", help="compare the math run with the native v3 run")
     group.add_argument("--direct-v3", action="store_true", help="compare native v3 with direct v3")
+    group.add_argument("--flow-v3", action="store_true", help="compare direct v3 with account and CPI lowering")
     args = parser.parse_args()
     with (
         (args.fast / "stack.csv").open("w", newline="") as assembly,
         (args.fast / "changes.csv").open("w", newline="") as changes,
         (args.fast / "checked-finance-regressions.csv").open("w", newline="") as regressions,
     ):
-        if args.math_v3 or args.native_v3 or args.direct_v3:
+        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3:
             with (args.fast / "operations.csv").open("w", newline="") as operations:
-                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3)
+                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3)
         else:
             main(args.original, args.fast, assembly, changes, regressions)

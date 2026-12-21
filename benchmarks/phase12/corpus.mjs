@@ -13,14 +13,16 @@ const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.rewar
 const checked = "\nconst OPTIMIZE_CU = true;\n";
 const math = process.argv.includes("--math-v3");
 const fast = process.argv.includes("--fast-v3");
-const direct = process.argv.includes("--direct-v3");
+const flow = process.argv.includes("--flow-v3");
+const direct = flow || process.argv.includes("--direct-v3");
 const native = direct || process.argv.includes("--native-v3");
-assert([fast, math, direct, process.argv.includes("--native-v3")].filter(Boolean).length <= 1, "Select a single backend");
+assert([fast, math, flow, process.argv.includes("--direct-v3"), process.argv.includes("--native-v3")].filter(Boolean).length <= 1, "Select a single backend");
 const backend =
   (fast || math || native ? "const SBPF_V3_FAST = true;\n" : "") +
   (math || native ? "const SBPF_V3_MATH = true;\n" : "") +
   (native ? "const SBPF_V3_NATIVE = true;\n" : "") +
-  (direct ? "const SBPF_V3_DIRECT = true;\n" : "");
+  (direct ? "const SBPF_V3_DIRECT = true;\n" : "") +
+  (flow ? "const SBPF_V3_FLOW = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {

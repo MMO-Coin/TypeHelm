@@ -1,0 +1,226 @@
+import { isWritable, type AccountParam, type ProgramModel } from "../model.js";
+import { accountLimit } from "../emit/shared.js";
+import { check, type Assembler } from "./assembler.js";
+import { IMM, JA, MOV, type Instruction } from "./isa.js";
+
+// Serialized loader records. Duplicate entries point back to the original
+// account, so loads after a write or a CPI see the live bytes.
+const TOKEN = Buffer.from("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9", "hex");
+const TOKEN22 = Buffer.from("06ddf6e1ee758fde18425dbce46ccddab61afc4d83b90d27febdf928d8a18bfc", "hex");
+
+export function accounts(a: Assembler, model: ProgramModel) {
+  const { ins, bind, literal, fail, ptr, reserve, code } = a;
+  const ix = model.instructions[0],
+    count = ix.accounts.length,
+    limit = accountLimit(model);
+  check(count <= limit);
+  const table = reserve(limit * 8);
+  const fields = new Map<string, { offset: number; kind: "pubkey" | "int" }>();
+  const byName = new Map(ix.accounts.map((p) => [p.name, p]));
+  function named(name: string) {
+    const p = byName.get(name);
+    check(p);
+    return p;
+  }
+  function record(p: AccountParam, reg: number) {
+    if (p.index === 0) ins(MOV, reg, 6);
+    else ins(0x79, reg, 10, 0, table + 8 * p.index);
+  }
+
+  // r6 holds the first record, r7 the instruction data and r8 the program id.
+  ins(0x79, 2, 1);
+  fail(ins(0x25, 2, 0, limit), 5113, `at most ${limit} accounts per instruction`);
+  ptr(6, 1, 8);
+  ins(MOV, 7, 6);
+  ins(MOV, 9, 2);
+  function advance() {
+    ins(0x79, 3, 7, 0, 80);
+    ins(0x0f, 7, 3);
+    ins(0x07, 7, 0, 88 + 10240 + 8 + 7);
+    ins(0x57, 7, 0, -8);
+  }
+  // Unroll the common exact-count, distinct-record case. A duplicate
+  // restarts the general walk before any validation or user-visible write.
+  const writable = ix.accounts.filter((p) => isWritable(p.kind));
+  const distinct = count <= 12 && writable.length >= 3;
+  const slow: Instruction[] = [];
+  if (count && count <= 12) {
+    slow.push(ins(0x55, 2, 0, count));
+    for (let i = 0; i < count; i++) {
+      if (i) {
+        ins(0x71, 3, 7);
+        slow.push(ins(0x55, 3, 0, 255));
+        ins(0x7b, 10, 7, 0, table + i * 8);
+      }
+      advance();
+    }
+  }
+  const ready: Instruction[] = [];
+  if (slow.length) {
+    if (distinct) ins(IMM, 9, 0, 256); // above every legal count, all records unique
+    ready.push(ins(JA));
+    bind(...slow);
+    ins(MOV, 7, 6);
+  }
+  ready.push(ins(0x15, 2));
+  ptr(4, 10, table);
+  const loop = code.length;
+  ins(0x71, 3, 7);
+  const repeat = ins(0x55, 3, 0, 255);
+  ins(0x7b, 4, 7);
+  advance();
+  const next = ins(JA);
+  bind(repeat);
+  ins(0x67, 3, 0, 3);
+  ins(0x0f, 3, 10);
+  ins(0x79, 3, 3, 0, table);
+  ins(0x7b, 4, 3);
+  ins(0x07, 7, 0, 8);
+  bind(next);
+  ins(0x07, 4, 0, 8);
+  ins(0x07, 2, 0, -1);
+  ins(0x55, 2).target = loop;
+  bind(...ready);
+  const length = ix.discriminator.length;
+  check([1, 2, 4, 8].includes(length));
+  ins(0x79, 5, 7);
+  ins(0x07, 7, 0, 8);
+  fail(ins(0xa5, 5, 0, length), 100, "instruction data too short");
+  ins(length === 1 ? 0x71 : length === 2 ? 0x69 : length === 4 ? 0x61 : 0x79, 3, 7);
+  const tag = ix.discriminator.reduceRight((v, b) => (v << 8n) | BigInt(b), 0n);
+  literal(4, tag);
+  fail(ins(0x5d, 3, 4), 101, "unknown instruction");
+  if (count) fail(ins(0xa5, 9, 0, count), 3005, "not enough accounts");
+  ins(MOV, 8, 7);
+  ins(0x0f, 8, 5);
+
+  // r1 is the current record. Consecutive token checks share the four
+  // words of the program id in r2..r5. Reload the argument length later.
+  const otherOwners: { edge: Instruction; resume: number }[] = [];
+  let cached = false;
+  function tokenId() {
+    for (let i = 0; i < 4; i++) literal(i + 2, TOKEN.readBigUInt64LE(i * 8));
+  }
+  function classicMismatch(off: number) {
+    if (!cached) tokenId();
+    cached = true;
+    const edges: Instruction[] = [];
+    for (let i = 0; i < 4; i++) {
+      ins(0x79, 0, 1, 0, off + i * 8);
+      edges.push(ins(0x5d, 0, i + 2));
+    }
+    return edges;
+  }
+  function different(off: number, key: Buffer) {
+    const branches: Instruction[] = [];
+    for (let j = 0; j < 32; j += 8) {
+      ins(0x79, 2, 1, 0, off + j);
+      const word = key.readBigUInt64LE(j);
+      if (word === 0n) branches.push(ins(0x55, 2));
+      else {
+        literal(3, word);
+        branches.push(ins(0x5d, 2, 3));
+      }
+    }
+    return branches;
+  }
+  function initialized() {
+    ins(0x79, 2, 1, 0, 72);
+    const funded = ins(0x55, 2);
+    const owned = different(40, Buffer.alloc(32));
+    fail(ins(JA), 3012, "account is not initialized");
+    bind(funded, ...owned);
+  }
+  function token() {
+    const other = classicMismatch(40);
+    ins(0x79, 0, 1, 0, 80);
+    fail(ins(0x55, 0, 0, 165), 3003, "not an initialized token account");
+    const classic = ins(JA);
+    bind(...other);
+    ins(IMM, 5, 0, otherOwners.length);
+    const edge = ins(JA);
+    otherOwners.push({ edge, resume: code.length });
+    bind(classic);
+    ins(0x71, 0, 1, 0, 88 + 108);
+    fail(ins(0x15, 0), 3003, "not an initialized token account");
+  }
+  function checkOtherOwners() {
+    if (!otherOwners.length) return;
+    // Only a non-classic owner takes this detour. r5 selects the
+    // continuation for the current account after the shared check.
+    const done = ins(JA);
+    bind(...otherOwners.map((o) => o.edge));
+    const wrong = different(40, TOKEN22);
+    ins(0x79, 4, 1, 0, 80);
+    const base = ins(0x15, 4, 0, 165);
+    const invalid = (b: Instruction) => fail(b, 3003, "not an initialized token account");
+    invalid(ins(0xa5, 4, 0, 165));
+    invalid(ins(0x15, 4, 0, 355));
+    ins(0x71, 2, 1, 0, 88 + 165);
+    invalid(ins(0x55, 2, 0, 2));
+    const extended = ins(JA);
+    bind(...wrong);
+    initialized();
+    fail(ins(JA), 3007, "not owned by a token program");
+    bind(base, extended);
+    ins(MOV, 0, 5);
+    tokenId();
+    for (const [i, o] of otherOwners.entries()) ins(i === otherOwners.length - 1 ? JA : 0x15, 0, 0, i === otherOwners.length - 1 ? 0 : i).target = o.resume;
+    bind(done);
+  }
+  for (const [i, p] of ix.accounts.entries()) {
+    const k = p.kind;
+    check(i === p.index && !p.group && !p.optional && !p.constraints.hasOne.length && Object.keys(p.constraints).every((key) => key === "hasOne"));
+    if (k.kind !== "token" && k.kind !== "tokenProgram") cached = false;
+    record(p, 1);
+    if (k.kind === "signer") {
+      ins(0x71, 2, 1, 0, 1);
+      fail(ins(0x15, 2), 3010, "account must sign");
+    }
+    if (isWritable(k)) {
+      ins(0x71, 0, 1, 0, 2);
+      fail(ins(0x15, 0), 2000, "account must be writable (mut)");
+    }
+    if (k.kind === "account") {
+      const s = k.struct;
+      check(s.layout === "fixed" && !s.vec && !s.idlMeta?.serialization && s.accountDiscriminator.length === 8 && s.size && s.size < 32000);
+      let offset = 96;
+      for (const f of s.fields) {
+        check((f.type.kind === "int" && f.type.name === "u64" && !f.type.f64) || f.type.kind === "pubkey");
+        check(!["key", "lamports", "dataLen", "isSigner", "isWritable", "pdaBump"].includes(f.name));
+        fields.set(p.name + "." + f.name, { offset, kind: f.type.kind });
+        offset += f.type.kind === "int" ? 8 : 32;
+      }
+      check(offset === 96 + s.size);
+      initialized();
+      for (let j = 0; j < 32; j += 8) {
+        ins(0x79, 2, 1, 0, 40 + j);
+        ins(0x79, 3, 8, 0, j);
+        fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
+      }
+      ins(0x79, 2, 1, 0, 80);
+      fail(ins(0xa5, 2, 0, 8 + s.size), 3003, "account data too small");
+      ins(0x79, 2, 1, 0, 88);
+      literal(3, Buffer.from(s.accountDiscriminator).readBigUInt64LE());
+      fail(ins(0x5d, 2, 3), 3002, "account discriminator mismatch");
+    } else if (k.kind === "token" && !k.init) token();
+    else if (k.kind === "system" || (k.kind === "tokenProgram" && k.flavor === "token")) {
+      for (const b of k.kind === "system" ? different(8, Buffer.alloc(32)) : classicMismatch(8)) fail(b, 3008, "unexpected program address");
+    } else check(k.kind === "signer" || (k.kind === "info" && !k.systemOwned));
+  }
+  checkOtherOwners();
+  const skipPairs = distinct ? ins(0x15, 9, 0, 256) : undefined;
+  for (const [i, p] of writable.entries()) {
+    if (i + 1 === writable.length) break;
+    record(p, 1);
+    for (const q of writable.slice(i + 1)) {
+      record(q, 2);
+      fail(ins(0x1d, 1, 2), 2040, `${p.name} and ${q.name} must be different accounts`);
+    }
+  }
+  if (skipPairs) bind(skipPairs);
+  if (ix.minArgsSize && ix.accounts.some((p) => p.kind.kind === "token" || p.kind.kind === "tokenProgram")) ins(0x79, 5, 7, 0, -8);
+  if (ix.minArgsSize) fail(ins(0xa5, 5, 0, length + ix.minArgsSize), 102, "instruction data too short");
+  return { named, record, fields };
+}
+export type Accounts = ReturnType<typeof accounts>;

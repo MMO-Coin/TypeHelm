@@ -120,7 +120,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
   if (stackAuto && typeof stackAuto.value !== "boolean") reporter.error(analysis.sourceFile, "STACK_AUTO must be true or false");
   const nativeWrites = model.constants.get("NATIVE_ACCOUNT_WRITES");
   if (nativeWrites && typeof nativeWrites.value !== "boolean") reporter.error(analysis.sourceFile, "NATIVE_ACCOUNT_WRITES must be true or false");
-  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS", "SBPF_V3_FAST", "SBPF_V3_MATH", "SBPF_V3_NATIVE", "SBPF_V3_DIRECT"]) {
+  for (const name of ["OPTIMIZE_CU", "COMPACT_ERRORS", "SBPF_V3_FAST", "SBPF_V3_MATH", "SBPF_V3_NATIVE", "SBPF_V3_DIRECT", "SBPF_V3_FLOW"]) {
     const flag = model.constants.get(name);
     if (flag && typeof flag.value !== "boolean") reporter.error(analysis.sourceFile, `${name} must be true or false`);
   }
