@@ -1,9 +1,11 @@
 # SBPF v3 comparison
 
-Start with the [Phase 32 results](trim-v3/README.md) for the latest source build.
-The [raw comparison](trim-v3/raw.csv) covers both input samples. The
-[signed calls](trim-v3/optimized.csv) and [liquidation](trim-v3/liquidation.csv)
-use tagged accounts. The optimizations require explicit compiler flags.
+The [Phase 33 results](guard-v3/README.md) compare signed calls, rejection
+costs and program sizes. The [raw comparison](guard-v3/raw.csv) covers
+14 calculations. [Signed calls](guard-v3/optimized.csv) and
+[liquidation](guard-v3/liquidation.csv) use tagged accounts.
+These source builds require explicit compiler flags. The
+[Phase 32 report](trim-v3/README.md) gives the previous baseline.
 
 ## Earlier builds
 
