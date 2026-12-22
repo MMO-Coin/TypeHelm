@@ -32,7 +32,7 @@ TypeHelm 0.53.0 builds and verifies SBPF v3 programs locally and in Docker.
 The default stays at v0. To use v3, pass `--sbpf v3` or set `"sbpf": "v3"` in your project file.
 Existing TypeSOL projects can keep their imports, `typesol.json` and CLI commands.
 
-**SBPF v3 arithmetic fix on main.** The published 0.53.0 package can fail at runtime on wide
+**SBPF v3 arithmetic fix in the 0.54.0 candidate.** The published 0.53.0 package can fail at runtime on wide
 multiplication or shifts, including some `mulDiv` calls. Build this checkout and rerun your program's
 tests before using those operations on v3. The fix covers native and Docker builds.
 
@@ -261,25 +261,24 @@ use third-party program binaries and data that are not in the npm package: see [
 
 ## Numbers
 
-### SBPF v3 on main
+### SBPF v3 in the 0.54.0 candidate
 
-The [Phase 32 replay](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/README.md) compares the source build with Rootbit,
-Lean-SVM and rattlec in LiteSVM. The new optimizations are opt-in and are not in npm 0.53.0.
-Each calculation had 10,000 successful and 10,000 rejected inputs per sample.
+The [Phase 38 replay](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/scale-v3/README.md)
+compares two local LiteSVM samples. Each sample has 10,000 successful and 10,000 rejected
+calls per operation. The table shows the reference sample with raw inputs and compact errors.
 
-| Raw inputs, compact errors | TypeHelm | Rootbit |
-| --- | ---: | ---: |
-| Successful calculations, mean CU | 126.98 | 139.96 |
-| Rejected calculations, mean CU | 50.23 | 58.25 |
-| Successful vault coverage, CU | 53 | 50 |
-| Program size, bytes | 8,792 | 8,392 |
+| Measurement | Balanced | Small with vault first | Rootbit |
+| --- | ---: | ---: | ---: |
+| Successful calculations, mean CU | 124.20 | 125.98 | 139.96 |
+| Rejected calculations, mean CU | 48.77 | 49.84 | 58.25 |
+| Successful vault coverage, CU | 52 | 49 | 50 |
+| Program size, bytes | 8,392 | 8,304 | 8,392 |
 
-The balanced build used fewer compute units on average for 13 of 14 successful calculations
-and all 14 rejection categories in both samples. The table shows the reference sample.
-The [smaller build](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/small.csv) used 8,376 bytes and averaged
-128.98 CU on successful calls. [Checked errors](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/optimized.csv)
-retain log messages and cost more on rejection. See the [security model](docs/security-model.md#sbpf-v3-builds)
-before changing the account layout or error profile.
+The small dispatcher with vault first averaged fewer CU than Rootbit on all 14 operations
+for both outcomes in both samples. Rootbit used fewer CU on 4,589 of the 560,000 calls.
+Signed transfers run separately. The smaller signed programs generally cost more CU than Rootbit
+on success. Check the [security model](docs/security-model.md#sbpf-v3-builds) before enabling
+these options. Compute units do not measure network latency or fees.
 
 ### Published CLI measurements
 

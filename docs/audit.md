@@ -11,7 +11,7 @@ and expected outcomes. Application authors remain responsible for reviewing thei
 
 ## Scope
 
-In order of priority. Line counts at 0.53.0 (December 2026).
+In order of priority. Line counts at 0.54.0 (December 2026).
 
 | Priority | Component | Files | Lines | Why |
 | --- | --- | --- | ---: | --- |

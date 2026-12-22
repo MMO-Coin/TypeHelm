@@ -27,6 +27,12 @@ When direct compilation is requested, check `directV3.status` in `<name>.build.j
 `direct` means the compiler emitted SBPF itself. `fallback` means it used the C and LLVM path.
 Retain the source revision, manifest, IDL, client and deployed binary together.
 
+The opt-in `SBPF_V3_ENTRY` and `SBPF_V3_SCALE` passes require a VM that sets
+`r0` to zero at program entry. Leave both off if your runtime does not guarantee
+that initial value. `SBPF_V3_SIGNER_FIRST` can change which error a caller sees
+when both the signature and instruction tag are invalid. Keep it off for clients
+that rely on tag checks running first.
+
 The usual account and instruction discriminators apply to tagged programs. With
 `SBPF_V3_RAW`, the loader expects exactly one fixed-size state account and an exact
 instruction length. The build records `rawAbi.accountBytes` and `rawAbi.inputBytes`.

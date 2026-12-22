@@ -3,7 +3,7 @@
 ## MMO release policy
 
 TypeHelm is pre-1.0. Pin the exact npm version and keep the lockfile and build manifest for each deployment.
-In the 0.52 and 0.53 series we support both CLI names, both import paths, either project file and legacy
+In the 0.52 through 0.54 series we support both CLI names, both import paths, either project file and legacy
 `TYPESOL_*` settings. Use just one project file. A TypeHelm setting takes precedence over its legacy equivalent.
 Historical Docker builds retain their original locks. We document any required migration in the changelog
 before releasing a breaking change. If an upgrade fails, restore the previous package and lockfile and

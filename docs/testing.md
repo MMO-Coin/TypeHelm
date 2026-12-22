@@ -49,9 +49,9 @@ On a smaller machine, set `--maxWorkers=1`. Keep the scenario sizes unchanged.
 
 ### SBPF v3 source build
 
-Follow the [Phase 32 replay instructions](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/README.md#reproduce-locally)
-to compare two samples under LiteSVM. The [raw results](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/raw.csv)
-separate checked and compact errors. The [tagged results](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/optimized.csv)
+Follow the [Phase 38 replay instructions](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/scale-v3/README.md#reproduce-locally)
+to compare two samples under LiteSVM. The [raw results](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/scale-v3/raw.csv)
+separate checked and compact errors. The [tagged results](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/scale-v3/optimized.csv)
 also cover signed calls. Compare the same profile, sample and outcome before drawing conclusions.
 Compute units measure execution. The tests do not measure fees or network latency.
 
@@ -210,7 +210,7 @@ reference program byte for byte and loads the matching binary in LiteSVM.
 
 ### The npm tarball
 
-Run `pnpm test:package /path/to/typehelm-cli-0.53.0.tgz` on Linux or WSL with a trusted local archive.
+Run `pnpm test:package /path/to/typehelm-cli-0.54.0.tgz` on Linux or WSL with a trusted local archive.
 It installs the CLI in a temporary directory, creates counter, vault and escrow projects and runs their
 typechecks and LiteSVM tests. Each project also runs with `typesol.json`, the legacy imports and the
 `typesol` command. The test compares the binaries at the same program address and checks a clean
