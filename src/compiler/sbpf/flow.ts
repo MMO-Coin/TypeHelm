@@ -56,6 +56,8 @@ function lower(model: ProgramModel) {
   const pack = settlement && model.constants.get("SBPF_V3_PACK")?.value === true;
   const trim = pack && model.constants.get("SBPF_V3_TRIM")?.value === true;
   const small = trim && model.constants.get("SBPF_V3_SMALL")?.value === true;
+  const guard = trim && model.constants.get("SBPF_V3_GUARD")?.value === true;
+  const comparisons: Instruction[] = [];
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
@@ -626,6 +628,14 @@ function lower(model: ProgramModel) {
       const x = field(n.left),
         y = field(n.right);
       check(y.kind === "pubkey" && (branch === 0x1d || branch === 0x5d));
+      if (guard && small && !raw) {
+        ac.record(x.p, 1);
+        ac.record(y.p, 2);
+        ptr(1, 1, x.offset - ac.bias);
+        ptr(2, 2, y.offset - ac.bias);
+        comparisons.push(ins(CALL, 0, 1));
+        return [ins(branch === 0x5d ? 0x55 : 0x15, 0)];
+      }
       const lhs = fusion && x.p.index === 0 ? 6 : 1;
       const rhs = fusion && y.p.index === 0 ? 6 : 2;
       if (lhs !== 6) ac.record(x.p, 1);
@@ -994,11 +1004,47 @@ function lower(model: ProgramModel) {
       ].includes(condition.operatorToken.kind)
     );
   }
+  // Plain reads of validated integer fields cannot fail or write state.
+  // An independent argument check may precede them. Never cross a CPI,
+  // a checked expression, a mutable declaration or another condition.
+  function beforeReads(list: ts.NodeArray<ts.Statement>, start: number) {
+    let end = start;
+    while (end < list.length && end - start < 16) {
+      const s = list[end];
+      if (!ts.isVariableStatement(s) || !(s.declarationList.flags & ts.NodeFlags.Const) || s.declarationList.declarations.length !== 1) break;
+      const v = s.declarationList.declarations[0].initializer;
+      if (!v || !ts.isPropertyAccessExpression(v) || field(v).kind !== "int") break;
+      end++;
+    }
+    if (end === start || end === list.length) return start;
+    const next = list[end];
+    if (!ts.isExpressionStatement(next) || !ts.isCallExpression(next.expression) || builtin(next.expression) !== "require") return start;
+    const argOnly = (n: ts.Expression): boolean => {
+      if (ts.isParenthesizedExpression(n)) return argOnly(n.expression);
+      if (ts.isBinaryExpression(n) && n.operatorToken.kind === K.AmpersandAmpersandToken) return argOnly(n.left) && argOnly(n.right);
+      return (
+        ts.isBinaryExpression(n) &&
+        [K.GreaterThanToken, K.GreaterThanEqualsToken, K.LessThanToken, K.LessThanEqualsToken].includes(n.operatorToken.kind) &&
+        ts.isIdentifier(n.left) &&
+        slots.get(n.left.text)?.base === 7 &&
+        ts.isBigIntLiteral(n.right)
+      );
+    };
+    return next.expression.arguments.length === 2 && argOnly(next.expression.arguments[0]) ? end : start;
+  }
   function statement(stmt: ts.Statement) {
     if (ts.isBlock(stmt)) {
       for (const offset of initial.get(stmt) ?? []) ins(0x7a, 10, 0, 0, offset);
       for (let index = 0; index < stmt.statements.length; index++) {
         const s = stmt.statements[index];
+        if (guard && !raw && !helper && stmt === ix.node.body && ts.isVariableStatement(s)) {
+          const end = beforeReads(stmt.statements, index);
+          if (end > index) {
+            statement(stmt.statements[end]);
+            for (; index < end; index++) statement(stmt.statements[index]);
+            continue;
+          }
+        }
         if (trim && !helper && index + 1 < stmt.statements.length && guardBeforeFloor(s, stmt.statements[index + 1])) {
           statement(stmt.statements[++index]);
           statement(s);
@@ -1130,6 +1176,20 @@ function lower(model: ProgramModel) {
     if (trim && raw && start !== undefined) promote(a.code, start, privateWords, true, !!ac.rawOffset);
   }
   if (settlement && !raw) optimizeSettlement(a.code, bodyStart);
+  if (comparisons.length) {
+    bind(...comparisons);
+    const mismatch: Instruction[] = [];
+    for (let j = 0; j < 32; j += 8) {
+      ins(0x79, 3, 1, 0, j);
+      ins(0x79, 4, 2, 0, j);
+      mismatch.push(ins(0x5d, 3, 4));
+    }
+    ins(IMM, 0);
+    ins(EXIT);
+    bind(...mismatch);
+    ins(IMM, 0, 0, 1);
+    ins(EXIT);
+  }
   math.finish();
   ac.finish();
   const binary = a.finish(trim, small);

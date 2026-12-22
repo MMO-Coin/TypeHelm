@@ -60,9 +60,13 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   const tokens = ix.accounts.filter((p) => p.kind.kind === "token");
   const sharedTokens = tokens.length >= 2 && tokens.every(packed);
   const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
+  const guard = trim && model.constants.get("SBPF_V3_GUARD")?.value === true;
+  const signerFirst = guard && firstSigner && model.constants.get("SBPF_V3_SIGNER_FIRST")?.value === true;
+  const batch = guard && sharedTokens && tokens.every((p, i) => p.index === tokens[0].index + i && p.kind.kind === "token" && !p.kind.init);
+  const shortWalk = batch && model.constants.get("SBPF_V3_SMALL")?.value === true;
   // The general walk retains tag, signer, ownership and alias error
   // precedence for short payloads. Only exact records skip its final test.
-  const earlyLength = trim && bias && ix.minArgsSize > 0;
+  const earlyLength = trim && bias && ix.minArgsSize > 0 && !shortWalk;
   function signer(base: number, offset: number) {
     ins(0x71, 0, base, 0, offset);
     fail(ins(0x15, 0), 3010, "account must sign");
@@ -72,12 +76,18 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   // leave it zero. Only the exact-count path can avoid the general walk.
   // Preserve r1 until the last possible restart, before any user code.
   function directInput() {
-    const slow = [ins(0x15, 2)];
+    const slow = signerFirst ? [] : [ins(0x15, 2)];
     ins(0x79, 4, 1);
     slow.push(ins(0x55, 4, 0, count));
+    // Only the explicit signer-first mode changes precedence when a
+    // signature and the instruction encoding are both invalid.
+    if (signerFirst) {
+      signer(1, 9);
+      slow.push(ins(0x15, 2));
+    }
     ins(0x79, 5, 2, 0, -8);
     checkTag(2, earlyLength ? slow : undefined);
-    if (firstSigner) signer(1, 9);
+    if (firstSigner && !signerFirst) signer(1, 9);
     ins(MOV, 7, 2);
     ptr(6, 1, 8 + bias);
     if (count > 1) {
@@ -134,7 +144,13 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     fail(ins(0x55, 5, 0, ix.minArgsSize), 102, "invalid raw instruction size");
   }
   if (raw) rawInput();
-  const misses = decode && !raw ? directInput() : undefined;
+  if (shortWalk && signerFirst) {
+    ins(0x79, 4, 1);
+    const otherCount = ins(0x55, 4, 0, count);
+    signer(1, 9);
+    bind(otherCount);
+  }
+  const misses = decode && !raw && !shortWalk ? directInput() : undefined;
   const done = misses && !reduce ? ins(JA) : undefined;
   const resume = code.length;
   const single = fusion && count === 1;
@@ -226,7 +242,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     if (count) fail(ins(0xa5, fusion && !distinct && count <= 12 ? 2 : 9, 0, count), 3005, "not enough accounts");
     if (firstSigner) signer(6, 1 - bias);
   }
-  if (!reduce) walk();
+  if (!reduce || shortWalk) walk();
   if (done) bind(done);
   if (!raw && (!fusion || ix.accounts.some((p) => p.kind.kind === "account") || [...ix.imports.values()].includes("findProgramAddressBump"))) {
     ins(MOV, 8, 7);
@@ -304,8 +320,29 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     ins(0x71, 0, 1, 0, 88 + 108 - bias);
     fail(ins(0x15, 0), 3003, "not an initialized token account");
   }
+  // A run of adjacent, writable tokens has identical validation rules.
+  // A miss restarts just this run, in source order and before any writes.
+  // The general loop keeps the four classic owner words live in r2..r5.
+  const retryTokens: Instruction[] = [];
+  let afterTokens = 0;
+  function tokenState() {
+    ins(0x71, 0, 1, 0, 88 + 108 - bias);
+    fail(ins(0x15, 0), 3003, "not an initialized token account");
+  }
+  function tokenRun() {
+    if (!cached) tokenId();
+    cached = true;
+    retryTokens.push(shortWalk ? ins(JA) : ins(0xb5, 9, 0, limit));
+    if (!shortWalk)
+      for (const t of tokens) {
+        record(t, 1);
+        retryTokens.push(...classicMismatch(40));
+        tokenState();
+      }
+    afterTokens = code.length;
+  }
   function checkOtherOwners() {
-    if (!otherOwners.length && !deferred.length) return;
+    if (!otherOwners.length && !deferred.length && !retryTokens.length) return;
     // Keep the uncommon Token-2022 owner path out of the classic path.
     // r5 selects the continuation after the shared check.
     const done = reduce ? undefined : ins(JA);
@@ -317,19 +354,32 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     bind(...otherOwners.map((o) => o.edge));
     let classic: Instruction | undefined;
     const preserve = trim && sharedTokens;
-    let index = 0;
+    let index = 0,
+      loop = 0;
+    if (batch) {
+      bind(...retryTokens);
+      index = reserve();
+      ins(0x7b, 10, 9, 0, index);
+      ins(IMM, 9, 0, -tokens.length * 8);
+      loop = code.length;
+      ins(MOV, 1, 10);
+      ins(0x0f, 1, 9);
+      ins(0x79, 1, 1, 0, table + 8 * (tokens.at(-1)!.index + 1));
+    }
     if (sharedTokens) {
       // Both entries have the classic id in r2..r5. Keep the resume
       // index out of those registers until the owner is known.
-      index = reserve();
-      ins(0x7b, 10, 0, 0, index);
+      if (!batch) {
+        index = reserve();
+        ins(0x7b, 10, 0, 0, index);
+      }
       ins(0x71, 0, 1, 0, 2 - bias);
       fail(ins(0x15, 0), 2000, "account must be writable (mut)");
       cached = true;
       const alternative = classicMismatch(40);
       ins(0x79, 0, 1, 0, 80 - bias);
       fail(ins(0x55, 0, 0, 165), 3003, "not an initialized token account");
-      ins(0x79, 0, 10, 0, index);
+      if (!batch) ins(0x79, 0, 10, 0, index);
       classic = ins(JA);
       bind(...alternative);
       if (!preserve) ins(0x79, 5, 10, 0, index);
@@ -360,18 +410,30 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     bind(base, extended);
     if (preserve) {
       ins(0x79, 9, 10, 0, marker);
-      ins(0x79, 0, 10, 0, index);
+      if (!batch) ins(0x79, 0, 10, 0, index);
     } else {
       ins(MOV, 0, 5);
       tokenId();
     }
     if (classic) bind(classic);
+    if (batch) {
+      tokenState();
+      ins(0x07, 9, 0, 8);
+      ins(0x55, 9).target = loop;
+      ins(0x79, 9, 10, 0, index);
+      ins(JA).target = afterTokens;
+      return;
+    }
     for (const [i, o] of otherOwners.entries()) ins(i === otherOwners.length - 1 ? JA : 0x15, 0, 0, i === otherOwners.length - 1 ? 0 : i).target = o.resume;
     if (done) bind(done);
   }
   for (const [i, p] of ix.accounts.entries()) {
     const k = p.kind;
     check(i === p.index && !p.group && !p.optional && !p.constraints.hasOne.length && Object.keys(p.constraints).every((key) => key === "hasOne"));
+    if (batch && k.kind === "token") {
+      if (i === tokens[0].index) tokenRun();
+      continue;
+    }
     if (k.kind !== "token" && k.kind !== "tokenProgram") cached = false;
     const base = fusion && !i && (k.kind === "account" || k.kind === "signer" || k.kind === "info") ? 6 : 1;
     if (base === 1) record(p, 1);
@@ -380,7 +442,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
       fail(ins(0x15, 2), 3010, "account must sign");
     }
     if (isWritable(k) && !(sharedTokens && k.kind === "token")) {
-      const validated = packed(p) ? exactRecords() : undefined;
+      const validated = packed(p) && !shortWalk ? exactRecords() : undefined;
       ins(0x71, 0, base, 0, 2 - bias);
       fail(ins(0x15, 0), 2000, "account must be writable (mut)");
       if (validated) bind(validated);
@@ -415,7 +477,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
         fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
       }
       if (raw) continue;
-      const sized = fusion && distinct && 8 + s.size <= 32000 ? exactRecords() : undefined;
+      const sized = fusion && distinct && !shortWalk && 8 + s.size <= 32000 ? exactRecords() : undefined;
       if (!keepLength) ins(0x79, 2, base, 0, 80 - bias);
       fail(ins(0xa5, keepLength ? 9 : 2, 0, 8 + s.size), 3003, "account data too small");
       if (sized) bind(sized);
@@ -432,7 +494,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     } else check(k.kind === "signer" || (k.kind === "info" && !k.systemOwned));
   }
   if (!reduce) checkOtherOwners();
-  const skipPairs = distinct ? exactRecords() : undefined;
+  const skipPairs = distinct && !shortWalk ? exactRecords() : undefined;
   // Cache record addresses through the pairwise alias checks. r5 still
   // holds the argument length when no token metadata was needed.
   const regs = [1, 2, 3, 4, 0];
@@ -453,8 +515,10 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   if (skipPairs && earlyLength) bind(skipPairs);
   function finish() {
     if (!reduce || raw) return;
-    walk();
-    ins(JA).target = resume;
+    if (!shortWalk) {
+      walk();
+      ins(JA).target = resume;
+    }
     checkOtherOwners();
   }
   return { named, record, fields, table, finish, rawOffset, bias, pack };

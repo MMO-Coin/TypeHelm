@@ -13,7 +13,8 @@ const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.rewar
 const checked = "\nconst OPTIMIZE_CU = true;\n";
 const math = process.argv.includes("--math-v3");
 const fast = process.argv.includes("--fast-v3");
-const trim = process.argv.includes("--trim-v3");
+const guard = process.argv.includes("--guard-v3");
+const trim = guard || process.argv.includes("--trim-v3");
 const pack = trim || process.argv.includes("--pack-v3");
 const settle = pack || process.argv.includes("--settle-v3");
 const ops = settle || process.argv.includes("--ops-v3");
@@ -34,7 +35,8 @@ assert(
   [
     fast,
     math,
-    trim,
+    guard,
+    process.argv.includes("--trim-v3"),
     process.argv.includes("--pack-v3"),
     process.argv.includes("--settle-v3"),
     process.argv.includes("--ops-v3"),
@@ -73,7 +75,8 @@ const backend =
   (ops ? "const SBPF_V3_OPS = true;\n" : "") +
   (settle ? "const SBPF_V3_SETTLE = true;\n" : "") +
   (pack ? "const SBPF_V3_PACK = true;\n" : "") +
-  (trim ? "const SBPF_V3_TRIM = true;\n" : "");
+  (trim ? "const SBPF_V3_TRIM = true;\n" : "") +
+  (guard ? "const SBPF_V3_GUARD = true;\nconst SBPF_V3_SIGNER_FIRST = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {
