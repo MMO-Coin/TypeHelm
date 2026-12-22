@@ -57,14 +57,16 @@ function lower(model: ProgramModel) {
   const trim = pack && model.constants.get("SBPF_V3_TRIM")?.value === true;
   const small = trim && model.constants.get("SBPF_V3_SMALL")?.value === true;
   const guard = trim && model.constants.get("SBPF_V3_GUARD")?.value === true;
+  const blend = guard && model.constants.get("SBPF_V3_BLEND")?.value === true;
   const comparisons: Instruction[] = [];
+  const mintComparisons: Instruction[] = [];
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model, division, settlement, pack, trim);
-  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations, small);
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations, small, blend);
   const bodyStart = a.code.length;
   let searches = 0;
   function countSearches(node: ts.Node) {
@@ -631,9 +633,13 @@ function lower(model: ProgramModel) {
       if (guard && small && !raw) {
         ac.record(x.p, 1);
         ac.record(y.p, 2);
-        ptr(1, 1, x.offset - ac.bias);
-        ptr(2, 2, y.offset - ac.bias);
-        comparisons.push(ins(CALL, 0, 1));
+        if (blend && ac.bias && x.p.kind.kind === "token" && y.p.kind.kind === "token" && x.offset === 88 && y.offset === 88) {
+          mintComparisons.push(ins(CALL, 0, 1));
+        } else {
+          ptr(1, 1, x.offset - ac.bias);
+          ptr(2, 2, y.offset - ac.bias);
+          comparisons.push(ins(CALL, 0, 1));
+        }
         return [ins(branch === 0x5d ? 0x55 : 0x15, 0)];
       }
       const lhs = fusion && x.p.index === 0 ? 6 : 1;
@@ -657,6 +663,7 @@ function lower(model: ProgramModel) {
     return [ins(branch, 0, 1)];
   }
   const cpi: { frame?: TransferFrame } | undefined = finance ? {} : undefined;
+  const serializers: (() => void)[] = [];
   // Only a local compared with a literal is safe to discard. An expression
   // with an account load or checked arithmetic must still be evaluated.
   function proven(n: ts.Expression): boolean {
@@ -700,12 +707,28 @@ function lower(model: ProgramModel) {
       const d = derived.get(args[2].text);
       check(d && JSON.stringify(seedList(args[1])) === JSON.stringify(d.seeds));
       ac.record(ac.named(args[0].text), 1);
-      for (let j = 0; j < 32; j += 8) {
-        ins(0x79, 2, 1, 0, 8 + j - ac.bias);
-        ins(0x79, 3, 10, 0, d.out + j);
-        fail(ins(0x5d, 2, 3), 2006, "PDA seeds do not match account");
-      }
-    } else transfer(a, ac, n, derived, (v) => expr(v, 0), cpi, dispatch, dispatch && !ix.returns && ix.node.body?.statements.at(-1) === n.parent);
+      if (blend && small && ac.bias) {
+        ptr(2, 10, d.out);
+        comparisons.push(ins(CALL, 0, 1));
+        fail(ins(0x55, 0), 2006, "PDA seeds do not match account");
+      } else
+        for (let j = 0; j < 32; j += 8) {
+          ins(0x79, 2, 1, 0, 8 + j - ac.bias);
+          ins(0x79, 3, 10, 0, d.out + j);
+          fail(ins(0x5d, 2, 3), 2006, "PDA seeds do not match account");
+        }
+    } else
+      transfer(
+        a,
+        ac,
+        n,
+        derived,
+        (v) => expr(v, 0),
+        cpi,
+        dispatch,
+        dispatch && !ix.returns && ix.node.body?.statements.at(-1) === n.parent,
+        blend && small && ac.bias ? serializers : undefined,
+      );
   }
   function scoped(stmt: ts.Statement, when?: ts.Expression, truth = true): Map<string, Range> {
     if (cpi) cpi.frame = undefined;
@@ -1176,15 +1199,30 @@ function lower(model: ProgramModel) {
     if (trim && raw && start !== undefined) promote(a.code, start, privateWords, true, !!ac.rawOffset);
   }
   if (settlement && !raw) optimizeSettlement(a.code, bodyStart);
-  if (comparisons.length) {
+  for (const emit of serializers) emit();
+  if (mintComparisons.length) {
+    // Share the two key-to-mint adjustments across comparisons.
+    bind(...mintComparisons);
+    ptr(1, 1, 88 - ac.bias);
+    ptr(2, 2, 88 - ac.bias);
+  }
+  if (comparisons.length || mintComparisons.length) {
     bind(...comparisons);
     const mismatch: Instruction[] = [];
     for (let j = 0; j < 32; j += 8) {
-      ins(0x79, 3, 1, 0, j);
-      ins(0x79, 4, 2, 0, j);
-      mismatch.push(ins(0x5d, 3, 4));
+      if (blend && j === 24) {
+        // Only zero means equal. A wrapping subtraction leaves that
+        // predicate in the return register without a fourth branch.
+        ins(0x79, 0, 1, 0, j);
+        ins(0x79, 4, 2, 0, j);
+        ins(0x1f, 0, 4);
+      } else {
+        ins(0x79, 3, 1, 0, j);
+        ins(0x79, 4, 2, 0, j);
+        mismatch.push(ins(0x5d, 3, 4));
+      }
     }
-    ins(IMM, 0);
+    if (!blend) ins(IMM, 0);
     ins(EXIT);
     bind(...mismatch);
     ins(IMM, 0, 0, 1);
@@ -1192,7 +1230,7 @@ function lower(model: ProgramModel) {
   }
   math.finish();
   ac.finish();
-  const binary = a.finish(trim, small);
+  const binary = a.finish(trim, small || (blend && !!ac.rawOffset), blend && !!ac.rawOffset);
   if (binary) return { binary, values, fractions, textOnly: settlement && !a.hasConstants() };
 }
 

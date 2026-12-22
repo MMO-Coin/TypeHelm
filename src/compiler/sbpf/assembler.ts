@@ -85,7 +85,7 @@ export function assembler(compact: boolean, reduce = false, specialize = false) 
     if (!block) errors.set(key, (block = { status, message, branches: [] }));
     block.branches.push(branch);
   }
-  function finish(trim = false, small = false) {
+  function finish(trim = false, small = false, preferShort = false) {
     const tails = new Map<string, number>();
     const messages = new Map<string, number>();
     for (const { status, message, branches } of errors.values()) {
@@ -111,7 +111,7 @@ export function assembler(compact: boolean, reduce = false, specialize = false) 
       ins(IMM, 0, 0, status);
       ins(EXIT);
     }
-    if (small) shareReturns(code);
+    if (small) shareReturns(code, preferShort);
     if (trim) foldBranches(code);
     return executable(reduce ? reachable(code) : code, data);
   }
@@ -123,7 +123,7 @@ export type Assembler = ReturnType<typeof assembler>;
 // independent, aligned stores on one base. A label inside a run makes
 // its order observable, so stop there. Every shared tail ends in EXIT
 // and costs at most one extra jump, including backward references.
-function shareReturns(code: Instruction[]) {
+function shareReturns(code: Instruction[], preferShort: boolean) {
   const labels = new Set(code.map((i) => i.target));
   const runs: { begin: number; keys: string[] }[] = [];
   const frequency = new Map<string, number>();
@@ -157,7 +157,23 @@ function shareReturns(code: Instruction[]) {
   }
   const score = (run: (typeof runs)[number]) => run.keys.reduce((n, k) => n + count.get(k)!, 0);
   const tails = new Map<string, number>();
-  for (const { begin, keys } of runs.sort((a, b) => score(b) - score(a))) {
+  // Give a straight-line arm the fallthrough return. In the absence
+  // of a helper call or an internal branch, a jump would be a fixed
+  // surcharge on every successful execution of that arm.
+  const linear = new Set<number>();
+  if (preferShort) {
+    let start = 0;
+    for (const { begin, keys } of runs) {
+      let straight = true;
+      for (let p = start; p < begin; p++) {
+        const i = code[p];
+        if (i.op === CALL || i.op === JA || (i.target !== undefined && i.target > p && i.target < begin)) straight = false;
+      }
+      if (straight) linear.add(begin);
+      start = begin + keys.length + 2;
+    }
+  }
+  for (const { begin, keys } of runs.sort((a, b) => Number(linear.has(b.begin)) - Number(linear.has(a.begin)) || score(b) - score(a))) {
     const j = keys.findIndex((k) => tails.has(k));
     if (j < 0) keys.forEach((k, i) => tails.set(k, begin + i));
     else code[begin + j] = { op: JA, dst: 0, src: 0, imm: 0, off: 0, target: tails.get(keys[j])! };

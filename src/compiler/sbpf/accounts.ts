@@ -1,7 +1,7 @@
 import { isWritable, type AccountParam, type ProgramModel } from "../model.js";
 import { accountLimit } from "../emit/shared.js";
 import { check, type Assembler } from "./assembler.js";
-import { IMM, JA, MOV, type Instruction } from "./isa.js";
+import { EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 
 // Serialized loader records. Duplicate entries point back to the original
 // account, so loads after a write or a CPI see the live bytes.
@@ -61,9 +61,10 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   const sharedTokens = tokens.length >= 2 && tokens.every(packed);
   const firstSigner = decode && ix.accounts[0]?.kind.kind === "signer";
   const guard = trim && model.constants.get("SBPF_V3_GUARD")?.value === true;
+  const blend = guard && model.constants.get("SBPF_V3_BLEND")?.value === true;
   const signerFirst = guard && firstSigner && model.constants.get("SBPF_V3_SIGNER_FIRST")?.value === true;
   const batch = guard && sharedTokens && tokens.every((p, i) => p.index === tokens[0].index + i && p.kind.kind === "token" && !p.kind.init);
-  const shortWalk = batch && model.constants.get("SBPF_V3_SMALL")?.value === true;
+  const shortWalk = batch && !blend && model.constants.get("SBPF_V3_SMALL")?.value === true;
   // The general walk retains tag, signer, ownership and alias error
   // precedence for short payloads. Only exact records skip its final test.
   const earlyLength = trim && bias && ix.minArgsSize > 0 && !shortWalk;
@@ -280,6 +281,13 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     }
     return branches;
   }
+  // A deployed SBPF program cannot have the native System Program's
+  // all-zero id. A full owner match therefore proves initialization.
+  // Keep the lamports and four owner checks on the mismatch path so
+  // an empty system record still reports 3012 before the owner error.
+  const ownerMisses = new Map<number, Instruction[]>();
+  const firstWordMisses: Instruction[] = [];
+  let rawOwnerLoad: Instruction | undefined;
   function initialized(base = 1) {
     ins(0x79, 2, base, 0, 72 - bias);
     const funded = ins(0x55, 2);
@@ -404,9 +412,14 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     ins(0x71, preserve ? 0 : 2, 1, 0, 88 + 165 - bias);
     invalid(ins(0x55, preserve ? 0 : 2, 0, 2));
     const extended = ins(JA);
-    bind(...wrong);
-    initialized();
-    fail(ins(JA), 3007, "not owned by a token program");
+    if (blend && model.constants.get("COMPACT_ERRORS")?.value === true && ownerMisses.has(1)) {
+      // Compact errors have identical codes and no diagnostic text.
+      ownerMisses.get(1)!.push(...wrong);
+    } else {
+      bind(...wrong);
+      initialized();
+      fail(ins(JA), 3007, "not owned by a token program");
+    }
     bind(base, extended);
     if (preserve) {
       ins(0x79, 9, 10, 0, marker);
@@ -459,22 +472,35 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
         offset += f.type.kind === "int" ? 8 : 32;
       }
       check(offset === start + s.size);
-      if (reduce) {
-        // Keep the first owner word in r2 for the program-id comparison.
-        // A nonzero word also proves that the owner is not the system id.
-        ins(0x79, 2, base, 0, 40 - bias);
-        const live = [ins(0x55, 2)];
-        for (const offset of [72, 48, 56, 64]) {
-          ins(0x79, 3, base, 0, offset - bias);
-          live.push(ins(0x55, 3));
+      if (blend && (!raw || rawOffset)) {
+        const misses = ownerMisses.get(base) ?? [];
+        ownerMisses.set(base, misses);
+        for (let j = 0; j < 32; j += 8) {
+          const load = ins(0x79, 2, base, 0, 40 + j - bias);
+          if (raw) rawOwnerLoad = load;
+          ins(0x79, 3, raw ? 7 : 8, 0, raw ? ix.minArgsSize + j : j);
+          // Only the first word of a secondary record is still in r2
+          // on every incoming first-word mismatch.
+          (base === 1 && !j ? firstWordMisses : misses).push(ins(0x5d, 2, 3));
         }
-        fail(ins(JA), 3012, "account is not initialized");
-        bind(...live);
-      } else initialized(base);
-      for (let j = 0; j < 32; j += 8) {
-        if (!reduce || j) ins(0x79, 2, base, 0, 40 + j - bias);
-        ins(0x79, 3, raw ? 7 : 8, 0, raw ? ix.minArgsSize + j : j);
-        fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
+      } else {
+        if (reduce) {
+          // Keep the first owner word in r2 for the program-id comparison.
+          // A nonzero word also proves that the owner is not the system id.
+          ins(0x79, 2, base, 0, 40 - bias);
+          const live = [ins(0x55, 2)];
+          for (const offset of [72, 48, 56, 64]) {
+            ins(0x79, 3, base, 0, offset - bias);
+            live.push(ins(0x55, 3));
+          }
+          fail(ins(JA), 3012, "account is not initialized");
+          bind(...live);
+        } else initialized(base);
+        for (let j = 0; j < 32; j += 8) {
+          if (!reduce || j) ins(0x79, 2, base, 0, 40 + j - bias);
+          ins(0x79, 3, raw ? 7 : 8, 0, raw ? ix.minArgsSize + j : j);
+          fail(ins(0x5d, 2, 3), 3007, "account not owned by this program");
+        }
       }
       if (raw) continue;
       const sized = fusion && distinct && !shortWalk && 8 + s.size <= 32000 ? exactRecords() : undefined;
@@ -514,12 +540,29 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   if (!raw && ix.minArgsSize) fail(ins(0xa5, 5, 0, length + ix.minArgsSize), 102, "instruction data too short");
   if (skipPairs && earlyLength) bind(skipPairs);
   function finish() {
-    if (!reduce || raw) return;
-    if (!shortWalk) {
-      walk();
-      ins(JA).target = resume;
+    if (reduce && !raw) {
+      if (!shortWalk) {
+        walk();
+        ins(JA).target = resume;
+      }
+      checkOtherOwners();
     }
-    checkOtherOwners();
+    for (const [base, misses] of ownerMisses) {
+      bind(...misses);
+      // The raw allocator may defer the r1 to r6 copy past all guards.
+      // Use the same base and displacement as the final owner load.
+      const reg = rawOwnerLoad?.src ?? base;
+      const offset = rawOwnerLoad ? rawOwnerLoad.off - 64 : -bias;
+      for (const pos of [40, 72, 48, 56, 64]) {
+        ins(0x79, 2, reg, 0, pos + offset);
+        if (base === 1 && pos === 40) bind(...firstWordMisses);
+        fail(ins(0x55, 2), 3007, "account not owned by this program");
+      }
+      if (model.constants.get("COMPACT_ERRORS")?.value === true) {
+        ins(IMM, 0, 0, 3012);
+        ins(EXIT);
+      } else fail(ins(JA), 3012, "account is not initialized");
+    }
   }
   return { named, record, fields, table, finish, rawOffset, bias, pack };
 }

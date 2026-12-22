@@ -16,6 +16,7 @@ export function ratios(
   claim = false,
   operations = false,
   smallCode = false,
+  blend = false,
 ) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
@@ -467,7 +468,18 @@ export function ratios(
         ins(MOV, 0, 1);
         ins(0x2f, 0, 2);
       }
-      if (needsCeil) {
+      if (needsCeil && blend) {
+        // The product fits in r0 and the divisor is nonzero. For n > 0
+        // ceil(n / d) = 1 + floor((n - 1) / d), including n = MAX.
+        const floor = ins(0x15, 4);
+        const zeroProduct = ins(0x15, 0);
+        ins(0x07, 0, 0, -1);
+        ins(0x3f, 0, 3);
+        ins(0x07, 0, 0, 1);
+        bind(zeroProduct);
+        ok();
+        bind(floor);
+      } else if (needsCeil) {
         const floor = ins(0x15, 4);
         ins(MOV, 5, 0);
         ins(0x9f, 5, 3);

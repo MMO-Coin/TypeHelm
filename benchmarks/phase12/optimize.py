@@ -43,10 +43,11 @@ def options():
     group.add_argument("--pack-v3", action="store_true", help="pack record checks and shorten arithmetic paths")
     group.add_argument("--trim-v3", action="store_true", help="shorten rejection paths and trim direct program code")
     group.add_argument("--guard-v3", action="store_true", help="batch token checks and validate the first signer before the tag")
+    group.add_argument("--blend-v3", action="store_true", help="share output tails and defer initialization checks until an owner mismatch")
     args = parser.parse_args()
     flags = FLAGS
-    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3, args.trim_v3, args.guard_v3)):
-        for feature in ("fast", "math", "native", "direct", "flow", "finance", "fusion", "dispatch", "decode", "reduce", "abi", "fixed", "pool", "div", "claim", "ops", "settle", "pack", "trim", "guard"):
+    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3, args.trim_v3, args.guard_v3, args.blend_v3)):
+        for feature in ("fast", "math", "native", "direct", "flow", "finance", "fusion", "dispatch", "decode", "reduce", "abi", "fixed", "pool", "div", "claim", "ops", "settle", "pack", "trim", "guard", "blend"):
             flags = {name: text + f"\nconst SBPF_V3_{feature.upper()} = true;" for name, text in flags.items()}
             if feature == "guard":
                 flags = {name: text + "\nconst SBPF_V3_SIGNER_FIRST = true;" for name, text in flags.items()}

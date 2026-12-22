@@ -30,6 +30,8 @@ const small = trim + "const SBPF_V3_SMALL=true;\n";
 const guard = trim + "const SBPF_V3_GUARD=true;\n";
 const signerFirst = guard + "const SBPF_V3_SIGNER_FIRST=true;\n";
 const short = signerFirst + "const SBPF_V3_SMALL=true;\n";
+const blend = signerFirst + "const SBPF_V3_BLEND=true;\n";
+const tight = blend + "const SBPF_V3_SMALL=true;\n";
 const raw = abi + "const SBPF_V3_RAW=true;\n";
 const compact = "\nconst SBPF_V3_NATIVE=true;\nconst COMPACT_ERRORS=true;\n";
 const max = (1n << 64n) - 1n;
@@ -147,10 +149,15 @@ describe("direct v3 account and transfer lowering", () => {
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
     ...(llvm ? ["\nconst SBPF_V3_DIRECT=true;\n"] : []),
   ]) {
     const mode = flags.startsWith(guard)
-      ? (flags.startsWith(short) ? "short" : "guarded") + (flags.endsWith(compact) ? " compact" : "")
+      ? (flags.startsWith(tight) ? "tight" : flags.startsWith(blend) ? "blend" : flags.startsWith(short) ? "short" : "guarded") +
+        (flags.endsWith(compact) ? " compact" : "")
       : flags.startsWith(trim)
         ? flags.endsWith(compact)
           ? "trimmed compact"
@@ -442,6 +449,10 @@ describe("direct v3 financial arithmetic", () => {
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ]) {
     it(
       "matches BigInt for high words, quotient correction, ties and ceiling carries " +
@@ -577,6 +588,10 @@ export function run(x:u64,y:u64):u64{
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ])("refreshes transfer accounts and amounts, profile %#", async (flags) => {
     const d = await deploy(
       cell +
@@ -661,6 +676,10 @@ describe("direct v3 register promotion and fused math", () => {
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ])("keeps live locals across branches, squares, and ratios, profile %#", async (flags) => {
     const d = await deploy(
       `import { type u64, mulDiv, mulDivCeil } from "typesol";
@@ -716,6 +735,10 @@ export function calc(x:u64,y:u64,d:u64):u64 {
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ])("validates every record when a fixed stride fails or an account repeats, profile %#", async (flags) => {
     const d = await deploy(
       `import {type Mut,type TokenAccount,type u64} from "typehelm";
@@ -776,6 +799,10 @@ describe("packed token validation", () => {
     [guard, true],
     [short, false],
     [short, true],
+    [blend, false],
+    [blend, true],
+    [tight, false],
+    [tight, true],
   ] as const)("resumes at the correct token on the general walk, profile %#", async (profile, legacy) => {
     const d = await deploy(
       `import {type AccountInfo,type Mut,type TokenAccount,type u64} from "typehelm";
@@ -850,6 +877,10 @@ describe("bounded v3 dispatch", () => {
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ])("preserves first-match order, joins and exact division, profile %#", async (flags) => {
     const d = await deploy(
       `import {type u64,require,mulDiv} from "typesol";
@@ -933,7 +964,7 @@ export function twice(from:Mut<Signer>,to:Mut<AccountInfo>,system:SystemProgram,
     expect(balance() - before).toBe(11n);
   });
 });
-describe.each([decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, guard, signerFirst, short])(
+describe.each([decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, guard, signerFirst, short, blend, tight])(
   "direct loader inputs, profile %#",
   (profile) => {
     it.each([false, true])("keeps error precedence and checks extra records, simulated zero r2 %s", async (legacy) => {
@@ -1026,6 +1057,10 @@ describe("reduced v3 code", () => {
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ])("rounds bounded rates and preserves the wide floor path, profile %#", async (flags) => {
     const d = await deploy(
       `import { type u64, require, mulDiv, mulDivCeil } from "typesol";
@@ -1100,6 +1135,9 @@ export function add(s:Mut<Cell>,n:u64):void {s.value+=n;}
     trim + "const SBPF_V3_RAW=true;",
     trim + compact + "const SBPF_V3_RAW=true;",
     small + compact + "const SBPF_V3_RAW=true;",
+    blend + "const SBPF_V3_RAW=true;",
+    blend + compact + "const SBPF_V3_RAW=true;",
+    tight + compact + "const SBPF_V3_RAW=true;",
   ])("uses exact input and state sizes and validates the owner, profile %#", async (flags) => {
     const d = await deploy(calc, flags);
     expect(d.idl.instructions[0].discriminator).toEqual([]);
@@ -1128,7 +1166,7 @@ export function add(s:Mut<Cell>,n:u64):void {s.value+=n;}
     expect(customError(await run())).toBe(5100);
     expect(current()).toBe(max);
   });
-  it.each([pack, trim, small, guard, short].flatMap((profile) => ["", "3n", "4n", "1n", "14n", "10n", "99n"].map((hint) => ({ profile, hint }))))(
+  it.each([pack, trim, small, guard, short, blend, tight].flatMap((profile) => ["", "3n", "4n", "1n", "14n", "10n", "99n"].map((hint) => ({ profile, hint }))))(
     "keeps both guards and checked deductions with selector hint $hint, case %#",
     async ({ profile, hint }) => {
       const source =
@@ -1389,6 +1427,10 @@ export function calc(x:u64,y:u64,z:u64):u64{
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ])("matches full-width receipt and remaining-share quotients, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
@@ -1428,6 +1470,10 @@ export function calc(x:u64,y:u64,z:u64):u64{
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ])("uses a positive share to prove supply and keeps the proof local, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
@@ -1466,6 +1512,10 @@ export function calc(x:u64,y:u64,z:u64):u64 {
     guard + compact,
     short,
     short + compact,
+    blend,
+    blend + compact,
+    tight,
+    tight + compact,
   ])("preserves ceiling overflow and zero errors outside a positive branch, profile %#", async (flags) => {
     const d = await deploy(
       prelude +

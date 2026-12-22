@@ -1,7 +1,7 @@
 import ts from "typescript";
 import { check, type Assembler } from "./assembler.js";
 import type { Accounts } from "./accounts.js";
-import { CALL, EXIT, IMM } from "./isa.js";
+import { CALL, EXIT, IMM, MOV, type Instruction } from "./isa.js";
 
 export function location(node: ts.Node, statement = false) {
   if (statement) while (node.parent && !ts.isStatement(node)) node = node.parent;
@@ -88,6 +88,7 @@ export interface TransferFrame {
   metas: number;
   infos: number;
   ix: number;
+  serializers?: Instruction[];
 }
 
 // One SolAccountInfo per meta, in instruction order, just like ts_invoke.
@@ -101,6 +102,7 @@ export function transfer(
   cache?: { frame?: TransferFrame },
   dispatch = false,
   tail = false,
+  serializers?: (() => void)[],
 ) {
   const { ins, ptr, reserve, bind } = a;
   const target = call.expression;
@@ -115,7 +117,7 @@ export function transfer(
   // scope can initialize the descriptor. Callees receive no pointer to
   // the caller's metadata. Refresh the amount and data lengths on each call.
   const prior = cache?.frame?.program === program.name ? cache.frame : undefined;
-  const frame = prior ?? {
+  const frame: TransferFrame = prior ?? {
     program: program.name,
     accounts: new Array<string>(n),
     data: reserve(16),
@@ -128,42 +130,84 @@ export function transfer(
   amount(args[n]);
   if (!prior) ins(0x7a, 10, 0, token ? 3 : 2, data);
   ins(0x7b, 10, 0, 0, data + (token ? 1 : 4));
-  for (let i = 0; i < n; i++) {
-    const e = args[i];
-    check(ts.isIdentifier(e));
-    ac.record(ac.named(e.text), cache ? 2 : 1);
-    const info = infos + i * 56,
-      meta = metas + i * 16;
-    if (cache) {
-      ins(0x79, 1, 2, 0, 80 - ac.bias);
-      ins(0x7b, 10, 1, 0, info + 16);
-      // The loader keeps the record address and privileges stable. Only
-      // reuse pointers in the same meta position, never the balance or size.
-      if (dispatch && prior && prior.accounts[i] === e.text) continue;
-      frame.accounts[i] = e.text;
-      ins(0x61, 1, 2, 0, 1 - ac.bias);
-      ins(0x7b, 10, 1, 0, info + 48);
+  if (serializers && token && cache) {
+    // One serializer per caller frame. Pass the three live record keys in
+    // r1..r3 and the caller's stack base in r4. The helper never uses
+    // its own r10 for data the following syscall will need.
+    if (!frame.serializers) {
+      const calls: Instruction[] = [];
+      frame.serializers = calls;
+      serializers.push(() => {
+        bind(...calls);
+        for (let i = 0; i < 3; i++) {
+          const key = i + 1;
+          const info = infos + i * 56;
+          ins(0x79, 5, key, 0, 72);
+          ins(0x7b, 4, 5, 0, info + 16);
+          ins(0x61, 5, key, 0, -7);
+          ins(0x7b, 4, 5, 0, info + 48);
+          ins(0x7b, 4, key, 0, metas + i * 16);
+          ins(0x7b, 4, key, 0, info);
+          for (const [field, delta] of [
+            [32, 32],
+            [8, 32],
+            [24, 16],
+          ]) {
+            ins(0x07, key, 0, delta);
+            ins(0x7b, 4, key, 0, info + field);
+          }
+        }
+        ins(EXIT);
+      });
     }
-    ptr(2, cache ? 2 : 1, 8 - ac.bias);
-    ins(0x7b, 10, 2, 0, meta);
-    if (!prior) ins(0x7a, 10, 0, token ? (i === 2 ? 256 : 1) : i === 0 ? 257 : 1, meta + 8);
-    ins(0x7b, 10, 2, 0, info);
-    for (const [field, offset] of [
-      [32, 32], // key to owner
-      [8, 32], // owner to lamports
-      [24, 16], // lamports to data
-    ]) {
-      ptr(2, 2, offset);
-      ins(0x7b, 10, 2, 0, info + field);
+    for (let i = 0; i < n; i++) {
+      const e = args[i];
+      check(ts.isIdentifier(e));
+      ac.record(ac.named(e.text), i + 1);
+      if (!prior) {
+        ins(0x7a, 10, 0, i === 2 ? 256 : 1, metas + i * 16 + 8);
+        ins(0x7a, 10, 0, 0, infos + i * 56 + 40);
+      }
     }
-    if (!cache) {
-      ins(0x79, 2, 1, 0, 80 - ac.bias);
-      ins(0x7b, 10, 2, 0, info + 16);
-      ins(0x7a, 10, 0, 0, info + 40);
-      ins(0x61, 2, 1, 0, 1 - ac.bias);
-      ins(0x7b, 10, 2, 0, info + 48);
-    } else if (!prior) ins(0x7a, 10, 0, 0, info + 40);
-  }
+    ins(MOV, 4, 10);
+    frame.serializers.push(ins(CALL, 0, 1));
+  } else
+    for (let i = 0; i < n; i++) {
+      const e = args[i];
+      check(ts.isIdentifier(e));
+      ac.record(ac.named(e.text), cache ? 2 : 1);
+      const info = infos + i * 56,
+        meta = metas + i * 16;
+      if (cache) {
+        ins(0x79, 1, 2, 0, 80 - ac.bias);
+        ins(0x7b, 10, 1, 0, info + 16);
+        // The loader keeps the record address and privileges stable. Only
+        // reuse pointers in the same meta position, never the balance or size.
+        if (dispatch && prior && prior.accounts[i] === e.text) continue;
+        frame.accounts[i] = e.text;
+        ins(0x61, 1, 2, 0, 1 - ac.bias);
+        ins(0x7b, 10, 1, 0, info + 48);
+      }
+      ptr(2, cache ? 2 : 1, 8 - ac.bias);
+      ins(0x7b, 10, 2, 0, meta);
+      if (!prior) ins(0x7a, 10, 0, token ? (i === 2 ? 256 : 1) : i === 0 ? 257 : 1, meta + 8);
+      ins(0x7b, 10, 2, 0, info);
+      for (const [field, offset] of [
+        [32, 32], // key to owner
+        [8, 32], // owner to lamports
+        [24, 16], // lamports to data
+      ]) {
+        ptr(2, 2, offset);
+        ins(0x7b, 10, 2, 0, info + field);
+      }
+      if (!cache) {
+        ins(0x79, 2, 1, 0, 80 - ac.bias);
+        ins(0x7b, 10, 2, 0, info + 16);
+        ins(0x7a, 10, 0, 0, info + 40);
+        ins(0x61, 2, 1, 0, 1 - ac.bias);
+        ins(0x7b, 10, 2, 0, info + 48);
+      } else if (!prior) ins(0x7a, 10, 0, 0, info + 40);
+    }
   if (!prior) {
     ac.record(program, 1);
     ptr(1, 1, 8 - ac.bias);
