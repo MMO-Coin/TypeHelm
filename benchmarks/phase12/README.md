@@ -1,10 +1,11 @@
 # SBPF v3 comparison
 
-The [Phase 34 results](blend-v3/README.md) compare execution cost and ELF
-size on the same build. See the [14-operation dispatcher](blend-v3/raw.csv),
-the [smaller vault-first build](blend-v3/combined.csv), [signed calls](blend-v3/optimized.csv)
-and [liquidation](blend-v3/liquidation.csv). These source builds require
-explicit flags. [Phase 33](guard-v3/README.md) is the previous baseline.
+The [Phase 35 results](tune-v3/README.md) cover wallet allowance, receipt
+claims, vault coverage and signed transfers. The [combined build](tune-v3/combined.csv)
+uses 8,368 bytes. It averages less compute than Rootbit on 13 of 14 successful
+operations and ties on vault coverage at 50 CU. The [paired calls](tune-v3/paired.csv)
+show how often each build wins, ties or loses. These optimizations require
+explicit flags. [Phase 34](blend-v3/README.md) is the previous baseline.
 
 ## Earlier builds
 

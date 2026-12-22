@@ -1,0 +1,50 @@
+{
+  "baseline": "ad8b6a87b7627a0286b7612f606433662a64a2a71846e033615f23574439e8cd",
+  "elfSha256": {
+    "checked": {
+      "fill": "aaea5eb51dffd49aa62aedd3932da2f6124376245def42e259ca313b232f3bb4",
+      "full": "d508bce67b20543d615943fbf083e0441dca40ad25ce3d488b3107a0ad8ee110",
+      "repay": "fd08ccfab69730418d016880909830af6817c2c3c4ee0536b6bf9d474f0b858e",
+      "stake": "534fbf436b3247c63557502094778f459b8065a4cdf68302fddcc44a973f9460",
+      "swap": "04a8c71e4766a4b6d1efc64235f6a4db35584d9fee2257a22432c433ffaf5e67"
+    },
+    "compact": {
+      "fill": "1a3e0551f661afc45fa49eb75b52077b19db279083c40ba8684bae4b5d57e875",
+      "full": "94afcf0f8e01c7b233b7957a31480ec8a006bec14f27e98c5261a410c5204554",
+      "repay": "48d7325e01e0e4d2224de81f83bf825339a366dcbd44c532faf5c48faeb5be2f",
+      "stake": "f74d2445638038cad920446e1e0ae7bddb468fe1a290037b874e44f9e39327f5",
+      "swap": "7e1c034f699c968c2a24bb82d172c3e7f186fbdd7c049e94ef35eb458ef78a5a"
+    }
+  },
+  "flags": {
+    "checked": "const OPTIMIZE_CU = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;\nconst SBPF_V3_DISPATCH = true;\nconst SBPF_V3_DECODE = true;\nconst SBPF_V3_REDUCE = true;\nconst SBPF_V3_ABI = true;\nconst SBPF_V3_FIXED = true;\nconst SBPF_V3_POOL = true;\nconst SBPF_V3_DIV = true;\nconst SBPF_V3_CLAIM = true;\nconst SBPF_V3_OPS = true;\nconst SBPF_V3_SETTLE = true;\nconst SBPF_V3_PACK = true;\nconst SBPF_V3_TRIM = true;\nconst SBPF_V3_GUARD = true;\nconst SBPF_V3_SIGNER_FIRST = true;\nconst SBPF_V3_BLEND = true;\nconst SBPF_V3_TUNE = true;",
+    "compact": "const OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;\nconst SBPF_V3_DISPATCH = true;\nconst SBPF_V3_DECODE = true;\nconst SBPF_V3_REDUCE = true;\nconst SBPF_V3_ABI = true;\nconst SBPF_V3_FIXED = true;\nconst SBPF_V3_POOL = true;\nconst SBPF_V3_DIV = true;\nconst SBPF_V3_CLAIM = true;\nconst SBPF_V3_OPS = true;\nconst SBPF_V3_SETTLE = true;\nconst SBPF_V3_PACK = true;\nconst SBPF_V3_TRIM = true;\nconst SBPF_V3_GUARD = true;\nconst SBPF_V3_SIGNER_FIRST = true;\nconst SBPF_V3_BLEND = true;\nconst SBPF_V3_TUNE = true;"
+  },
+  "measurements": {
+    "checked/holdout": {
+      "bad": "32def2f5072c96e53ff1c6c5413b32ba4c43e429e8d08ee97ce94ad6557083b0",
+      "failure": "d0b3223f220cd18cf121a49abc613a2d7752482ad6d41a91b2624eb7fe2f8464",
+      "good": "0afefeffb2b63ddb748fa94d7a60f185eead8a287e852d3ac61409c23daa9b98",
+      "signed": "270c64c6ba22a6b7aa173c7b8199e9e1fc1a959b5ead00b3eb82e921c00fa9ca"
+    },
+    "checked/reference": {
+      "bad": "f4840123bd8035e2c727d11b456fa8f95ab5ad92e6e397ca974ba845e5bde25f",
+      "failure": "8291cad0b7af561bc7656a4a3b60d5916e3d8610c7346f26d586ac67c1b03b0f",
+      "good": "4b4f1e4afe8cd4cb8c94f69e80ab9fdfe44ac6c8841cb148f4c7948190784692",
+      "signed": "64018d9b73e3c39f3e1c62cc337f0f7a96b93c2caa5dd32f5149e105c5124109"
+    },
+    "compact/holdout": {
+      "bad": "985c6118b03f51d328506b2f8d0b15978552b2c918f18bbae708a21758ab9041",
+      "failure": "d998661e243ce7fd75ac2770adc3e9b9027f152695761575e456e21b24ca8cfa",
+      "good": "cd467e71750f079f0937d0ef67cf277eb3eb5ed5c1f5ad1aa52d307ee9db0635",
+      "signed": "eafbd10da1378fe1f9586603c6922eea6ae785bc9b1dbfee73214b112ecbd00c"
+    },
+    "compact/reference": {
+      "bad": "3225abe1eba6de88336f89917fff030d3ab315f197d8ca67806e5cdd8f49d38d",
+      "failure": "041a78d505f762c08064c8353019f9277fb6316da7bed37cd9d2bc20eb2b2a44",
+      "good": "0cca7e6da4277615a6ee268b795ac85c935d60ffe77223afdea5d779e3521ab6",
+      "signed": "6874ef96395d6eb4402c0e85ea664f0cb36fb5ba6c60bda6ab4926fb073c2866"
+    }
+  },
+  "scoresSha256": "0af53cfb055bc34f95f8cdda2fad0941e7f1d93fd0bede462da8d29187a95905"
+}

@@ -332,7 +332,7 @@ describe("direct v3 account and transfer lowering", () => {
     });
   }
 
-  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim])(
+  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, tune, lite])(
     "checks every token owner and extension before reading amounts, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -369,7 +369,7 @@ export function total(a:TokenAccount,b:TokenAccount):u64 {return a.amount+b.amou
       }
     },
   );
-  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim])(
+  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, tune, lite])(
     "checks canonical PDA seeds, signs a token transfer and reads the updated amount, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -413,6 +413,21 @@ export function payout(owner:Signer,vault:AccountInfo,src:Mut<TokenAccount>,dest
           ]),
         ]);
       expect(customError(await run(payer.address))).toBe(2006);
+      if (flags === lite || flags === tune) {
+        // Check each byte of both operands. The last word uses subtraction
+        // in the small comparator, including when only its top bit differs.
+        for (const address of [src, dest]) {
+          const original = Buffer.from(acct(svm, address).data);
+          for (let i = 0; i < 64; i++) {
+            const changed = Buffer.from(original);
+            changed[i] ^= 0x80;
+            set(address, changed, TOKEN_PROGRAM);
+            expect(customError(await run())).toBe(6000);
+            expect(Buffer.from(acct(svm, address).data)).toEqual(changed);
+          }
+          set(address, original, TOKEN_PROGRAM);
+        }
+      }
       const tx = expectOk(await run());
       expect(Buffer.from(tx.returnData().data()).readBigUInt64LE()).toBe(13n);
       expect(Buffer.from(acct(svm, src).data).readBigUInt64LE(64)).toBe(7n);
