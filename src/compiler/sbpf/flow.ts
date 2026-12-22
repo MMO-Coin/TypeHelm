@@ -748,7 +748,8 @@ function lower(model: ProgramModel) {
       if (e.operatorToken.kind === K.AmpersandAmpersandToken) return collect(e.left) && collect(e.right);
       if (e.operatorToken.kind !== K.EqualsEqualsEqualsToken || !ts.isPropertyAccessExpression(e.left) || !ts.isPropertyAccessExpression(e.right)) return false;
       if (e.right.name.text !== "key") return false;
-      const x = field(e.left), y = field(e.right);
+      const x = field(e.left),
+        y = field(e.right);
       if (x.p.kind.kind !== "account" || x.kind !== "pubkey" || y.kind !== "pubkey" || y.offset !== 8) return false;
       terms.push({ state: x.p, offset: x.offset, key: y.p });
       return true;

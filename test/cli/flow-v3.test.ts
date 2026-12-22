@@ -301,83 +301,85 @@ describe("direct v3 account and transfer lowering", () => {
     scaleSmall + compact,
     ...(llvm ? ["\nconst SBPF_V3_DIRECT=true;\n"] : []),
   ]) {
-    const mode = flags.startsWith(scaleProfile) ? `scale${flags.startsWith(scaleSmall) ? " small" : ""}${flags.endsWith(compact) ? " compact" : ""}` : flags.startsWith(guard)
-      ? (flags.startsWith(entrySmall)
-          ? "entry-small"
-          : flags.startsWith(entryProfile)
-            ? "entry"
-            : flags.startsWith(foldedSmall)
-              ? "folded-small"
-              : flags.startsWith(fold)
-                ? "fold"
-                : flags.startsWith(lite)
-                  ? "lite"
-                  : flags.startsWith(tune)
-                    ? "tune"
-                    : flags.startsWith(tight)
-                      ? "tight"
-                      : flags.startsWith(blend)
-                        ? "blend"
-                        : flags.startsWith(short)
-                          ? "short"
-                          : "guarded") + (flags.endsWith(compact) ? " compact" : "")
-      : flags.startsWith(trim)
-        ? flags.endsWith(compact)
-          ? "trimmed compact"
-          : "trimmed"
-        : flags.startsWith(pack)
+    const mode = flags.startsWith(scaleProfile)
+      ? `scale${flags.startsWith(scaleSmall) ? " small" : ""}${flags.endsWith(compact) ? " compact" : ""}`
+      : flags.startsWith(guard)
+        ? (flags.startsWith(entrySmall)
+            ? "entry-small"
+            : flags.startsWith(entryProfile)
+              ? "entry"
+              : flags.startsWith(foldedSmall)
+                ? "folded-small"
+                : flags.startsWith(fold)
+                  ? "fold"
+                  : flags.startsWith(lite)
+                    ? "lite"
+                    : flags.startsWith(tune)
+                      ? "tune"
+                      : flags.startsWith(tight)
+                        ? "tight"
+                        : flags.startsWith(blend)
+                          ? "blend"
+                          : flags.startsWith(short)
+                            ? "short"
+                            : "guarded") + (flags.endsWith(compact) ? " compact" : "")
+        : flags.startsWith(trim)
           ? flags.endsWith(compact)
-            ? "packed compact"
-            : "packed"
-          : flags.startsWith(settle)
-            ? flags.includes("COMPACT")
-              ? "settlement compact"
-              : "settlement"
-            : flags.startsWith(ops)
+            ? "trimmed compact"
+            : "trimmed"
+          : flags.startsWith(pack)
+            ? flags.endsWith(compact)
+              ? "packed compact"
+              : "packed"
+            : flags.startsWith(settle)
               ? flags.includes("COMPACT")
-                ? "operations compact"
-                : "operations"
-              : flags.startsWith(claim)
+                ? "settlement compact"
+                : "settlement"
+              : flags.startsWith(ops)
                 ? flags.includes("COMPACT")
-                  ? "claims compact"
-                  : "claims"
-                : flags.startsWith(div)
+                  ? "operations compact"
+                  : "operations"
+                : flags.startsWith(claim)
                   ? flags.includes("COMPACT")
-                    ? "division compact"
-                    : "division"
-                  : flags.startsWith(pool)
+                    ? "claims compact"
+                    : "claims"
+                  : flags.startsWith(div)
                     ? flags.includes("COMPACT")
-                      ? "pool compact"
-                      : "pool"
-                    : flags.startsWith(fixed)
+                      ? "division compact"
+                      : "division"
+                    : flags.startsWith(pool)
                       ? flags.includes("COMPACT")
-                        ? "fixed compact"
-                        : "fixed"
-                      : flags.startsWith(abi)
+                        ? "pool compact"
+                        : "pool"
+                      : flags.startsWith(fixed)
                         ? flags.includes("COMPACT")
-                          ? "packed compact"
-                          : "packed"
-                        : flags.startsWith(reduce)
+                          ? "fixed compact"
+                          : "fixed"
+                        : flags.startsWith(abi)
                           ? flags.includes("COMPACT")
-                            ? "reduce compact"
-                            : "reduce"
-                          : flags.startsWith(decode)
+                            ? "packed compact"
+                            : "packed"
+                          : flags.startsWith(reduce)
                             ? flags.includes("COMPACT")
-                              ? "decode compact"
-                              : "decode"
-                            : flags.startsWith(dispatch)
+                              ? "reduce compact"
+                              : "reduce"
+                            : flags.startsWith(decode)
                               ? flags.includes("COMPACT")
-                                ? "dispatch compact"
-                                : "dispatch"
-                              : flags.startsWith(fusion)
+                                ? "decode compact"
+                                : "decode"
+                              : flags.startsWith(dispatch)
                                 ? flags.includes("COMPACT")
-                                  ? "fused compact"
-                                  : "fused"
-                                : flags === flow
-                                  ? "direct"
-                                  : flags.includes("COMPACT")
-                                    ? "native compact"
-                                    : "LLVM fallback";
+                                  ? "dispatch compact"
+                                  : "dispatch"
+                                : flags.startsWith(fusion)
+                                  ? flags.includes("COMPACT")
+                                    ? "fused compact"
+                                    : "fused"
+                                  : flags === flow
+                                    ? "direct"
+                                    : flags.includes("COMPACT")
+                                      ? "native compact"
+                                      : "LLVM fallback";
     it("branches, reads live balances and rolls back a failed transfer in " + mode, async () => {
       const d = await deploy(payment, flags, mode === "LLVM fallback" ? "fallback" : "direct");
       const { svm, payer, set } = d;
@@ -1591,7 +1593,9 @@ export function calc(x:u64,y:u64,z:u64):u64{
 }`,
         flags,
       );
-      const x = 4049233814930808988n, y = 4701287624253007642n, c = 7543548082046245485n;
+      const x = 4049233814930808988n,
+        y = 4701287624253007642n,
+        c = 7543548082046245485n;
       for (const z of [8190417969499799867n, c, 1n << 63n, max]) {
         expect(await run(d, x, y, z)).toBe((x * y) / z + (x * (z - c)) / z);
       }
@@ -1717,12 +1721,26 @@ export function calc(x:u64,y:u64,z:u64):u64{
       }
     },
   );
-  it.each([div, div + compact, claim, claim + compact, ops, ops + compact, settle, settle + compact, pack, pack + compact, trim, trim + compact, scaleProfile, scaleSmall, scaleSmall + compact])(
-    "shares the divisor across receipt amounts at limb boundaries, profile %#",
-    async (flags) => {
-      const d = await deploy(
-        prelude +
-          `
+  it.each([
+    div,
+    div + compact,
+    claim,
+    claim + compact,
+    ops,
+    ops + compact,
+    settle,
+    settle + compact,
+    pack,
+    pack + compact,
+    trim,
+    trim + compact,
+    scaleProfile,
+    scaleSmall,
+    scaleSmall + compact,
+  ])("shares the divisor across receipt amounts at limb boundaries, profile %#", async (flags) => {
+    const d = await deploy(
+      prelude +
+        `
 export function calc(x:u64,y:u64,z:u64):u64{
  require(z>0n,"denominator");
  require(x<=z,"amount");
@@ -1732,16 +1750,15 @@ export function calc(x:u64,y:u64,z:u64):u64{
  q=mulDiv(x,(z-x),z);
  return p+q;
 }`,
-        flags,
-      );
-      for (const shift of [0n, 21n, 32n, 42n, 63n, 64n]) {
-        const w = 1n << shift;
-        for (const z of [w - 1n, w, w + 1n].filter((n) => n <= max))
-          for (const x of new Set([0n, z / 2n, z ? z - 1n : 0n, z, max]))
-            for (const y of new Set([0n, 1n, z / 2n, z, max])) expect(await run(d, x, y, z)).toBe(!z ? 6000 : x > z ? 6001 : (x * y) / z + (x * (z - x)) / z);
-      }
-    },
-  );
+      flags,
+    );
+    for (const shift of [0n, 21n, 32n, 42n, 63n, 64n]) {
+      const w = 1n << shift;
+      for (const z of [w - 1n, w, w + 1n].filter((n) => n <= max))
+        for (const x of new Set([0n, z / 2n, z ? z - 1n : 0n, z, max]))
+          for (const y of new Set([0n, 1n, z / 2n, z, max])) expect(await run(d, x, y, z)).toBe(!z ? 6000 : x > z ? 6001 : (x * y) / z + (x * (z - x)) / z);
+    }
+  });
   it.each([div, div + compact, claim, claim + compact, ops, ops + compact, settle, settle + compact, pack, pack + compact, trim, trim + compact])(
     "checks the selected share before reusing a deposit remainder, profile %#",
     async (flags) => {
