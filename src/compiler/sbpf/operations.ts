@@ -216,6 +216,76 @@ function plan(code: Instruction[], start: number, end: number, input: number, wi
   return { changes, saved };
 }
 
+// A weighted sum may destroy its inputs before a second, unweighted
+// sum reloads them. Form the latter in a dead register before the first
+// multiply. Only move wrapping adds, never a load or a checked branch.
+export function reuseSum(code: Instruction[], start: number) {
+  if (code.some((i, p) => i.target !== undefined && i.target <= p)) return;
+  const { live } = liveRegisters(code, start);
+  const entries = new Map<number, number>();
+  for (const [p, i] of code.entries()) if (i.target !== undefined && !entries.has(i.target)) entries.set(i.target, p);
+  const insert = new Map<number, Instruction[]>();
+  const drop = new Set<number>();
+  let begin = start;
+  for (let p = start; p + 4 < code.length; p++) {
+    const { op, src, dst } = code[p];
+    if (op !== 0x79 || src !== 1 || dst === src) continue;
+    const terms = [code[p].off];
+    let end = p + 1;
+    let temps = 0;
+    while (end + 1 < code.length) {
+      const x = code[end],
+        y = code[end + 1];
+      if (x.op !== 0x79 || x.src !== src || x.dst === src || x.dst === dst || y.op !== 0x0f || y.dst !== dst || y.src !== x.dst) break;
+      terms.push(x.off);
+      temps |= 1 << x.dst;
+      end += 2;
+    }
+    if (terms.length < 3 || live[end] & temps) continue;
+    // Track only values defined on every path. A jump may skip other
+    // guards or clamps, but must never bypass one of the original loads.
+    const regs = new Map<number, number>();
+    let until = -1;
+    for (let q = Math.max(begin, p - 64); q < p; q++) {
+      const i = code[q];
+      if ((entries.get(q) ?? q) < Math.max(begin, p - 64)) regs.clear();
+      if (i.op === CALL || i.op === EXIT || store(i.op) || (writes(i.op) && i.dst === src)) regs.clear();
+      if (i.target !== undefined && i.target <= p) until = Math.max(until, i.target);
+      if (i.op === 0x27 && terms.every((off) => regs.has(off)) && until <= q) {
+        const span = code.slice(q, end);
+        if (span.some((x, j) => (j && entries.has(q + j)) || jump(x.op) || store(x.op) || x.op === EXIT || x.op === CALL || (writes(x.op) && x.dst === src)))
+          break;
+        const scratch = [0, 2, 3, 4, 5, 6, 7, 8, 9].find(
+          (r) => !(live[q] & (1 << r)) && !span.some((x) => writes(x.op) && x.dst === r) && ![...regs.values()].includes(r),
+        );
+        if (scratch === undefined) break;
+        insert.set(
+          q,
+          terms.map((off, j) => ({ op: j ? 0x0f : MOV, dst: scratch, src: regs.get(off)!, off: 0, imm: 0 })),
+        );
+        Object.assign(code[p], { op: MOV, src: scratch, off: 0 });
+        for (let k = p + 1; k < end; k++) drop.add(k);
+        begin = end;
+        p = end - 1;
+        break;
+      }
+      if (writes(i.op)) for (const [off, r] of regs) if (r === i.dst) regs.delete(off);
+      if (i.op === 0x79 && i.src === src && i.dst !== src && q >= until && terms.includes(i.off)) regs.set(i.off, i.dst);
+    }
+  }
+  if (!insert.size) return;
+  const position: number[] = [];
+  let count = 0;
+  for (const [p, i] of code.slice().entries()) {
+    position[p] = count;
+    for (const extra of insert.get(p) ?? []) code[count++] = extra;
+    if (!drop.has(p)) code[count++] = i;
+  }
+  position.push(count);
+  code.length = count;
+  for (const i of code) if (i.target !== undefined) i.target = position[i.target];
+}
+
 // A raw input starts in r1. Leaf arms can keep it there, while an arm
 // that calls out needs the usual callee-saved copy. Require the selector
 // and header to leave both registers intact all the way to each arm.

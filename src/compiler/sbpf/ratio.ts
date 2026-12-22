@@ -17,6 +17,7 @@ export function ratios(
   operations = false,
   smallCode = false,
   blend = false,
+  tune = false,
 ) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
@@ -145,18 +146,24 @@ export function ratios(
     ins(0x4f, rem, input);
     const retry = code.length;
     const oversized = ins(0x2d, quotient, 8);
-    ins(MOV, 7, quotient);
-    ins(0x2f, 7, 6);
-    const exact = ins(0xbd, 7, rem);
+    // After the last oversized trial, the final digit can consume the
+    // low divisor limb. Only the high digit needs that limb again.
+    const product = tune && !high ? 6 : 7;
+    if (product === 6) ins(0x2f, 6, quotient);
+    else {
+      ins(MOV, 7, quotient);
+      ins(0x2f, 7, 6);
+    }
+    const exact = ins(0xbd, product, rem);
     const corrected: Instruction[] = [];
     if (pool) {
       // A normalized divisor bounds the trial digit to at most two
       // above the quotient. Once the digit fits in 32 bits its product
       // fits too. The deficit tells us whether to subtract one or two.
       ins(0x07, quotient, 0, -1);
-      ins(0x1f, 7, rem);
+      ins(0x1f, product, rem);
       if (high) ins(MOV, rem, 3);
-      const once = ins(0xbd, 7, 3);
+      const once = ins(0xbd, product, 3);
       ins(0x07, quotient, 0, -1);
       // The caller subtracts r7 modulo 2^64 to get the remainder.
       if (high) ins(0x0f, rem, 3);
@@ -416,11 +423,9 @@ export function ratios(
       ins(0x2f, 3, 4);
       bind(...normalizedPairs);
       ins(0x2f, 0, 1);
-      // The size profile sends normalized floors through the general
-      // high-product path. Its overflow and rounding checks are redundant
-      // here, but the same routine can then serve both call conventions.
+      // The size profile shares one high product between the two entry points.
       if (smallCode && hasWide) {
-        if (needsCeil) ins(IMM, 4);
+        if (needsCeil) ins(IMM, 4, 0, tune ? -1 : 0);
         wideProduct = ins(JA);
       } else upperProduct(true);
       // Use one normalized division routine for both entry points.
@@ -519,8 +524,17 @@ export function ratios(
       ins(0x2f, 3, 5);
       bind(ready, fallback);
     }
-    if (wideProduct) bind(wideProduct);
-    upperProduct();
+    if (tune && wideProduct && needsCeil && shared !== undefined) {
+      // Checked callers pass 0 or 1. Normalized floors use -1, have
+      // the mask in r8 and cannot overflow, so skip both checks.
+      ins(0xb4, 8, 0, -1);
+      bind(wideProduct);
+      upperProduct(true);
+      ins(0x15, 4, 0, -1).target = shared;
+    } else {
+      if (wideProduct) bind(wideProduct);
+      upperProduct();
+    }
     if (needsCeil) {
       const floor = ins(0x15, 4);
       ins(MOV, 4, 3);

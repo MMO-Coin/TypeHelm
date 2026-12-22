@@ -144,6 +144,7 @@ export function emitProgram(analysis: Analysis, opts: EmitOptions = {}): string 
     "SBPF_V3_TRIM",
     "SBPF_V3_GUARD",
     "SBPF_V3_BLEND",
+    "SBPF_V3_TUNE",
     "SBPF_V3_SIGNER_FIRST",
     "SBPF_V3_SMALL",
     "SBPF_V3_RAW",

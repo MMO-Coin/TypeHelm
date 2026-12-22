@@ -1,6 +1,6 @@
 import { powerShape } from "./power.js";
 import { ratios } from "./ratio.js";
-import { optimizeOperations, optimizeSettlement } from "./operations.js";
+import { optimizeOperations, optimizeSettlement, reuseSum } from "./operations.js";
 import { promote } from "./promote.js";
 import { partition, type Arm } from "./dispatch.js";
 import ts from "typescript";
@@ -58,6 +58,7 @@ function lower(model: ProgramModel) {
   const small = trim && model.constants.get("SBPF_V3_SMALL")?.value === true;
   const guard = trim && model.constants.get("SBPF_V3_GUARD")?.value === true;
   const blend = guard && model.constants.get("SBPF_V3_BLEND")?.value === true;
+  const tune = blend && model.constants.get("SBPF_V3_TUNE")?.value === true;
   const comparisons: Instruction[] = [];
   const mintComparisons: Instruction[] = [];
   const ix = model.instructions[0];
@@ -66,7 +67,10 @@ function lower(model: ProgramModel) {
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
   const ac = accounts(a, model, division, settlement, pack, trim);
-  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations, small, blend);
+  // Token owners sit 112 bytes past the key. Address that displacement
+  // in the shared loads so each owner comparison can pass the key as is.
+  const ownerBias = tune && small && ac.bias && ix.accounts.some((p) => p.kind.kind === "token") ? 120 - ac.bias : 0;
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations, small, blend, tune);
   const bodyStart = a.code.length;
   let searches = 0;
   function countSearches(node: ts.Node) {
@@ -636,7 +640,7 @@ function lower(model: ProgramModel) {
         if (blend && ac.bias && x.p.kind.kind === "token" && y.p.kind.kind === "token" && x.offset === 88 && y.offset === 88) {
           mintComparisons.push(ins(CALL, 0, 1));
         } else {
-          ptr(1, 1, x.offset - ac.bias);
+          ptr(1, 1, x.offset - ac.bias - ownerBias);
           ptr(2, 2, y.offset - ac.bias);
           comparisons.push(ins(CALL, 0, 1));
         }
@@ -706,9 +710,9 @@ function lower(model: ProgramModel) {
       check(args.length === 3 && ts.isIdentifier(args[0]) && ts.isIdentifier(args[2]));
       const d = derived.get(args[2].text);
       check(d && JSON.stringify(seedList(args[1])) === JSON.stringify(d.seeds));
-      ac.record(ac.named(args[0].text), 1);
+      ac.record(ac.named(args[0].text), ownerBias ? 2 : 1);
       if (blend && small && ac.bias) {
-        ptr(2, 10, d.out);
+        ptr(ownerBias ? 1 : 2, 10, d.out - ownerBias);
         comparisons.push(ins(CALL, 0, 1));
         fail(ins(0x55, 0), 2006, "PDA seeds do not match account");
       } else
@@ -861,6 +865,9 @@ function lower(model: ProgramModel) {
         else if (lo > 0 && hi <= leftEnd) mid = lo + (width === 3 ? 2 : Math.floor(width / 2));
         if (lo === 0 && hi === arms.length) leftEnd = mid;
       }
+      // After pulling out a hot arm, keep the first pair shallow in
+      // a full left subtree. Its second arm still pays the lower guard.
+      if (tune && small && hot > 0 && lower && lo === 0 && width === 8) mid = 2;
       // In the leftmost pair, a matching first selector proves the lower
       // bound. Only the second leaf needs to reject a value below it.
       if (settlement && lower && lo === 0 && width === 2 && arms.length > 2 && arms[0].lo === arms[0].hi) {
@@ -1198,12 +1205,13 @@ function lower(model: ProgramModel) {
     // Revisit private spills after coalescing and moving the input copy.
     if (trim && raw && start !== undefined) promote(a.code, start, privateWords, true, !!ac.rawOffset);
   }
+  if (tune && ac.rawOffset) reuseSum(a.code, bodyStart);
   if (settlement && !raw) optimizeSettlement(a.code, bodyStart);
   for (const emit of serializers) emit();
   if (mintComparisons.length) {
     // Share the two key-to-mint adjustments across comparisons.
     bind(...mintComparisons);
-    ptr(1, 1, 88 - ac.bias);
+    ptr(1, 1, 88 - ac.bias - ownerBias);
     ptr(2, 2, 88 - ac.bias);
   }
   if (comparisons.length || mintComparisons.length) {
@@ -1213,11 +1221,11 @@ function lower(model: ProgramModel) {
       if (blend && j === 24) {
         // Only zero means equal. A wrapping subtraction leaves that
         // predicate in the return register without a fourth branch.
-        ins(0x79, 0, 1, 0, j);
+        ins(0x79, 0, 1, 0, j + ownerBias);
         ins(0x79, 4, 2, 0, j);
         ins(0x1f, 0, 4);
       } else {
-        ins(0x79, 3, 1, 0, j);
+        ins(0x79, 3, 1, 0, j + ownerBias);
         ins(0x79, 4, 2, 0, j);
         mismatch.push(ins(0x5d, 3, 4));
       }
