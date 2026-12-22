@@ -13,7 +13,7 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 ## Try it in your browser
 
-[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.53.0/TypeHelm.html) and open the HTML file in your browser.
+[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.54.0/TypeHelm.html) and open the HTML file in your browser.
 Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
 the project with its test. The offline playground keeps all changes local.
 
@@ -26,15 +26,15 @@ To compile your own edits, run `pnpm playground` after
 
 ## Install with npm
 
-[TypeHelm 0.53.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.53.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.53.0)
+[TypeHelm 0.54.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.54.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.54.0)
 
-TypeHelm 0.53.0 builds and verifies SBPF v3 programs locally and in Docker.
+TypeHelm 0.54.0 builds and verifies SBPF v3 programs locally and in Docker.
 The default stays at v0. To use v3, pass `--sbpf v3` or set `"sbpf": "v3"` in your project file.
 Existing TypeSOL projects can keep their imports, `typesol.json` and CLI commands.
 
-**SBPF v3 arithmetic fix in the 0.54.0 candidate.** The published 0.53.0 package can fail at runtime on wide
-multiplication or shifts, including some `mulDiv` calls. Build this checkout and rerun your program's
-tests before using those operations on v3. The fix covers native and Docker builds.
+**Upgrading from 0.53.0?** Version 0.54.0 fixes SBPF v3 wide multiplication and shifts in native
+and Docker builds. If your program uses these operations, including `mulDiv` or `mulDivCeil`,
+rebuild it and rerun its execution tests. Updating the CLI leaves deployed binaries unchanged.
 
 For a **new project**, follow the [quick start](#quick-start). The starter includes the compiler and a LiteSVM test.
 If your project already imports `typesol`, use the [TypeSOL instructions](#existing-typesol-projects).
@@ -43,7 +43,7 @@ For an **existing TypeHelm project**, run these commands in the directory that c
 The CLI requires Node.js 22.12 or later.
 
 ```sh
-npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.53.0
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.54.0
 npx --no-install typehelm --version
 ```
 
@@ -55,7 +55,7 @@ For local program tests, install the optional peer dependency with `npm install 
 To check the CLI version without adding it to a project, run
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.53.0 -- typehelm --version
+npm exec --yes --package=@typehelm/cli@0.54.0 -- typehelm --version
 ```
 
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
@@ -95,7 +95,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.53.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.54.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -129,7 +129,7 @@ To keep `typesol.json`, the `typesol` command and imports such as `"typesol/test
 Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.53.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.54.0
 npx --no-install typesol check
 ```
 
@@ -261,7 +261,7 @@ use third-party program binaries and data that are not in the npm package: see [
 
 ## Numbers
 
-### SBPF v3 in the 0.54.0 candidate
+### SBPF v3 in TypeHelm 0.54.0
 
 The [Phase 38 replay](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/scale-v3/README.md)
 compares two local LiteSVM samples. Each sample has 10,000 successful and 10,000 rejected
@@ -274,7 +274,9 @@ calls per operation. The table shows the reference sample with raw inputs and co
 | Successful vault coverage, CU | 52 | 49 | 50 |
 | Program size, bytes | 8,392 | 8,304 | 8,392 |
 
-The small dispatcher with vault first averaged fewer CU than Rootbit on all 14 operations
+The balanced build used fewer CU than Rootbit on all 20,000 successful receipt claims
+and 20,000 successful withdrawals in these two samples. The opt-in scale profile requires
+a VM that initializes `r0` to zero. The small dispatcher with vault first averaged fewer CU than Rootbit on all 14 operations
 for both outcomes in both samples. Rootbit used fewer CU on 4,589 of the 560,000 calls.
 Signed transfers run separately. The smaller signed programs generally cost more CU than Rootbit
 on success. Check the [security model](docs/security-model.md#sbpf-v3-builds) before enabling
@@ -287,7 +289,7 @@ Both produced identical binaries and used the same compute units on successful a
 [See all 20 rounds and reproduce the comparison](docs/testing.md#published-cli-comparison).
 
 <!-- bench:source -->
-[TypeHelm 0.52.0](https://github.com/MMO-Coin/TypeHelm/commit/1e33e320cec17edee93b81aa8c1e53ae0a7cd347) ran 20 rounds in LiteSVM using the [benchmark harness](https://github.com/typesol-lang/benchmarks/tree/0996d0337a6053c7c9f70110b9e87861c2ac2740). [Measurements and toolchains](docs/benchmarks.json) · [Reproduce the run](docs/testing.md#benchmarks)
+[TypeHelm 0.54.0](https://github.com/MMO-Coin/TypeHelm/commit/a83bbf8d971edcecebd14d57fbb10ec0cfb5db0b) ran 20 rounds in LiteSVM using the [benchmark harness](https://github.com/typesol-lang/benchmarks/tree/0996d0337a6053c7c9f70110b9e87861c2ac2740). [Measurements and toolchains](docs/benchmarks.json) · [Reproduce the run](docs/testing.md#benchmarks)
 <!-- /bench:source -->
 
 We sent identical transactions to four implementations of counter, vault and escrow. All four use the same

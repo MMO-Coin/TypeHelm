@@ -6,7 +6,7 @@ The scope table describes the current checkout.
 The default compiler emits C and uses LLVM. Eligible SBPF v3 programs can instead use
 the direct backend. Review both paths against the [security model](security-model.md),
 including error precedence, account layouts and state changes on failed calls.
-The [Phase 32 tests](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/README.md) provide replay inputs
+The [Phase 38 tests](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/scale-v3/README.md) provide replay inputs
 and expected outcomes. Application authors remain responsible for reviewing their own programs.
 
 ## Scope

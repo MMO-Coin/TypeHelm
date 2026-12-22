@@ -35,6 +35,26 @@ on both success and rejection, in both samples. Across the
 compute. Compared with Phase 37, 45,366 calls improved and 514,634
 tied.
 
+## Tagged calls and checked errors
+
+The [website comparison](https://typehelm.com/#benchmarks) uses the reference sample.
+For the interactive chart, TypeHelm keeps instruction tags. Rootbit uses raw inputs
+for calculations. The chart reports mean compute units per call. Its error switch
+changes only TypeHelm's diagnostics. The [tagged results](optimized.csv) cover
+140,000 successes and 140,000 rejections for calculations, plus 40,000 successes
+and 280,000 rejections for signed transfers. [Liquidation](liquidation.csv)
+has a separate set of 10,000 successes and 90,000 rejections.
+
+| Reference sample | TypeHelm checked | TypeHelm compact | Rootbit |
+| --- | ---: | ---: | ---: |
+| Calculation success | 134.90 | 134.83 | 139.96 |
+| Calculation rejection | 162.59 | 58.63 | 58.25 |
+| Signed transfer success | 3,097.72 | 3,097.72 | 3,111.17 |
+| Signed transfer rejection | 1,042.73 | 954.44 | 970.62 |
+
+For an application that needs diagnostic messages, compare the checked column.
+For an existing tagged client, keep the tags when estimating costs.
+
 ## Small signed programs
 
 The compiler reuses the state pointer and authority words while checking

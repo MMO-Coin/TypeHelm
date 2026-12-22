@@ -5,15 +5,15 @@ Use [private reporting](#reporting-a-vulnerability) for suspected security issue
 
 ## Status
 
-**Published CLI 0.53.0.** Some SBPF v3 programs that use wide multiplication or shifts,
-including some calls to `mulDiv` and `mulDivCeil`, can fail at runtime. The fix on
-`main` corrects how the helpers return results. Rebuild affected binaries from
-[source](docs/cli.md#sbpf-v3) and repeat execution tests before deployment.
+**Fixed in 0.54.0.** With CLI 0.53.0, some SBPF v3 programs that use wide multiplication or shifts,
+including some calls to `mulDiv` and `mulDivCeil`, can fail at runtime. Version 0.54.0 corrects how the
+helpers return results. [Rebuild affected programs](docs/cli.md#sbpf-v3) with the new
+CLI and repeat execution tests before deployment.
 Updating a local CLI does not change a deployed program.
 
-**Source builds.** The direct SBPF v3 backend and its optional raw layout are experimental.
+**Opt-in features.** The direct SBPF v3 backend and its optional raw layout are experimental.
 Check the [build manifest and account layout](docs/security-model.md#sbpf-v3-builds).
-The [vault tests](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/vault.csv) verify account contents after
+The [vault tests](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/scale-v3/vault.csv) verify account contents after
 success and failure. These tests cover specific inputs and do not establish that a
 program is safe to deploy.
 

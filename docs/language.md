@@ -1,10 +1,14 @@
 # Writing programs with TypeHelm
 
-TypeHelm compiles a subset of TypeScript to native Solana programs. A program is a `.ts` file: its exported functions
-are instructions, its exported interfaces are account data, and its parameter types say which accounts are checked and
-how. The TypeScript compiler type-checks it against `lib/typesol.d.ts`; TypeHelm then refuses what is outside the
-language, lowers the rest to C and builds an SBF program with clang, and writes an Anchor-compatible IDL and a typed
-client. Nothing runs on chain but the compiled code.
+TypeHelm compiles a subset of TypeScript to native Solana programs. In a program's `.ts` file,
+exported functions define instructions, exported interfaces describe account data and parameter
+types specify account checks. TypeScript checks the file against `lib/typesol.d.ts`. TypeHelm
+checks the supported subset and generates an Anchor-compatible IDL and a typed client.
+
+The default build targets SBPF v0 through C and LLVM. TypeHelm 0.54.0 can also emit SBPF v3
+directly for eligible programs that opt in. [Select a target](cli.md#sbpf-v3) and check the build
+manifest to see which backend ran. Review the [security model](security-model.md#sbpf-v3-builds)
+before changing the account layout or error settings.
 
 What differs from TypeScript, in short:
 

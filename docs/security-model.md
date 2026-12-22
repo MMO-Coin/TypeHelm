@@ -21,8 +21,8 @@ own, remaining accounts, and what another program returns or writes.
 
 ## SBPF v3 builds
 
-The published 0.53.0 CLI has a [wide arithmetic issue](../SECURITY.md#status) on SBPF v3.
-The corrected source build uses platform-tools v1.56 for the LLVM v3 path.
+TypeHelm 0.54.0 fixes the [wide arithmetic issue in 0.53.0](../SECURITY.md#status).
+Rebuild affected programs and repeat execution tests. The LLVM v3 path uses platform-tools v1.56.
 When direct compilation is requested, check `directV3.status` in `<name>.build.json`.
 `direct` means the compiler emitted SBPF itself. `fallback` means it used the C and LLVM path.
 Retain the source revision, manifest, IDL, client and deployed binary together.
@@ -42,7 +42,7 @@ program. A tagged client or existing tagged account needs an explicit migration.
 The compiler refuses unsupported raw builds instead of switching to a tagged ABI.
 
 `COMPACT_ERRORS` omits diagnostic messages on direct error paths. Check numeric
-errors and verify that failed calls leave state unchanged. The [vault replay](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/trim-v3/vault.mjs)
+errors and verify that failed calls leave state unchanged. The [vault replay](https://github.com/MMO-Coin/TypeHelm/blob/main/benchmarks/phase12/guard-v3/vault.mjs)
 checks both layouts with full and compact errors, including short inputs and underflow.
 
 ## Guarantees
