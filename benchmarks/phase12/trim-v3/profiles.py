@@ -19,7 +19,8 @@ def main(work, raw, output, profile):
     proof = json.loads((raw / "raw.json").read_text())
     baseline = json.loads((HERE.parent / "results.json").read_text())
     writer = csv.writer(output, lineterminator="\n")
-    writer.writerow(["sample", "lane", "operation", "cases", "bytes", "trim_cu", profile + "_cu",
+    base = "blend_cu" if profile == "combined" else "trim_cu"
+    writer.writerow(["sample", "lane", "operation", "cases", "bytes", base, profile + "_cu",
                      "rootbit_cu", "faster", "tied", "slower"])
     with TemporaryDirectory(prefix="typehelm-vault-") as scratch:
         root = Path(scratch)
@@ -27,8 +28,14 @@ def main(work, raw, output, profile):
         source.write_bytes((raw / "compact/src/full.ts").read_bytes())
         require(digest(build(source, root / "base")) == proof["compact"], "unexpected baseline")
         with source.open("a") as out:
-            out.write("const SBPF_V3_HOT = 10n;\n" if profile == "hot" else "const SBPF_V3_SMALL = true;\n")
+            if profile in ("hot", "combined"):
+                out.write("const SBPF_V3_HOT = 10n;\n")
+            if profile in ("small", "combined"):
+                out.write("const SBPF_V3_SMALL = true;\n")
         elf = build(source, root / "bin/rawhelm")
+        if profile == "combined":
+            require("SBPF_V3_BLEND" in source.read_text(), "expected a blend-v3 build")
+            require(digest(elf) == digest(build(source, root / "docker", True)), "Docker mismatch")
         for sample in ("reference", "holdout"):
             folder = root / sample
             folder.mkdir()
@@ -62,7 +69,8 @@ def main(work, raw, output, profile):
 
 
 if __name__ == "__main__":
-    work, raw = (Path(arg).resolve() for arg in sys.argv[1:])
-    for profile in ("hot", "small"):
+    combined = sys.argv[-1] == "--combined"
+    work, raw = (Path(arg).resolve() for arg in (sys.argv[1:-1] if combined else sys.argv[1:]))
+    for profile in (("combined",) if combined else ("hot", "small")):
         with (raw / (profile + ".csv")).open("w", newline="") as output:
             main(work, raw, output, profile)

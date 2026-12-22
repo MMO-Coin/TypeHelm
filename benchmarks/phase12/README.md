@@ -1,11 +1,10 @@
 # SBPF v3 comparison
 
-The [Phase 33 results](guard-v3/README.md) compare signed calls, rejection
-costs and program sizes. The [raw comparison](guard-v3/raw.csv) covers
-14 calculations. [Signed calls](guard-v3/optimized.csv) and
-[liquidation](guard-v3/liquidation.csv) use tagged accounts.
-These source builds require explicit compiler flags. The
-[Phase 32 report](trim-v3/README.md) gives the previous baseline.
+The [Phase 34 results](blend-v3/README.md) compare execution cost and ELF
+size on the same build. See the [14-operation dispatcher](blend-v3/raw.csv),
+the [smaller vault-first build](blend-v3/combined.csv), [signed calls](blend-v3/optimized.csv)
+and [liquidation](blend-v3/liquidation.csv). These source builds require
+explicit flags. [Phase 33](guard-v3/README.md) is the previous baseline.
 
 ## Earlier builds
 
