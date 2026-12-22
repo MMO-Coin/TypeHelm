@@ -16,6 +16,10 @@ export TYPEHELM_V16_WORKERS=2
 export CARGO_NET_RETRY=5
 export CARGO_BUILD_JOBS=3
 export DOCKER_BUILDKIT=1
+echo "Installing the interactive shells covered by the CLI tests"
+sudo apt-get -o Acquire::Retries=3 update -qq
+sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends zsh fish
+test -x /usr/bin/zsh && test -x /usr/bin/fish || exit 1
 tools="$RUNNER_TEMP/typehelm-sdk"
 mkdir -p "$tools" "$HOME/.cache/solana/v1.52/platform-tools"
 fetch_archive() {
@@ -27,8 +31,13 @@ echo "Installing checksummed Agave and platform-tools"
 fetch_archive agave/releases/download/v3.1.10/solana-release-x86_64-unknown-linux-gnu.tar.bz2 \
   a7205ff29bcf0f7199740225ecae2b85a28ea9668892d5ec21bd9749882984a1
 tar -xjf "$tools/download" -C "$tools" solana-release/bin/solana solana-release/bin/cargo-build-sbf solana-release/bin/platform-tools-sdk
-export PATH="$tools/solana-release/bin:$PATH"
-sdk="$tools/solana-release/bin/platform-tools-sdk/sbf"
+# Some CLI tests deliberately replace PATH. Keep the real SDK discoverable
+# under the runner's home, while tests with a clean HOME still see no SDK.
+install_root="$HOME/.local/share/solana/install"
+mkdir -p "$install_root"
+ln -sT "$tools/solana-release" "$install_root/active_release"
+export PATH="$install_root/active_release/bin:$PATH"
+sdk="$install_root/active_release/bin/platform-tools-sdk/sbf"
 fetch_archive platform-tools/releases/download/v1.52/platform-tools-linux-x86_64.tar.bz2 \
   8b3861e93daf085ec12b65c4fac374d9bec4587a3de16871da6b08ab0c1d907e
 tar -xjf "$tools/download" -C "$HOME/.cache/solana/v1.52/platform-tools"
