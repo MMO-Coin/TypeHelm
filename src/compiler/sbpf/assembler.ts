@@ -1,4 +1,5 @@
 import { CALL, EXIT, IMM, JA, MOV, WIDE, type Instruction } from "./isa.js";
+import { flow } from "./allocate.js";
 import { executable } from "./executable.js";
 
 // A refused lowering discards the entire in-memory program. Compiler bugs
@@ -85,6 +86,10 @@ export function assembler(compact: boolean, reduce = false, specialize = false) 
     if (!block) errors.set(key, (block = { status, message, branches: [] }));
     block.branches.push(branch);
   }
+  let pair: { call: Instruction; begin: number; end: number } | undefined;
+  function inlinePair(call: Instruction, begin: number, end: number) {
+    pair = { call, begin, end };
+  }
   function finish(trim = false, small = false, preferShort = false) {
     const tails = new Map<string, number>();
     const messages = new Map<string, number>();
@@ -112,10 +117,11 @@ export function assembler(compact: boolean, reduce = false, specialize = false) 
       ins(EXIT);
     }
     if (small) shareReturns(code, preferShort);
+    if (pair) splicePair(code, pair.call, pair.begin, pair.end);
     if (trim) foldBranches(code);
     return executable(reduce ? reachable(code) : code, data);
   }
-  return { code, ins, literal, fraction, bind, reserve, ptr, constant, fail, finish, hasConstants: () => data.length > 8 };
+  return { code, inlinePair, ins, literal, fraction, bind, reserve, ptr, constant, fail, finish, hasConstants: () => data.length > 8 };
 }
 export type Assembler = ReturnType<typeof assembler>;
 
@@ -215,4 +221,26 @@ function foldBranches(code: Instruction[]) {
   }
   code.length = n;
   for (const i of code) if (i.target !== undefined) i.target = offsets[i.target];
+}
+
+// A single pair helper can run in its caller when all three scratch
+// registers are dead there. Keep the nested division calls in their own
+// frames. Relocate every edge, including branches into the continuation.
+function splicePair(code: Instruction[], call: Instruction, begin: number, end: number) {
+  const at = code.indexOf(call);
+  if (at < 0 || at + 1 >= begin || call.target !== begin || code[end - 1]?.op !== EXIT) return;
+  if (flow(code, true).after[at] & 0x380) return;
+  const body = code.slice(begin, end);
+  for (const i of body) {
+    if (i.op === EXIT) {
+      i.op = JA;
+      i.target = at + 1;
+    }
+  }
+  const next = [...code.slice(0, at), ...body.slice(0, -1), ...code.slice(at + 1, begin), ...code.slice(end)];
+  const positions = new Map(next.map((i, p) => [i, p]));
+  positions.set(call, at);
+  positions.set(body.at(-1)!, at + body.length - 1);
+  for (const i of next) if (i.target !== undefined) i.target = positions.get(code[i.target])!;
+  code.splice(0, code.length, ...next);
 }

@@ -18,6 +18,7 @@ export function ratios(
   smallCode = false,
   blend = false,
   tune = false,
+  scale = false,
 ) {
   const { ins, literal, code, bind, fail } = a;
   let needsCeil = !reduce;
@@ -262,6 +263,7 @@ export function ratios(
   function pairBody() {
     const calls: Instruction[] = [];
     if (!pairs.length) return calls;
+    const begin = code.length;
     bind(...pairs);
     ins(MOV, 7, 3);
     ins(0x1f, 7, 4);
@@ -291,15 +293,20 @@ export function ratios(
       ins(0x1f, 2, 5);
       ins(0x3f, 2, 3);
       ins(0x0f, 0, 2);
+      // If the entire supply was redeemed the second quotient is zero.
+      // Multiplication puts zero directly in the second result register.
+      if (scale) ins(0x2f, 1, 7);
+      const empty = scale ? ins(0x15, 7) : undefined;
       ins(0x2f, 4, 7);
       ins(0x3f, 4, 3);
       ins(0x67, 4, 0, 21);
       ins(MOV, 5, 4);
       ins(0x2f, 5, 3);
-      ins(0x2f, 1, 7);
+      if (!scale) ins(0x2f, 1, 7);
       ins(0x1f, 1, 5);
       ins(0x3f, 1, 3);
       ins(0x0f, 1, 4);
+      if (empty) bind(empty);
       ins(EXIT);
     } else {
       ins(MOV, 5, 3);
@@ -348,21 +355,34 @@ export function ratios(
     bind(large);
     // Normalize once. The inner routine preserves r6..r9 and leaves
     // the normalized divisor in r3, so only the factors need reloading.
-    ins(IMM, 6, 0, -1);
-    ins(0x3f, 6, 3);
-    ins(0x2f, 1, 6);
-    ins(0x2f, 3, 6);
-    ins(MOV, 6, 1);
+    const saved = scale ? 9 : 6;
+    // The top bit already normalizes the divisor. In this case the
+    // factor floor(MAX / d) is one and both multiplications are redundant.
+    const normalized = scale && pairs.length === 1 ? ins(0xc5, 3) : undefined;
+    ins(IMM, saved, 0, -1);
+    ins(0x3f, saved, 3);
+    ins(0x2f, 1, saved);
+    ins(0x2f, 3, saved);
+    if (normalized) bind(normalized);
+    ins(MOV, saved, 1);
     ins(MOV, 0, 2);
     calls.push(ins(CALL, 0, 1));
-    ins(MOV, 9, 0);
-    ins(MOV, 1, 6);
-    ins(MOV, 2, 7);
-    ins(MOV, 0, 7);
+    if (scale) {
+      ins(MOV, 2, 7);
+      ins(MOV, 7, 0);
+      ins(MOV, 1, saved);
+      ins(MOV, 0, 2);
+    } else {
+      ins(MOV, 9, 0);
+      ins(MOV, 1, 6);
+      ins(MOV, 2, 7);
+      ins(MOV, 0, 7);
+    }
     calls.push(ins(CALL, 0, 1));
     ins(MOV, 1, 0);
-    ins(MOV, 0, 9);
+    ins(MOV, 0, scale ? 7 : 9);
     ins(EXIT);
+    if (scale && pairs.length === 1) a.inlinePair(pairs[0], begin, code.length);
     return calls;
   }
   function finish() {
@@ -393,11 +413,21 @@ export function ratios(
         // x is nonzero here. Divide the low word by x to test for a
         // lost high word, including when the second factor is zero.
         bind(...positiveShares);
-        ins(MOV, 0, 2);
-        ins(0x2f, 0, 1);
-        ins(MOV, 5, 0);
-        ins(0x3f, 5, 1);
-        products.push(ins(0x5d, 5, 2));
+        if (scale) {
+          // With x > 0, y <= MAX / x is exactly the narrow product
+          // condition. Preserve y in r0 on overflow for normalization.
+          ins(IMM, 5, 0, -1);
+          ins(0x3f, 5, 1);
+          ins(MOV, 0, 2);
+          products.push(ins(0xad, 5, 2));
+          ins(0x2f, 0, 1);
+        } else {
+          ins(MOV, 0, 2);
+          ins(0x2f, 0, 1);
+          ins(MOV, 5, 0);
+          ins(0x3f, 5, 1);
+          products.push(ins(0x5d, 5, 2));
+        }
         ins(0x3f, 0, 3);
         ins(EXIT);
       }
@@ -412,15 +442,28 @@ export function ratios(
         ins(0x3f, 5, 2);
         narrow.push(ins(0x1d, 5, 1));
       }
-      bind(...shares, ...products);
-      ins(MOV, 0, 2);
-      exits.push(ins(0x15, 2), ins(0x1d, 1, 3));
+      if (scale) {
+        if (shares.length || residuals.length) {
+          bind(...shares);
+          ins(MOV, 0, 2);
+          exits.push(ins(0x15, 2));
+        }
+        // A product that overflowed cannot have a zero factor.
+        bind(...products);
+        exits.push(ins(0x1d, 1, 3));
+      } else {
+        bind(...shares, ...products);
+        ins(MOV, 0, 2);
+        exits.push(ins(0x15, 2), ins(0x1d, 1, 3));
+      }
       ins(0xb4, 8, 0, -1);
       const small = ins(0xbd, 3, 8);
+      const top = scale && positiveShares.length && !shares.length && !residuals.length ? ins(0xc5, 3) : undefined;
       ins(IMM, 4, 0, -1);
       ins(0x3f, 4, 3);
       ins(0x2f, 1, 4);
       ins(0x2f, 3, 4);
+      if (top) bind(top);
       bind(...normalizedPairs);
       ins(0x2f, 0, 1);
       // The size profile shares one high product between the two entry points.

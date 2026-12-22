@@ -48,6 +48,10 @@ export function flow(code: Instruction[], directEntry = false): Flow {
     if (body[p] && i.op === EXIT) uses[p] = 1;
     if (body[p] && i.op === CALL) {
       uses[p] = i.src === 1 ? 0x1e : 0x3e;
+      // A normalized product helper starts with r0 *= r1. Inlining the
+      // outer pair makes this an entry call with a live r0 argument.
+      const first = i.src === 1 && i.target !== undefined ? code[i.target] : undefined;
+      if (first?.op === 0x2f && first.dst === 0) uses[p] |= 1;
       defs[p] = 0x3f;
     }
   }

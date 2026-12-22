@@ -61,6 +61,7 @@ function lower(model: ProgramModel) {
   const tune = blend && model.constants.get("SBPF_V3_TUNE")?.value === true;
   const fold = tune && model.constants.get("SBPF_V3_FOLD")?.value === true;
   const entry = fold && model.constants.get("SBPF_V3_ENTRY")?.value === true;
+  const scale = entry && model.constants.get("SBPF_V3_SCALE")?.value === true;
   const comparisons: Instruction[] = [];
   const mintComparisons: Instruction[] = [];
   const mintSuffix: Instruction[] = [];
@@ -73,7 +74,7 @@ function lower(model: ProgramModel) {
   // Token owners sit 112 bytes past the key. Address that displacement
   // in the shared loads so each owner comparison can pass the key as is.
   const ownerBias = tune && small && ac.bias && ix.accounts.some((p) => p.kind.kind === "token") ? 120 - ac.bias : 0;
-  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations, small, blend, tune);
+  const math = ratios(a, fusion, dispatch, decode, reduce, specialize, pool, division, claim, operations, small, blend, tune, scale);
   const bodyStart = a.code.length;
   let searches = 0;
   function countSearches(node: ts.Node) {
@@ -735,6 +736,34 @@ function lower(model: ProgramModel) {
     }
     return edges;
   }
+  // The key comparator does not change r1. For a conjunction of fields
+  // on one state account, advance that pointer instead of loading the
+  // same account table slot again. No calls or joins between terms.
+  function stateKeys(node: ts.Expression) {
+    if (!scale || !small || ac.bias !== 8 || !ownerBias) return;
+    const terms: { state: AccountParam; offset: number; key: AccountParam }[] = [];
+    function collect(e: ts.Expression): boolean {
+      if (ts.isParenthesizedExpression(e)) return collect(e.expression);
+      if (!ts.isBinaryExpression(e)) return false;
+      if (e.operatorToken.kind === K.AmpersandAmpersandToken) return collect(e.left) && collect(e.right);
+      if (e.operatorToken.kind !== K.EqualsEqualsEqualsToken || !ts.isPropertyAccessExpression(e.left) || !ts.isPropertyAccessExpression(e.right)) return false;
+      if (e.right.name.text !== "key") return false;
+      const x = field(e.left), y = field(e.right);
+      if (x.p.kind.kind !== "account" || x.kind !== "pubkey" || y.kind !== "pubkey" || y.offset !== 8) return false;
+      terms.push({ state: x.p, offset: x.offset, key: y.p });
+      return true;
+    }
+    if (!collect(node) || terms.length < 2 || terms.some((t) => t.state !== terms[0].state)) return;
+    ac.record(terms[0].state, 1);
+    let previous = ac.bias + ownerBias;
+    return terms.map(({ offset, key }) => {
+      ac.record(key, 2);
+      ptr(1, 1, offset - previous);
+      previous = offset;
+      comparisons.push(ins(CALL, 0, 1));
+      return ins(0x55, 0);
+    });
+  }
   const checks = new Set<Instruction>();
   function call(n: ts.CallExpression) {
     check(!helper);
@@ -747,7 +776,7 @@ function lower(model: ProgramModel) {
       const def = model.errors.find((e) => e.msg === msg && e.name.startsWith("RequireFailed"));
       check(def && def.code >= 6000 && def.code <= 0x7fffffff);
       if (fusion && proven(args[0])) return;
-      for (const edge of ownerPairs(args[0]) ?? condition(args[0])) {
+      for (const edge of ownerPairs(args[0]) ?? stateKeys(args[0]) ?? condition(args[0])) {
         checks.add(edge);
         fail(edge, def.code, `Error ${def.code} ${def.name}: ${msg} (${location(n)})`, true);
       }
@@ -779,6 +808,7 @@ function lower(model: ProgramModel) {
         dispatch && !ix.returns && ix.node.body?.statements.at(-1) === n.parent,
         blend && small && ac.bias === 8 ? serializers : undefined,
         fold,
+        scale,
       );
   }
   function scoped(stmt: ts.Statement, when?: ts.Expression, truth = true): Map<string, Range> {
@@ -1278,10 +1308,10 @@ function lower(model: ProgramModel) {
         ins(0x79, 4, 2, 0, j);
         ins(0x1f, 0, 4);
       } else {
-        if (!j && pairedOwners.length) {
-          ins(0x79, 4, 2);
+        if (j === (scale ? 16 : 0) && pairedOwners.length) {
+          ins(0x79, 4, 2, 0, j);
           secondOwner = a.code.length;
-          ins(0x79, 3, 1, 0, ownerBias);
+          ins(0x79, 3, 1, 0, j + ownerBias);
         } else {
           ins(0x79, 3, 1, 0, j + ownerBias);
           ins(0x79, 4, 2, 0, j);
@@ -1292,14 +1322,20 @@ function lower(model: ProgramModel) {
     if (!blend) ins(IMM, 0);
     ins(EXIT);
     if (pairedOwners.length) {
-      // End with word zero so a match can reuse the key word in r4
-      // and branch into the existing comparator for the other owner.
+      // Use the same key load for both owners, then finish with the
+      // shared comparator. A mismatch still returns through the same exit.
       bind(...pairedOwners);
-      for (const j of [8, 16, 24, 0]) {
+      for (const j of scale ? [24, 0, 8, 16] : [8, 16, 24, 0]) {
         ins(0x79, 4, 2, 0, j);
         ins(0x79, 0, 3, 0, j + ownerBias);
-        if (j) mismatch.push(ins(0x5d, 0, 4));
-        else ins(0x1d, 0, 4).target = secondOwner;
+        if (j === (scale ? 16 : 0)) ins(0x1d, 0, 4).target = secondOwner;
+        else {
+          mismatch.push(ins(0x5d, 0, 4));
+          if (scale && j < 16) {
+            ins(0x79, 0, 1, 0, j + ownerBias);
+            mismatch.push(ins(0x5d, 0, 4));
+          }
+        }
       }
     }
     bind(...mismatch);

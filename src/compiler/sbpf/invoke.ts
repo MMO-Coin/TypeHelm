@@ -112,6 +112,7 @@ export function transfer(
   tail = false,
   serializers?: (() => void)[],
   fold = false,
+  scale = false,
 ) {
   const { ins, ptr, reserve, bind } = a;
   const target = call.expression;
@@ -139,6 +140,7 @@ export function transfer(
   amount(args[n]);
   if (!prior) ins(0x7a, 10, 0, token ? 3 : 2, data);
   ins(0x7b, 10, 0, 0, data + (token ? 1 : 4));
+  const prepared = !!(scale && serializers && token && cache);
   if (serializers && token && cache) {
     // One serializer per caller frame. Pass the three live record keys in
     // r1..r3 and the caller's stack base in r4. The helper never uses
@@ -165,6 +167,12 @@ export function transfer(
             ins(0x07, key, 0, delta);
             ins(0x7b, 4, key, 0, info + field);
           }
+        }
+        if (prepared) {
+          // Return the account array and count to every call site.
+          // r4 still holds the caller's frame, even for signed transfers.
+          ptr(2, 4, infos);
+          ins(IMM, 3, 0, n);
         }
         ins(EXIT);
       });
@@ -239,7 +247,7 @@ export function transfer(
     const before = ts.factory.createArrayLiteralExpression(list.elements.slice(0, -1));
     check(JSON.stringify(seedList(before)) === JSON.stringify(d.seeds));
     const signer = reserve(16);
-    ptr(4, 10, d.parts);
+    ptr(4, prepared ? 4 : 10, d.parts);
     ins(0x7b, 10, 4, 0, signer);
     ins(0x7a, 10, 0, d.seeds.length + 1, signer + 8);
     if (fold) ptr(4, 4, signer - d.parts);
@@ -252,8 +260,10 @@ export function transfer(
   // r1 still addresses the data buffer when the frame was just built.
   if (fold && !prior) ptr(1, 1, ix - data);
   else ptr(1, 10, ix);
-  ptr(2, 10, infos);
-  ins(IMM, 3, 0, n);
+  if (!prepared) {
+    ptr(2, 10, infos);
+    ins(IMM, 3, 0, n);
+  }
   ins(CALL, 0, 0, 0xa22b9c85 | 0); // sol_invoke_signed_c
   if (tail) {
     // Both success (zero) and failure are already in the return register.
