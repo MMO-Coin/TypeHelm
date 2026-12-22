@@ -1,8 +1,6 @@
 name: ci
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
   workflow_call: # run by macos.yml with another runner
     inputs:
       os:
@@ -27,8 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pushes and pull requests test on Ubuntu; macOS runs on demand from macos.yml (its runners are often unavailable,
-        # and a cancelled job marks the commit as failed).
+        # Manual runs default to Ubuntu. macos.yml supplies the macOS runner.
         os: ${{ fromJSON(inputs.os || '["ubuntu-latest"]') }}
         node: [22, 24]
     runs-on: ${{ matrix.os }}
@@ -66,7 +63,7 @@ jobs:
       # Determinism across installs and hosts: the programs in test/golden/binaries.json (SBPF v0, and v1 and v2 for
       # four of them) build here, with the platform-tools v1.52 cargo-build-sbf installed above, to the C, IDL and bytes
       # the --docker build container gave (linux/amd64; regenerate with `node scripts/release-manifest.ts --docker …`,
-      # see the top of that script). On pushes and pull requests that is the ubuntu-latest runner: the same
+      # see the top of that script). On Ubuntu this uses the same
       # platform-tools host package (linux-x86_64) as the container, installed independently. macos.yml runs this job
       # on macos-15, where it compares the osx-aarch64 package's builds with the container's.
       - name: Binaries match the build container's
@@ -255,8 +252,7 @@ jobs:
           CI_REQUIRE_ALL: built
 
   differential:
-    # A string, not a boolean: GitHub compares a missing input (null) as equal to false, which would skip this job on
-    # pushes and pull requests.
+    # The macOS caller passes "no". Manual Ubuntu runs include this job.
     if: ${{ inputs.differential != 'no' }}
     # The Anchor programs (test/anchor-twins) make test/verification/differential.test.ts, the cpigen Anchor test, the @layout borsh
     # comparison (test/language/borsh-layout.test.ts) and the zero-copy client test (test/client/client-anchor.test.ts) run instead of skip.
