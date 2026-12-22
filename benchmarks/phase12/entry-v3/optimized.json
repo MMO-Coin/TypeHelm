@@ -1,0 +1,50 @@
+{
+  "baseline": "ad8b6a87b7627a0286b7612f606433662a64a2a71846e033615f23574439e8cd",
+  "elfSha256": {
+    "checked": {
+      "fill": "8c16c9e4a0a17c435d3de84cf6492e9e1252411e2a2a5571205355c497717934",
+      "full": "36a62e49f4dfca3eab1fb5808d45bb3032023cc378b9786fdcb9511b0ff047fb",
+      "repay": "9fc8424bb6cc6f747335ac15695b67e5cce6b9b445d8062bb5c57783fa3158aa",
+      "stake": "4a978fa8dac70749cdd7797a07e659d6b6dfde1f132654668cc3b2e0567b313c",
+      "swap": "a1932ff8a0cb244421edadef9fed4d27923183ee4516e6dcf591dad3e4c1b529"
+    },
+    "compact": {
+      "fill": "bfce7540a779f76722c673a151909b454c041842c98d0fc4bb08c31b0a04070f",
+      "full": "161ca03bcf6a41ee97c6a801f1cc0f1081a65c7d86fd0db18dc12201c3b5d942",
+      "repay": "08f318eda9d1e9bd464a07a67d328e80024bfc8c20b95ab6f2821d3635ce52a7",
+      "stake": "3a6d46d33f23a38bd352ae6de2fa45d6e706a660b24614b591a2da6a36b56c15",
+      "swap": "5151a661d07186c527aa74c8e50e14824f904e6c6c800b075fb21f7a99e78f24"
+    }
+  },
+  "flags": {
+    "checked": "const OPTIMIZE_CU = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;\nconst SBPF_V3_DISPATCH = true;\nconst SBPF_V3_DECODE = true;\nconst SBPF_V3_REDUCE = true;\nconst SBPF_V3_ABI = true;\nconst SBPF_V3_FIXED = true;\nconst SBPF_V3_POOL = true;\nconst SBPF_V3_DIV = true;\nconst SBPF_V3_CLAIM = true;\nconst SBPF_V3_OPS = true;\nconst SBPF_V3_SETTLE = true;\nconst SBPF_V3_PACK = true;\nconst SBPF_V3_TRIM = true;\nconst SBPF_V3_GUARD = true;\nconst SBPF_V3_SIGNER_FIRST = true;\nconst SBPF_V3_BLEND = true;\nconst SBPF_V3_TUNE = true;\nconst SBPF_V3_FOLD = true;\nconst SBPF_V3_ENTRY = true;",
+    "compact": "const OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;\nconst SBPF_V3_DISPATCH = true;\nconst SBPF_V3_DECODE = true;\nconst SBPF_V3_REDUCE = true;\nconst SBPF_V3_ABI = true;\nconst SBPF_V3_FIXED = true;\nconst SBPF_V3_POOL = true;\nconst SBPF_V3_DIV = true;\nconst SBPF_V3_CLAIM = true;\nconst SBPF_V3_OPS = true;\nconst SBPF_V3_SETTLE = true;\nconst SBPF_V3_PACK = true;\nconst SBPF_V3_TRIM = true;\nconst SBPF_V3_GUARD = true;\nconst SBPF_V3_SIGNER_FIRST = true;\nconst SBPF_V3_BLEND = true;\nconst SBPF_V3_TUNE = true;\nconst SBPF_V3_FOLD = true;\nconst SBPF_V3_ENTRY = true;"
+  },
+  "measurements": {
+    "checked/holdout": {
+      "bad": "672e5d378c4444ed3e7e8a85db45bd0e046369ca7802ada78f6501b4acbb7d47",
+      "failure": "8e3cd9495fb3c36c9edac07810710771fb36b35e4062783f9083f290dece8587",
+      "good": "444936b3a79f283356a2363ef4e33e2c42e0a746305605a84c6e57b38d6fe168",
+      "signed": "bff551c7ee9e7aa142bfdac952d1b7851611aaa384f42c242489b96fd8a9422a"
+    },
+    "checked/reference": {
+      "bad": "62804439db81507748a5a8ddb087279a74e3f58ff6714bb53fcf055d7632e144",
+      "failure": "fd3d0dc82ead7821db4f154ba2b3b1b4c363dd88c67adfd19ae2ee64c8f687be",
+      "good": "0a3ff28794e39b2880d553577582ac8d0198a9427ca6a55610041c8aa5f2f450",
+      "signed": "d8c9aa368cc5ad3045900122bc8172066ed0cf7dcdbf89313a379ec971e618f2"
+    },
+    "compact/holdout": {
+      "bad": "22ac7b01da8bdec8b431636801da56eb47d4121880b03de163e9aff3f40f3589",
+      "failure": "ee909208feb32daa4dee67f1907b6c77c27e20b46e379b1073e7b317255e3ceb",
+      "good": "6a3e54cdb6546aa863669173141e026a4782b932b72a05f96666ba2dd4db12e3",
+      "signed": "d82f9036228841ce95ce54862634432700d4f3a7c77090a389ed369ad68ba305"
+    },
+    "compact/reference": {
+      "bad": "236f700939beebbdf5f285d11ef0a01c48a70198070d4f278d4bbe452c027367",
+      "failure": "e4be88a0113d81b1b771e2d3d7bbe9aceeaffd655ce2361c865a9ca444d8930b",
+      "good": "25a1943e7618c97fdad3b5a3356f18d502c747bea46776df37cdaaa3a5ad4874",
+      "signed": "0092906a839b7d8e31c2553a08162e0c9659311dbc8a662386fd68104b22767f"
+    }
+  },
+  "scoresSha256": "deb3fe578b3d1f2668a7a4426642c95aa17bf7707135929dd14066daa36b7945"
+}

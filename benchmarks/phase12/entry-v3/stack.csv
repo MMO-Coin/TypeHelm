@@ -1,0 +1,11 @@
+profile,program,old_bytes,new_bytes,old_ldxdw,new_ldxdw,old_stxdw,new_stxdw
+checked,fill,7592,7592,35,35,60,60
+checked,full,15744,15736,28,28,17,17
+checked,repay,7504,7504,38,38,61,61
+checked,stake,7360,7360,35,35,60,60
+checked,swap,7408,7408,35,35,60,60
+compact,fill,5056,5056,35,35,60,60
+compact,full,9208,9184,28,28,17,17
+compact,repay,5080,5080,38,38,61,61
+compact,stake,5008,5008,35,35,60,60
+compact,swap,5064,5064,35,35,60,60

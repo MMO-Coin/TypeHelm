@@ -1,11 +1,15 @@
 # SBPF v3 comparison
 
-The [Phase 36 results](fold-v3/README.md) cover vault coverage, signed
-transfers and the four operations that cost more in [Phase 35](tune-v3/README.md).
-The [combined build](fold-v3/combined.csv) uses 8,320 bytes. With compact
-errors it averages less compute than Rootbit on 13 of 14 successful
-operations and ties on vault coverage at 50 CU. The [paired replay](fold-v3/paired.csv)
-shows the cost of individual calls. These optimizations require explicit flags.
+The [Phase 37 results](entry-v3/README.md) cover vault coverage and small
+signed programs. With raw input and compact errors, the [combined
+build](entry-v3/combined.csv) fits in 8,312 bytes and uses 49 CU for vault
+coverage. On both samples it averaged fewer CU than Rootbit for all 14
+operations on success and rejection. The [paired replay](entry-v3/paired.csv)
+also shows where individual calls cost more. The new entry optimization
+requires a fresh VM with a zeroed `r0`. It is off by default.
+
+[Phase 36](fold-v3/README.md) remains available for runtimes without that
+guarantee and for smaller signed binaries.
 
 ## Earlier builds
 
