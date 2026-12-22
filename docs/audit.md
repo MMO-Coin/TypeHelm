@@ -27,7 +27,7 @@ In order of priority. Line counts at 0.53.0 (December 2026).
 | 1 | Direct v3 code generation | `src/compiler/sbpf/direct.ts`, `assembler.ts`, `executable.ts` | 498 | Eligibility checks, loader record offsets, signer and argument checks, arithmetic, error logs, shared store sequences and ELF layout |
 | 1 | Direct account access and CPI | `src/compiler/sbpf/flow.ts`, `dispatch.ts`, `accounts.ts`, `invoke.ts` | 2,294 | Branches, overflow checks, duplicate accounts, owner and layout checks, PDA seeds and transfer permissions |
 | 1 | Direct fixed-point arithmetic | `src/compiler/sbpf/ratio.ts`, `power.ts` | 745 | High-word carries, bounded ratios, quotient correction, decimal scaling, power loops, rounding and division errors |
-| 1 | Direct register promotion | `src/compiler/sbpf/promote.ts`, `operations.ts` | 738 | Check live registers at branches and calls, and keep addressable buffers in memory |
+| 1 | Direct register promotion | `src/compiler/sbpf/promote.ts`, `operations.ts` | 740 | Check live registers at branches and calls, and keep addressable buffers in memory |
 | 2 | Front end | `src/compiler/analyze.ts`, `model.ts` | 3,793 | What the language accepts; constraints and account types as parsed from the source |
 | 2 | Interface | `src/compiler/idl.ts`, `src/tools/clientgen.ts` | 2,463 | The IDL and the generated client must describe the program exactly (a mismatch can make clients sign the wrong thing) |
 | 3 | Build and tooling | `src/compiler/toolchain.ts`, `src/compiler/stack.ts`, `src/cli.ts`, `src/workspace.ts`, `src/tools/` | | Build flags, the stack limits and the layout of a program that does not fit them, deploy and verification commands |

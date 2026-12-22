@@ -66,6 +66,11 @@ describe("direct flow guard folding", () => {
     expect(code[3].target).toBe(6);
     expect(code[2].op).toBe(0x95);
   });
+  it("does not rename a read of the initial return value", () => {
+    const code = [ins(0x7b, 1, 0), ins(IMM, 0), ins(0x95)];
+    preserveEntryZero(code);
+    expect(code).toEqual([ins(0x7b, 1, 0), ins(IMM, 0), ins(0x95)]);
+  });
   it("keeps the explicit zero at calls, joins and nonzero returns", () => {
     for (const code of [
       [ins(0x85), ins(IMM, 0), ins(0x95)],

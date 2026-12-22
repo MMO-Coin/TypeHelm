@@ -242,6 +242,8 @@ export function preserveEntryZero(code: Instruction[]) {
   // A selector can still be live on the other side of a branch. Follow
   // just its single-predecessor uses. Never change an incoming join.
   const { live } = liveRegisters(code, 0, false, true);
+  // A read of the incoming zero cannot move to an uninitialized scratch.
+  if (live[0] & 1) return;
   while (exits.length) {
     const p = exits.pop()!;
     used |= live[p];
