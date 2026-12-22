@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {newer, publish, verifyArchive} from './npm-release.mjs';
+import {changelog, packReports, validateReports} from './release-reports.mjs';
 
 const version = JSON.parse(readFileSync('package.json')).version;
 const commit = 'a'.repeat(40);
@@ -12,6 +13,28 @@ const meta = {name: '@typehelm/cli', version, dist: {
   integrity: 'sha512-' + createHash('sha512').update(tgz).digest('base64'),
   tarball: 'https://registry.npmjs.org/@typehelm/cli/-/cli-' + version + '.tgz'
 }};
+
+// Synthetic reports stay in this mocked test process.
+function fixture() {
+  const h = digest(tgz);
+  const tools = {agave:'3.1.10',platformTools:'v1.52',clang:'clang version fixture'};
+  const manifest = Buffer.from(JSON.stringify({compiler:version, sources:{root:'repo', commit},
+    toolchain:{clang:tools.clang,platformTools:tools.platformTools,host:'linux-x64',node:'v24.24.0',
+      typescript:'6.0.3',runtime:h,builtins:h},
+    corpus:{roots:['test','showcase/test'],files:3,sha256:h},
+    references:{'test/programs/test.so':h},programs:{'examples/a.ts':{so:h,c:h,idl:h,bytes:1}}}));
+  const comparison = Buffer.from(['TypeSOL 0.51.0 to TypeHelm ' + version + ' (' + commit + ')',
+    'Sources: ' + commit,'reference: test/golden/typesol-0.51.0.json (linux-x64); this host: linux-x64',
+    '  same      examples/a.ts (1 bytes)',"no difference: every program builds to the reference's bytes"].join('\n'));
+  const group = {files:1,passed:2};
+  const summary = Buffer.from(JSON.stringify({commit,compiler:'@typehelm/cli',version,platform:'linux-x64',node:'v24.24.0',
+    seed:1,dockerTests:1,testedToolchain:tools,v3:{programs:1,dockerMatched:1,toolchain:{...tools,platformTools:'v1.56'}},
+    archive:{file:'typehelm-cli-'+version+'.tgz',sha256:h}, manifest:{file:'manifest.json',sha256:digest(manifest)},
+    comparison:{file:'binary-diff.txt',sha256:digest(comparison)},groups:{core:group,showcase:group,percolatorV16:group},
+    passed:6,files:3,failed:0,skipped:0,starters:['counter','vault','escrow'],golden:1,
+    legacy:{commit,programs:1,platformTools:'v1.52'}}));
+  return [summary,manifest,comparison];
+}
 
 test('only forward stable versions can publish', () => {
   assert.ok(newer('0.100.0', 'v0.99.9'));
@@ -28,12 +51,33 @@ test('reject changed bytes, commit or version', () => {
   assert.throws(() => verifyArchive(meta, tgz, '9.9.9', commit));
 });
 
+test('reject stale, damaged, incomplete and failed reports', () => {
+  const [summary, manifest, diff] = fixture();
+  const check = files => validateReports(files, version, commit, digest(tgz));
+  for (const change of [{failed:1},{skipped:1},{passed:999},{version:'9.9.9'},{commit:'b'.repeat(40)},
+                         {v3:null},{archive:{}},{token:'private'}]) {
+    const changed = Buffer.from(JSON.stringify({...JSON.parse(summary), ...change}));
+    assert.throws(() => check([changed, manifest, diff]));
+  }
+  assert.throws(() => check([summary, manifest]));
+  assert.throws(() => check([summary, manifest, Buffer.from('different')]));
+  assert.throws(() => check([summary, Buffer.from('{}'), diff]));
+});
+
+test('select one changelog section and pin relative links', () => {
+  const notes = '## 1.2.3 - 2026-12-01\n\n[Guide](docs/guide.md)\n\n## 1.2.2 - 2026-11-30\n\nPrevious';
+  assert.match(changelog(notes,'1.2.3'), /blob\/v1\.2\.3\/docs\/guide\.md/);
+  assert.doesNotMatch(changelog(notes,'1.2.3'), /Previous/);
+  assert.throws(() => changelog(notes,'1.2.4'));
+  assert.throws(() => changelog(notes+'\n'+notes,'1.2.3'));
+});
+
 test('dry run with simulated GitHub and npm servers', async t => {
   t.mock.method(console, 'log', () => {});
   const env = {...process.env};
   t.after(() => { process.env = env; });
   Object.assign(process.env, {GH_TOKEN: 'test', GITHUB_REPOSITORY: 'MMO-Coin/TypeHelm',
-    GITHUB_REF: 'refs/heads/main', GITHUB_SHA: commit, VERSION: version, DIGEST: digest(tgz)});
+    GITHUB_REF: 'refs/heads/main', GITHUB_SHA: commit, VERSION: version, DIGEST: digest(tgz), REPORTS:packReports(fixture())});
   let tag = null, draft, uploads = 0, published = false, interrupted = true;
   const json = obj => Response.json(obj);
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -53,6 +97,7 @@ test('dry run with simulated GitHub and npm servers', async t => {
       assert.ok(!draft);
       draft = {...JSON.parse(options.body), id: 12, assets: [], author: {login: 'github-actions[bot]'}};
       assert.ok(draft.draft);
+      assert.ok(draft.body.includes('## '+version+' - ') && draft.body.includes('All 6 tests passed'));
       return json(draft);
     }
     if (path === '/releases/12/assets') {
@@ -65,7 +110,9 @@ test('dry run with simulated GitHub and npm servers', async t => {
     }
     if (path === '/releases/12' && options.method === 'GET') return json(draft);
     if (path === '/releases/12' && options.method === 'PATCH') {
-      assert.equal(uploads, 3);
+      assert.equal(uploads, 7);
+      assert.deepEqual(draft.assets.map(a => a.name).sort(), ['CHANGELOG.md','TypeHelm.html','binary-diff.txt','manifest.json',
+        'typehelm-cli-'+version+'.tgz','typehelm-cli-'+version+'.tgz.sha256','verification.json']);
       tag = commit;
       published = true;
       return json({...draft, draft: false});
@@ -81,5 +128,5 @@ test('dry run with simulated GitHub and npm servers', async t => {
   interrupted = false;
   await publish();
   assert.ok(published);
-  assert.equal(uploads, 3);
+  assert.equal(uploads, 7);
 });

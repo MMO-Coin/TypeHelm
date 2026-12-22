@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       rehearsal:
-        description: Rebuild and verify without publishing
+        description: Verify without publishing (recheck published reports for an existing release)
         type: boolean
         default: true
 
@@ -25,6 +25,7 @@ jobs:
     outputs:
       version: ${{ steps.probe.outputs.version }}
       commit: ${{ steps.probe.outputs.commit }}
+      historical: ${{ steps.probe.outputs.historical }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -40,9 +41,10 @@ jobs:
     needs: check
     if: needs.check.outputs.version != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 350
     outputs:
       digest: ${{ steps.compare.outputs.digest }}
+      reports: ${{ steps.assemble.outputs.reports }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -53,6 +55,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ needs.check.outputs.commit }}
+          fetch-depth: 0
           path: candidate
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -75,12 +78,37 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           COMMIT: ${{ needs.check.outputs.commit }}
         run: node automation/.github/npm-release.mjs compare
+      - name: Generate fresh test reports for a new version
+        if: needs.check.outputs.historical != 'true'
+        working-directory: candidate
+        run: bash ../automation/.github/release-preflight.sh
+      - name: Rehearse with the existing release's public reports
+        if: inputs.rehearsal && needs.check.outputs.historical == 'true'
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/history"
+          for file in verification.json manifest.json binary-diff.txt; do
+            curl --proto '=https' --proto-redir '=https' --max-filesize 262144 -fsSL --retry 3 \
+              "https://github.com/MMO-Coin/TypeHelm/releases/download/v$VERSION/$file" \
+              -o "$RUNNER_TEMP/history/$file"
+          done
+      - id: assemble
+        name: Check all seven files and render the release notes
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          HISTORICAL: ${{ needs.check.outputs.historical }}
+          DIGEST: ${{ steps.compare.outputs.digest }}
+        run: node automation/.github/npm-release.mjs assemble
 
   publish:
     needs: [check, verify]
     if: >-
       github.ref == 'refs/heads/main' && github.event.repository.private == false &&
-      !inputs.rehearsal && needs.check.outputs.commit == github.sha && needs.verify.outputs.digest != ''
+      !inputs.rehearsal && needs.check.outputs.historical != 'true' &&
+      needs.check.outputs.commit == github.sha && needs.verify.outputs.digest != '' && needs.verify.outputs.reports != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -97,4 +125,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
           DIGEST: ${{ needs.verify.outputs.digest }}
+          REPORTS: ${{ needs.verify.outputs.reports }}
         run: node .github/npm-release.mjs publish

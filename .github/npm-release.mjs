@@ -2,7 +2,8 @@
 // executes the candidate, or extracts the archive downloaded from npm.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {appendFileSync, readFileSync} from 'node:fs';
+import {appendFileSync, readFileSync, readdirSync} from 'node:fs';
+import {fromDirectory, packReports, releaseFiles, unpackReports} from './release-reports.mjs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
@@ -95,6 +96,7 @@ async function check() {
     if (env.REHEARSAL !== 'true' || tag !== previous.tag_name)
       return console.log('No new stable release. GitHub is at ' + previous.tag_name);
     commit = (await github('/commits/' + tag)).sha;
+    output('historical', 'true');
   } else {
     checkSource(version, '.');
   }
@@ -115,13 +117,33 @@ async function compare() {
   output('digest', digest);
 }
 
-export function portable() {
-  const file = name => read(join('playground', name));
+export function portable(dir = '.') {
+  const file = name => read(join(dir, 'playground', name));
   const html = file('index.html')
     .replace('<link rel="stylesheet" href="style.css">', () => '<style>' + file('style.css') + '</style>')
     .replace(/<script src="(runs|app)\.js"><\/script>/g, (_, name) => '<script>' + file(name + '.js') + '</script>');
   assert.ok(html.includes('<style>') && !html.includes('<script src=') && html.includes('const playground = '));
   return Buffer.from(html);
+}
+
+async function assemble() {
+  const {VERSION: v, COMMIT: commit, DIGEST: digest, RUNNER_TEMP: tmp} = env;
+  assert.match(v, stable);
+  const historical = env.HISTORICAL === 'true';
+  const dir = historical ? join(tmp, 'history') : join('candidate', 'out', 'candidate');
+  const entries = historical ? ['.'] : readdirSync(dir);
+  assert.equal(entries.length, 1, 'Expected one preflight result');
+  const source = join(dir, entries[0]);
+  const reports = fromDirectory(source);
+  const bytes = readFileSync(join(historical ? join(tmp, 'check') : source, filename(v)));
+  const encoded = packReports(reports);
+  const {files, body} = releaseFiles(bytes, unpackReports(encoded), v, commit, digest,
+    read('candidate/CHANGELOG.md'), portable('candidate'));
+  console.log('Validated ' + [...files.keys()].join(', ') + ' for ' + commit);
+  appendFileSync(env.GITHUB_STEP_SUMMARY, (historical ? 'Rehearsal with previously published reports' : 'Fresh release preflight') +
+    '\n\n' + body + '\n');
+  // Historical data cannot cross the publishing boundary.
+  if (!historical) output('reports', encoded);
 }
 
 async function guard(version, commit) {
@@ -142,21 +164,10 @@ export async function publish() {
   await guard(v, commit);
   const archive = await download(await latest(), v, commit);
   assert.equal(archive.digest, digest, 'Package changed after verification');
-  const name = filename(v);
-  const files = new Map([
-    [name, archive.bytes],
-    [name + '.sha256', Buffer.from(digest + '  ' + name + '\n')],
-    ['TypeHelm.html', portable()]
-  ]);
+  const {files, body} = releaseFiles(archive.bytes, unpackReports(env.REPORTS), v, commit, digest,
+    read('CHANGELOG.md'), portable());
   const tag = 'v' + v;
   const title = 'TypeHelm ' + v;
-  const body = [
-    '[Read the changelog](https://github.com/' + repo + '/blob/' + tag + '/CHANGELOG.md) · ' +
-      '[View on npm](https://www.npmjs.com/package/@typehelm/cli/v/' + v + ')',
-    'Install this version with `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@' + v + '`.',
-    'The archive matches the package rebuilt from commit ' + commit + '. Download TypeHelm.html to try the examples offline.',
-    'SHA-256 for ' + name + '\n\n    ' + digest
-  ].join('\n\n');
   // Resume only a draft created by this workflow for these exact bytes.
   const existing = (await github('/releases?per_page=100')).filter(r => r.tag_name === tag);
   assert.ok(existing.length <= 1);
@@ -189,6 +200,6 @@ export async function publish() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const command = process.argv[2];
-  assert.ok(['check', 'compare', 'publish'].includes(command));
-  await ({check, compare, publish})[command]();
+  assert.ok(['check', 'compare', 'assemble', 'publish'].includes(command));
+  await ({check, compare, assemble, publish})[command]();
 }
