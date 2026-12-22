@@ -9,6 +9,10 @@ on:
         description: Verify without publishing (recheck published reports for an existing release)
         type: boolean
         default: true
+      fresh_version:
+        description: Run all tests on an existing stable version (e.g. 0.54.0). Always disables publishing.
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -35,6 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REHEARSAL: ${{ inputs.rehearsal || false }}
+          FRESH_VERSION: ${{ inputs.fresh_version }}
         run: node .github/npm-release.mjs check
 
   verify:
@@ -75,15 +80,19 @@ jobs:
           node scripts/release-check.ts "$VERSION" --candidate --out "$RUNNER_TEMP/check"
       - id: compare
         env:
+          FRESH_VERSION: ${{ inputs.fresh_version }}
           VERSION: ${{ needs.check.outputs.version }}
           COMMIT: ${{ needs.check.outputs.commit }}
         run: node automation/.github/npm-release.mjs compare
-      - name: Generate fresh test reports for a new version
-        if: needs.check.outputs.historical != 'true'
+      - name: Generate fresh test reports
+        if: needs.check.outputs.historical != 'true' || inputs.fresh_version != ''
+        env:
+          COMMIT: ${{ needs.check.outputs.commit }}
+          FRESH_VERSION: ${{ inputs.fresh_version }}
         working-directory: candidate
         run: bash ../automation/.github/release-preflight.sh
       - name: Rehearse with the existing release's public reports
-        if: inputs.rehearsal && needs.check.outputs.historical == 'true'
+        if: inputs.rehearsal && needs.check.outputs.historical == 'true' && inputs.fresh_version == ''
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
@@ -100,6 +109,7 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
           COMMIT: ${{ needs.check.outputs.commit }}
           HISTORICAL: ${{ needs.check.outputs.historical }}
+          FRESH_VERSION: ${{ inputs.fresh_version }}
           DIGEST: ${{ steps.compare.outputs.digest }}
         run: node automation/.github/npm-release.mjs assemble
 
@@ -107,7 +117,7 @@ jobs:
     needs: [check, verify]
     if: >-
       github.ref == 'refs/heads/main' && github.event.repository.private == false &&
-      !inputs.rehearsal && needs.check.outputs.historical != 'true' &&
+      !inputs.rehearsal && inputs.fresh_version == '' && needs.check.outputs.historical != 'true' &&
       needs.check.outputs.commit == github.sha && needs.verify.outputs.digest != '' && needs.verify.outputs.reports != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5

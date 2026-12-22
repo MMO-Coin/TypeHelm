@@ -53,8 +53,10 @@ async function github(path, method = 'GET', data, missing = false) {
   return raw && JSON.parse(raw);
 }
 
-async function latest() {
-  const meta = JSON.parse(await request(registry, {headers: {'Cache-Control': 'no-cache'}}));
+async function latest(pinned) {
+  if (pinned) assert.match(pinned, stable);
+  const url = pinned ? registry.replace(/latest$/, pinned) : registry;
+  const meta = JSON.parse(await request(url, {headers: {'Cache-Control': 'no-cache'}}));
   assert.equal(meta.name, '@typehelm/cli');
   assert.equal(typeof meta.version, 'string');
   return meta;
@@ -86,7 +88,25 @@ function checkSource(version, dir) {
   assert.equal(pkg.packageManager, 'pnpm@11.9.0');
 }
 
-async function check() {
+export async function check() {
+  if (env.FRESH_VERSION) {
+    assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch');
+    assert.equal(env.REHEARSAL, 'true', 'Full retests require rehearsal mode');
+    const version = env.FRESH_VERSION;
+    assert.match(version, stable);
+    const tag = 'v' + version;
+    const release = await github('/releases/tags/' + tag);
+    assert.ok(!release.draft && !release.prerelease && release.tag_name === tag);
+    const commit = (await github('/commits/' + tag)).sha;
+    assert.match(commit, sha);
+    const {digest} = await download(await latest(version), version, commit);
+    assert.equal(release.assets.find(a => a.name === filename(version))?.digest, 'sha256:' + digest);
+    output('historical', 'true');
+    output('version', version);
+    output('commit', commit);
+    console.log('Read-only full retest of ' + tag + ' at ' + commit);
+    return;
+  }
   const {version} = await latest();
   if (!stable.test(version)) return console.log('Skipping a prerelease or unsupported version.');
   const previous = await github('/releases/latest');
@@ -110,7 +130,7 @@ async function compare() {
   const {VERSION: version, COMMIT: commit} = env;
   assert.match(version, stable);
   checkSource(version, 'candidate');
-  const {bytes, digest} = await download(await latest(), version, commit);
+  const {bytes, digest} = await download(await latest(env.FRESH_VERSION), version, commit);
   const local = readFileSync(join(env.RUNNER_TEMP, 'check', filename(version)));
   assert.ok(local.equals(bytes), 'The rebuilt archive differs from npm. Refusing to release.');
   console.log('Rebuilt archive matches npm byte for byte. SHA-256 ' + digest);
@@ -129,7 +149,7 @@ export function portable(dir = '.') {
 async function assemble() {
   const {VERSION: v, COMMIT: commit, DIGEST: digest, RUNNER_TEMP: tmp} = env;
   assert.match(v, stable);
-  const historical = env.HISTORICAL === 'true';
+  const historical = env.HISTORICAL === 'true' && !env.FRESH_VERSION;
   const dir = historical ? join(tmp, 'history') : join('candidate', 'out', 'candidate');
   const entries = historical ? ['.'] : readdirSync(dir);
   assert.equal(entries.length, 1, 'Expected one preflight result');
@@ -143,7 +163,7 @@ async function assemble() {
   appendFileSync(env.GITHUB_STEP_SUMMARY, (historical ? 'Rehearsal with previously published reports' : 'Fresh release preflight') +
     '\n\n' + body + '\n');
   // Historical data cannot cross the publishing boundary.
-  if (!historical) output('reports', encoded);
+  if (env.HISTORICAL !== 'true' && !env.FRESH_VERSION) output('reports', encoded);
 }
 
 async function guard(version, commit) {

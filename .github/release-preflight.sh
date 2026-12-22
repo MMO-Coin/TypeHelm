@@ -3,7 +3,13 @@
 set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
 [[ "$GITHUB_REPOSITORY" == MMO-Coin/TypeHelm && "$GITHUB_REF" == refs/heads/main ]]
-[[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" && "$(git rev-parse --is-shallow-repository)" == false ]]
+[[ "$(git rev-parse HEAD)" == "$COMMIT" && "$(git rev-parse --is-shallow-repository)" == false ]]
+if [[ -n "${FRESH_VERSION:-}" ]]; then
+  [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$FRESH_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  [[ "$(git rev-parse "refs/tags/v$FRESH_VERSION^{commit}")" == "$COMMIT" ]]
+else
+  [[ "$COMMIT" == "$GITHUB_SHA" ]]
+fi
 [[ -z "${GH_TOKEN:-}" && -z "${GITHUB_TOKEN:-}" ]]
 export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
 export TYPEHELM_V16_WORKERS=2

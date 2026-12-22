@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {newer, publish, verifyArchive} from './npm-release.mjs';
+import {check, newer, publish, verifyArchive} from './npm-release.mjs';
 import {changelog, packReports, validateReports} from './release-reports.mjs';
 
 const version = JSON.parse(readFileSync('package.json')).version;
@@ -42,6 +42,24 @@ test('only forward stable versions can publish', () => {
   assert.ok(!newer('1.0.0', 'v2.0.0'));
   for (const bad of ['1.0.0-beta.1', '01.2.3', '../1.0.0', 'v1.2.3'])
     assert.throws(() => newer(bad, 'v0.0.1'));
+});
+
+test('a full retest requires manual read-only mode and a stable version', async t => {
+  const env = {...process.env};
+  t.after(() => {
+    for (const key of ['FRESH_VERSION','REHEARSAL','GITHUB_EVENT_NAME']) {
+      if (env[key] === undefined) delete process.env[key];
+      else process.env[key] = env[key];
+    }
+  });
+  Object.assign(process.env, {FRESH_VERSION:'0.54.0', REHEARSAL:'true', GITHUB_EVENT_NAME:'schedule'});
+  await assert.rejects(check, /workflow_dispatch/);
+  process.env.GITHUB_EVENT_NAME = 'workflow_dispatch';
+  process.env.REHEARSAL = 'false';
+  await assert.rejects(check, /rehearsal mode/);
+  process.env.REHEARSAL = 'true';
+  process.env.FRESH_VERSION = '../main';
+  await assert.rejects(check, {code:'ERR_ASSERTION', actual:'../main'});
 });
 
 test('reject changed bytes, commit or version', () => {
