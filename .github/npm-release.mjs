@@ -1,0 +1,194 @@
+// Only the publish job receives a write token. It never installs dependencies,
+// executes the candidate, or extracts the archive downloaded from npm.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {appendFileSync, readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const env = process.env;
+const repo = 'MMO-Coin/TypeHelm';
+const api = 'https://api.github.com/repos/' + repo;
+const uploads = 'https://uploads.github.com/repos/' + repo;
+const registry = 'https://registry.npmjs.org/@typehelm%2fcli/latest';
+const stable = /^(0|[1-9][0-9]{0,6})\.(0|[1-9][0-9]{0,6})\.(0|[1-9][0-9]{0,6})$/;
+const sha = /^[a-f0-9]{40}$/;
+const hash = data => createHash('sha256').update(data).digest('hex');
+const filename = v => 'typehelm-cli-' + v + '.tgz';
+const output = (key, value) => appendFileSync(env.GITHUB_OUTPUT, key + '=' + value + '\n');
+const read = file => readFileSync(file, 'utf8');
+
+export function newer(version, tag) {
+  assert.match(version, stable);
+  assert.ok(tag.startsWith('v') && stable.test(tag.slice(1)), 'Unexpected stable release tag');
+  const old = tag.slice(1).split('.').map(Number);
+  const nums = version.split('.').map(Number);
+  const i = nums.findIndex((n, i) => n !== old[i]);
+  return i >= 0 && nums[i] > old[i];
+}
+
+async function request(url, options = {}, missing = false) {
+  const response = await fetch(url, {...options, redirect: 'error', signal: AbortSignal.timeout(30000)});
+  if (missing && response.status === 404) return null;
+  if (!response.ok) throw Error('HTTP ' + response.status + ' from ' + new URL(url).pathname);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    assert.ok(size <= 12000000, 'Unexpected response size');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function github(path, method = 'GET', data, missing = false) {
+  assert.ok(env.GH_TOKEN);
+  const upload = Buffer.isBuffer(data);
+  const headers = {Authorization: 'Bearer ' + env.GH_TOKEN, Accept: 'application/vnd.github+json'};
+  if (data) headers['Content-Type'] = upload ? 'application/octet-stream' : 'application/json';
+  const raw = await request((upload ? uploads : api) + path, {
+    method, headers, body: upload ? data : JSON.stringify(data)
+  }, missing);
+  return raw && JSON.parse(raw);
+}
+
+async function latest() {
+  const meta = JSON.parse(await request(registry, {headers: {'Cache-Control': 'no-cache'}}));
+  assert.equal(meta.name, '@typehelm/cli');
+  assert.equal(typeof meta.version, 'string');
+  return meta;
+}
+
+export function verifyArchive(meta, archive, version, commit) {
+  assert.match(version, stable);
+  assert.match(commit, sha);
+  assert.equal(meta.version, version, 'npm latest changed');
+  if (meta.gitHead) assert.equal(meta.gitHead, commit, 'npm gitHead differs');
+  assert.equal(meta.dist.integrity, 'sha512-' + createHash('sha512').update(archive).digest('base64'));
+  return hash(archive);
+}
+
+async function download(meta, version, commit) {
+  assert.match(version, stable);
+  const url = 'https://registry.npmjs.org/@typehelm/cli/-/cli-' + version + '.tgz';
+  assert.equal(meta.dist.tarball, url);
+  const bytes = await request(url);
+  return {bytes, digest: verifyArchive(meta, bytes, version, commit)};
+}
+
+function checkSource(version, dir) {
+  const pkg = JSON.parse(read(join(dir, 'package.json')));
+  assert.equal(pkg.name, '@typehelm/cli');
+  assert.equal(pkg.version, version, 'Push the matching release commit to main first');
+  assert.ok(!pkg.private && pkg.publishConfig.access === 'public');
+  assert.equal(pkg.publishConfig.tag ?? 'latest', 'latest');
+  assert.equal(pkg.packageManager, 'pnpm@11.9.0');
+}
+
+async function check() {
+  const {version} = await latest();
+  if (!stable.test(version)) return console.log('Skipping a prerelease or unsupported version.');
+  const previous = await github('/releases/latest');
+  const tag = 'v' + version;
+  let commit = env.GITHUB_SHA;
+  if (!newer(version, previous.tag_name)) {
+    if (env.REHEARSAL !== 'true' || tag !== previous.tag_name)
+      return console.log('No new stable release. GitHub is at ' + previous.tag_name);
+    commit = (await github('/commits/' + tag)).sha;
+  } else {
+    checkSource(version, '.');
+  }
+  assert.match(commit, sha);
+  output('version', version);
+  output('commit', commit);
+  console.log('Checking ' + tag + ' at ' + commit);
+}
+
+async function compare() {
+  const {VERSION: version, COMMIT: commit} = env;
+  assert.match(version, stable);
+  checkSource(version, 'candidate');
+  const {bytes, digest} = await download(await latest(), version, commit);
+  const local = readFileSync(join(env.RUNNER_TEMP, 'check', filename(version)));
+  assert.ok(local.equals(bytes), 'The rebuilt archive differs from npm. Refusing to release.');
+  console.log('Rebuilt archive matches npm byte for byte. SHA-256 ' + digest);
+  output('digest', digest);
+}
+
+export function portable() {
+  const file = name => read(join('playground', name));
+  const html = file('index.html')
+    .replace('<link rel="stylesheet" href="style.css">', () => '<style>' + file('style.css') + '</style>')
+    .replace(/<script src="(runs|app)\.js"><\/script>/g, (_, name) => '<script>' + file(name + '.js') + '</script>');
+  assert.ok(html.includes('<style>') && !html.includes('<script src=') && html.includes('const playground = '));
+  return Buffer.from(html);
+}
+
+async function guard(version, commit) {
+  assert.equal((await github('/git/ref/heads/main')).object.sha, commit, 'main advanced');
+  assert.ok(newer(version, (await github('/releases/latest')).tag_name), 'Already released or rolled back');
+  const ref = await github('/git/ref/tags/v' + version, 'GET', undefined, true);
+  if (ref) assert.equal((await github('/commits/v' + version)).sha, commit, 'Tag points elsewhere');
+}
+
+export async function publish() {
+  const {VERSION: v, GITHUB_SHA: commit, DIGEST: digest} = env;
+  assert.equal(env.GITHUB_REPOSITORY, repo);
+  assert.equal(env.GITHUB_REF, 'refs/heads/main');
+  assert.match(commit, sha);
+  assert.match(v, stable);
+  assert.match(digest, /^[a-f0-9]{64}$/);
+  checkSource(v, '.');
+  await guard(v, commit);
+  const archive = await download(await latest(), v, commit);
+  assert.equal(archive.digest, digest, 'Package changed after verification');
+  const name = filename(v);
+  const files = new Map([
+    [name, archive.bytes],
+    [name + '.sha256', Buffer.from(digest + '  ' + name + '\n')],
+    ['TypeHelm.html', portable()]
+  ]);
+  const tag = 'v' + v;
+  const title = 'TypeHelm ' + v;
+  const body = [
+    '[Read the changelog](https://github.com/' + repo + '/blob/' + tag + '/CHANGELOG.md) · ' +
+      '[View on npm](https://www.npmjs.com/package/@typehelm/cli/v/' + v + ')',
+    'Install this version with `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@' + v + '`.',
+    'The archive matches the package rebuilt from commit ' + commit + '. Download TypeHelm.html to try the examples offline.',
+    'SHA-256 for ' + name + '\n\n    ' + digest
+  ].join('\n\n');
+  // Resume only a draft created by this workflow for these exact bytes.
+  const existing = (await github('/releases?per_page=100')).filter(r => r.tag_name === tag);
+  assert.ok(existing.length <= 1);
+  const draft = existing[0] ?? await github('/releases', 'POST', {
+    tag_name: tag, target_commitish: commit, name: title, body, draft: true, prerelease: false
+  });
+  assert.ok(draft.draft && !draft.prerelease && draft.author.login === 'github-actions[bot]' &&
+    draft.target_commitish === commit && draft.body === body && draft.name === title && draft.tag_name === tag,
+    'Conflicting release or draft, review it manually');
+  assert.ok(Number.isSafeInteger(draft.id));
+  const path = '/releases/' + draft.id;
+  for (const [file, data] of files) {
+    const asset = draft.assets.find(a => a.name === file) ??
+      await github(path + '/assets?name=' + encodeURIComponent(file), 'POST', data);
+    assert.equal(asset.state, 'uploaded');
+    assert.equal(asset.digest, 'sha256:' + hash(data));
+  }
+  const fresh = await github(path);
+  assert.ok(fresh.draft && fresh.body === body && fresh.target_commitish === commit && fresh.tag_name === tag);
+  assert.equal(fresh.assets.length, files.size);
+  for (const [file, data] of files)
+    assert.equal(fresh.assets.find(a => a.name === file)?.digest, 'sha256:' + hash(data));
+  await guard(v, commit);
+  verifyArchive(await latest(), archive.bytes, v, commit);
+  const release = await github(path, 'PATCH', {draft: false, prerelease: false, make_latest: 'true'});
+  assert.ok(!release.draft && release.tag_name === tag);
+  assert.equal((await github('/commits/' + tag)).sha, commit);
+  console.log('Published ' + tag);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const command = process.argv[2];
+  assert.ok(['check', 'compare', 'publish'].includes(command));
+  await ({check, compare, publish})[command]();
+}

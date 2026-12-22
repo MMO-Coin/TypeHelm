@@ -1,0 +1,100 @@
+name: Release from npm
+
+on:
+  schedule:
+    - cron: "3,13,23,33,43,53 * * * *"
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Rebuild and verify without publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typehelm-npm-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.repository == 'MMO-Coin/TypeHelm' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    outputs:
+      version: ${{ steps.probe.outputs.version }}
+      commit: ${{ steps.probe.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - id: probe
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REHEARSAL: ${{ inputs.rehearsal || false }}
+        run: node .github/npm-release.mjs check
+
+  verify:
+    needs: check
+    if: needs.check.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    outputs:
+      digest: ${{ steps.compare.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+          path: automation
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.check.outputs.commit }}
+          path: candidate
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - name: Rebuild the committed package and check the dependency lock
+        working-directory: candidate
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          node --test ../automation/.github/npm-release.test.mjs
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund pnpm@11.9.0
+          export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
+          node scripts/release-check.ts "$VERSION" --candidate --out "$RUNNER_TEMP/check"
+      - id: compare
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+        run: node automation/.github/npm-release.mjs compare
+
+  publish:
+    needs: [check, verify]
+    if: >-
+      github.ref == 'refs/heads/main' && github.event.repository.private == false &&
+      !inputs.rehearsal && needs.check.outputs.commit == github.sha && needs.verify.outputs.digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            playground
+      - name: Publish the verified npm archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: node .github/npm-release.mjs publish
