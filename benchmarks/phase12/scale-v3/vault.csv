@@ -1,0 +1,17 @@
+profile,layout,mode,accepted,underflow,invalid_input,elf_bytes,mean_accepted_cu
+checked,tagged,standalone,230,538,5,1792,58
+checked,tagged,balanced,230,538,5,15728,62
+checked,tagged,preferred,230,538,5,15728,60
+checked,tagged,small,230,538,5,15256,63
+checked,raw,standalone,230,538,4,1248,47
+checked,raw,balanced,230,538,4,14736,52
+checked,raw,preferred,230,538,4,14760,49
+checked,raw,small,230,538,4,14624,52
+compact,tagged,standalone,230,538,5,1032,58
+compact,tagged,balanced,230,538,5,9176,62
+compact,tagged,preferred,230,538,5,9176,60
+compact,tagged,small,230,538,5,8704,63
+compact,raw,standalone,230,538,4,688,47
+compact,raw,balanced,230,538,4,8392,52
+compact,raw,preferred,230,538,4,8416,49
+compact,raw,small,230,538,4,8280,52

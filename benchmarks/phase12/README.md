@@ -1,15 +1,19 @@
 # SBPF v3 comparison
 
-The [Phase 37 results](entry-v3/README.md) cover vault coverage and small
-signed programs. With raw input and compact errors, the [combined
-build](entry-v3/combined.csv) fits in 8,312 bytes and uses 49 CU for vault
-coverage. On both samples it averaged fewer CU than Rootbit for all 14
-operations on success and rejection. The [paired replay](entry-v3/paired.csv)
-also shows where individual calls cost more. The new entry optimization
-requires a fresh VM with a zeroed `r0`. It is off by default.
+The [Phase 38 results](scale-v3/README.md) cover receipt claims, liquidity
+withdrawals and small signed programs. With raw input and compact errors,
+the [balanced build](scale-v3/raw.csv) used fewer compute units than Rootbit
+on all 40,000 successful claims and withdrawals in the two samples.
 
-[Phase 36](fold-v3/README.md) remains available for runtimes without that
-guarantee and for smaller signed binaries.
+The [combined build](scale-v3/combined.csv) fits in 8,304 bytes and runs
+vault coverage in 49 CU. It averaged fewer CU than Rootbit on all 14
+operations for both success and rejection in both samples. The
+[paired replay](scale-v3/paired.csv) records 4,589 individual calls
+where Rootbit used less compute.
+
+[Phase 37](entry-v3/README.md) provides the previous baseline. Both
+profiles require a VM that starts with a zeroed `r0` and are off by
+default. Use [Phase 36](fold-v3/README.md) on other runtimes.
 
 ## Earlier builds
 
