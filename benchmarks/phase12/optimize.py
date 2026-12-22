@@ -45,11 +45,12 @@ def options():
     group.add_argument("--guard-v3", action="store_true", help="batch token checks and validate the first signer before the tag")
     group.add_argument("--blend-v3", action="store_true", help="share output tails and defer initialization checks until an owner mismatch")
     group.add_argument("--tune-v3", action="store_true", help="tune shared division, input sums and key comparisons")
+    group.add_argument("--entry-v3", action="store_true", help="use the fresh VM entry profile with zero-initialized r0")
     group.add_argument("--fold-v3", action="store_true", help="fold redundant unsigned guards and shorten CPI pointer setup")
     args = parser.parse_args()
     flags = FLAGS
-    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3, args.trim_v3, args.guard_v3, args.blend_v3, args.tune_v3, args.fold_v3)):
-        for feature in ("fast", "math", "native", "direct", "flow", "finance", "fusion", "dispatch", "decode", "reduce", "abi", "fixed", "pool", "div", "claim", "ops", "settle", "pack", "trim", "guard", "blend", "tune", "fold"):
+    if any((args.fast_v3, args.math_v3, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3, args.trim_v3, args.guard_v3, args.blend_v3, args.tune_v3, args.fold_v3, args.entry_v3)):
+        for feature in ("fast", "math", "native", "direct", "flow", "finance", "fusion", "dispatch", "decode", "reduce", "abi", "fixed", "pool", "div", "claim", "ops", "settle", "pack", "trim", "guard", "blend", "tune", "fold", "entry"):
             flags = {name: text + f"\nconst SBPF_V3_{feature.upper()} = true;" for name, text in flags.items()}
             if feature == "guard":
                 flags = {name: text + "\nconst SBPF_V3_SIGNER_FIRST = true;" for name, text in flags.items()}

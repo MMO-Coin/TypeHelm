@@ -13,7 +13,8 @@ const id = JSON.parse(readFileSync("demo/typehelm.json", "utf8")).programs.rewar
 const checked = "\nconst OPTIMIZE_CU = true;\n";
 const math = process.argv.includes("--math-v3");
 const fast = process.argv.includes("--fast-v3");
-const fold = process.argv.includes("--fold-v3");
+const entry = process.argv.includes("--entry-v3");
+const fold = entry || process.argv.includes("--fold-v3");
 const tune = fold || process.argv.includes("--tune-v3");
 const blend = tune || process.argv.includes("--blend-v3");
 const guard = blend || process.argv.includes("--guard-v3");
@@ -38,7 +39,8 @@ assert(
   [
     fast,
     math,
-    fold,
+    entry,
+    process.argv.includes("--fold-v3"),
     process.argv.includes("--tune-v3"),
     process.argv.includes("--blend-v3"),
     process.argv.includes("--guard-v3"),
@@ -85,7 +87,8 @@ const backend =
   (guard ? "const SBPF_V3_GUARD = true;\nconst SBPF_V3_SIGNER_FIRST = true;\n" : "") +
   (blend ? "const SBPF_V3_BLEND = true;\n" : "") +
   (tune ? "const SBPF_V3_TUNE = true;\n" : "") +
-  (fold ? "const SBPF_V3_FOLD = true;\n" : "");
+  (fold ? "const SBPF_V3_FOLD = true;\n" : "") +
+  (entry ? "const SBPF_V3_ENTRY = true;\n" : "");
 const flags = ["", checked + backend, checked + "const COMPACT_ERRORS = true;\n" + backend];
 let failures = 0;
 try {

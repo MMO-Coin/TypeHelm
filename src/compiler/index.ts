@@ -245,7 +245,7 @@ export function build(
   const gen = built.gen;
   let native: NativeReport | undefined;
   if (sbpf === "v3" && gen.model.constants.get("SBPF_V3_NATIVE")?.value === true) {
-    const { binary, report } = nativeV3(readFileSync(soPath));
+    const { binary, report } = nativeV3(readFileSync(soPath), !!direct && "entry" in direct && direct.entry === true);
     if (report.status === "optimized") writeFileSync(soPath, binary);
     native = report;
   }

@@ -66,7 +66,7 @@ function layout(elf: Buffer) {
   return { start, size, sh, text, names, ph };
 }
 
-export function nativeV3(elf: Buffer): { binary: Buffer; report: NativeReport } {
+export function nativeV3(elf: Buffer, directEntry = false): { binary: Buffer; report: NativeReport } {
   const fallback = (reason: string) => ({ binary: elf, report: { status: "fallback" as const, reason } });
   const format = layout(elf);
   if (!format) return fallback("unsupported ELF layout");
@@ -75,7 +75,7 @@ export function nativeV3(elf: Buffer): { binary: Buffer; report: NativeReport } 
   const code = decode(original);
   if (!code) return fallback("unsupported instruction or control flow");
   const counts: Counts = { coalesced: 0, fused: 0, narrowed: 0, forwarded: 0, thunks: 0 };
-  const result = encode(optimize(code, counts));
+  const result = encode(optimize(code, counts, directEntry));
   if (!result || result.length > size || !decode(result)) return fallback("unsupported branch layout");
   const saved = size - result.length;
   const report = { ...counts, inputSlots: size / 8, outputSlots: result.length / 8 };

@@ -7,7 +7,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { executable } from "../../src/compiler/sbpf/executable.js";
 import { decode as decodeText, IMM, type Instruction } from "../../src/compiler/sbpf/isa.js";
-import { reuseSum, simplifyGuards } from "../../src/compiler/sbpf/operations.js";
+import { reuseSum, simplifyGuards, preserveEntryZero } from "../../src/compiler/sbpf/operations.js";
 import { build } from "../../src/compiler/index.js";
 import { acct, BN, customError, expectOk, fundedSigner, ix, type Meta, pda, send, SYSTEM_PROGRAM, TOKEN_2022, TOKEN_PROGRAM } from "../harness.js";
 
@@ -36,6 +36,8 @@ const tight = blend + "const SBPF_V3_SMALL=true;\n";
 const tune = blend + "const SBPF_V3_TUNE=true;\n";
 const lite = tune + "const SBPF_V3_SMALL=true;\n";
 const fold = tune + "const SBPF_V3_FOLD=true;\n";
+const entryProfile = fold + "const SBPF_V3_ENTRY=true;\n";
+const entrySmall = entryProfile + "const SBPF_V3_SMALL=true;\n";
 const foldedSmall = fold + "const SBPF_V3_SMALL=true;\n";
 const raw = abi + "const SBPF_V3_RAW=true;\n";
 const compact = "\nconst SBPF_V3_NATIVE=true;\nconst COMPACT_ERRORS=true;\n";
@@ -43,6 +45,39 @@ const max = (1n << 64n) - 1n;
 
 describe("direct flow guard folding", () => {
   const ins = (op: number, dst = 0, src = 0, imm = 0, target?: number): Instruction => ({ op, dst, src, imm, off: 0, target });
+  it("preserves entry zero while keeping the selector live on other arms", () => {
+    const code = [
+      ins(0x79, 0, 1),
+      ins(0x55, 0, 0, 10, 4),
+      ins(IMM, 0),
+      ins(0x95),
+      ins(0x25, 0, 0, 12, 7),
+      ins(IMM, 0),
+      ins(0x95),
+      ins(IMM, 0, 0, 1),
+      ins(0x95),
+    ];
+    preserveEntryZero(code);
+    expect(code).toHaveLength(8);
+    expect(code[0].dst).not.toBe(0);
+    expect(code[1].dst).toBe(code[0].dst);
+    expect(code[3].dst).toBe(code[0].dst);
+    expect(code[1].target).toBe(3);
+    expect(code[3].target).toBe(6);
+    expect(code[2].op).toBe(0x95);
+  });
+  it("keeps the explicit zero at calls, joins and nonzero returns", () => {
+    for (const code of [
+      [ins(0x85), ins(IMM, 0), ins(0x95)],
+      [ins(0x15, 1, 0, 0, 2), ins(IMM, 0, 0, 3), ins(IMM, 0), ins(0x95)],
+      [ins(IMM, 0, 0, 42), ins(0x95)],
+      [ins(0x55, 0, 0, 2, 4), ins(0x55, 0, 0, 1, 4), ins(IMM, 0), ins(0x95), ins(0x7b, 1, 0), ins(IMM, 0), ins(0x95)],
+    ]) {
+      const before = structuredClone(code);
+      preserveEntryZero(code);
+      expect(code).toEqual(before);
+    }
+  });
   it("drops an impossible underflow only on the guarded path", () => {
     const make = () => [ins(0x3d, 1, 2, 0, 4), ins(0xbf, 0, 2), ins(0xad, 0, 1), ins(0x1f, 0, 1), ins(0x95)];
     const code = make();
@@ -249,24 +284,32 @@ describe("direct v3 account and transfer lowering", () => {
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
     ...(llvm ? ["\nconst SBPF_V3_DIRECT=true;\n"] : []),
   ]) {
     const mode = flags.startsWith(guard)
-      ? (flags.startsWith(foldedSmall)
-          ? "folded-small"
-          : flags.startsWith(fold)
-            ? "fold"
-            : flags.startsWith(lite)
-              ? "lite"
-              : flags.startsWith(tune)
-                ? "tune"
-                : flags.startsWith(tight)
-                  ? "tight"
-                  : flags.startsWith(blend)
-                    ? "blend"
-                    : flags.startsWith(short)
-                      ? "short"
-                      : "guarded") + (flags.endsWith(compact) ? " compact" : "")
+      ? (flags.startsWith(entrySmall)
+          ? "entry-small"
+          : flags.startsWith(entryProfile)
+            ? "entry"
+            : flags.startsWith(foldedSmall)
+              ? "folded-small"
+              : flags.startsWith(fold)
+                ? "fold"
+                : flags.startsWith(lite)
+                  ? "lite"
+                  : flags.startsWith(tune)
+                    ? "tune"
+                    : flags.startsWith(tight)
+                      ? "tight"
+                      : flags.startsWith(blend)
+                        ? "blend"
+                        : flags.startsWith(short)
+                          ? "short"
+                          : "guarded") + (flags.endsWith(compact) ? " compact" : "")
       : flags.startsWith(trim)
         ? flags.endsWith(compact)
           ? "trimmed compact"
@@ -380,48 +423,87 @@ describe("direct v3 account and transfer lowering", () => {
     });
   }
 
-  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, tune, lite, fold, foldedSmall])(
-    "checks every token owner and extension before reading amounts, profile %#",
-    async (flags) => {
-      const d = await deploy(
-        `import {type TokenAccount,type u64} from "typesol";
+  it.each([
+    flow,
+    finance,
+    fusion,
+    dispatch,
+    decode,
+    reduce,
+    abi,
+    fixed,
+    pool,
+    div,
+    claim,
+    ops,
+    settle,
+    pack,
+    trim,
+    tune,
+    lite,
+    fold,
+    foldedSmall,
+    entryProfile,
+    entrySmall,
+  ])("checks every token owner and extension before reading amounts, profile %#", async (flags) => {
+    const d = await deploy(
+      `import {type TokenAccount,type u64} from "typesol";
 export function total(a:TokenAccount,b:TokenAccount):u64 {return a.amount+b.amount;}`,
-        flags + compact,
-      );
-      const { svm, payer, set } = d;
-      const x = await key(),
-        y = await key();
-      const token = (address: Address, owner: Address, size = 165, ext = 2, state = 1) => {
-        const data = Buffer.alloc(size);
-        data.writeBigUInt64LE(9n, 64);
-        data[108] = state;
-        if (size > 165) data[165] = ext;
-        set(address, data, owner);
-      };
-      const run = (other = y) => send(svm, payer, [ix(d, "total", {}, [{ address: x }, { address: other }])]);
-      token(x, TOKEN_2022, 170);
-      token(y, TOKEN_2022);
-      for (const tx of [await run(), await run(x)]) {
-        expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(18n);
-      }
-      for (const owner of [TOKEN_PROGRAM, TOKEN_2022]) {
-        token(x, owner);
-        token(y, owner, 165, 2, 0);
-        expect(customError(await run())).toBe(3003);
-        token(y, owner, 355);
-        expect(customError(await run())).toBe(3003);
-        token(y, owner, 166, 1);
-        expect(customError(await run())).toBe(3003);
-        token(y, d.programId);
-        expect(customError(await run())).toBe(3007);
-      }
-    },
-  );
-  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, tune, lite, fold, foldedSmall])(
-    "checks canonical PDA seeds, signs a token transfer and reads the updated amount, profile %#",
-    async (flags) => {
-      const d = await deploy(
-        `import {type Signer,type Mut,type AccountInfo,type TokenAccount,type TokenProgram,type u64,findProgramAddressBump,programId,requirePda,require} from "typehelm";
+      flags + compact,
+    );
+    const { svm, payer, set } = d;
+    const x = await key(),
+      y = await key();
+    const token = (address: Address, owner: Address, size = 165, ext = 2, state = 1) => {
+      const data = Buffer.alloc(size);
+      data.writeBigUInt64LE(9n, 64);
+      data[108] = state;
+      if (size > 165) data[165] = ext;
+      set(address, data, owner);
+    };
+    const run = (other = y) => send(svm, payer, [ix(d, "total", {}, [{ address: x }, { address: other }])]);
+    token(x, TOKEN_2022, 170);
+    token(y, TOKEN_2022);
+    for (const tx of [await run(), await run(x)]) {
+      expect(Buffer.from(expectOk(tx).returnData().data()).readBigUInt64LE()).toBe(18n);
+    }
+    for (const owner of [TOKEN_PROGRAM, TOKEN_2022]) {
+      token(x, owner);
+      token(y, owner, 165, 2, 0);
+      expect(customError(await run())).toBe(3003);
+      token(y, owner, 355);
+      expect(customError(await run())).toBe(3003);
+      token(y, owner, 166, 1);
+      expect(customError(await run())).toBe(3003);
+      token(y, d.programId);
+      expect(customError(await run())).toBe(3007);
+    }
+  });
+  it.each([
+    flow,
+    finance,
+    fusion,
+    dispatch,
+    decode,
+    reduce,
+    abi,
+    fixed,
+    pool,
+    div,
+    claim,
+    ops,
+    settle,
+    pack,
+    trim,
+    tune,
+    lite,
+    fold,
+    foldedSmall,
+    entryProfile,
+    entrySmall,
+  ])("checks canonical PDA seeds, signs a token transfer and reads the updated amount, profile %#", async (flags) => {
+    const d = await deploy(
+      `import {type Signer,type Mut,type AccountInfo,type TokenAccount,type TokenProgram,type u64,findProgramAddressBump,programId,requirePda,require} from "typehelm";
 export function payout(owner:Signer,vault:AccountInfo,src:Mut<TokenAccount>,dest:Mut<TokenAccount>,spl:TokenProgram,n:u64):u64{
  const bump=findProgramAddressBump(["escrow",owner.key],programId());
  requirePda(vault,["escrow",owner.key],bump);
@@ -429,58 +511,57 @@ export function payout(owner:Signer,vault:AccountInfo,src:Mut<TokenAccount>,dest
  spl.transfer(src,dest,vault,n,["escrow",owner.key,bump]);
  return dest.amount;
 }`,
-        flags + compact,
-      );
-      const { svm, payer, set, programId } = d;
-      const owner = await fundedSigner(svm),
-        src = await key(),
-        dest = await key(),
-        mint = await key();
-      const [vault] = await pda(programId, ["escrow", owner.address]);
-      set(vault, Buffer.alloc(0));
-      const enc = getAddressEncoder();
-      for (const [address, auth] of [
-        [src, vault],
-        [dest, owner.address],
-      ]) {
-        const data = Buffer.alloc(165);
-        data.set(enc.encode(mint));
-        data.set(enc.encode(auth), 32);
-        data.writeBigUInt64LE(10n, 64);
-        data[108] = 1;
-        set(address, data, TOKEN_PROGRAM);
-      }
-      const run = (address = vault) =>
-        send(svm, payer, [
-          ix(d, "payout", { n: new BN(3) }, [
-            { address: owner.address, signer: owner },
-            { address },
-            { address: src, writable: true },
-            { address: dest, writable: true },
-            { address: TOKEN_PROGRAM },
-          ]),
-        ]);
-      expect(customError(await run(payer.address))).toBe(2006);
-      if (flags === lite || flags === tune || flags === fold || flags === foldedSmall) {
-        // Check each byte of both operands. The last word uses subtraction
-        // in the small comparator, including when only its top bit differs.
-        for (const address of [src, dest]) {
-          const original = Buffer.from(acct(svm, address).data);
-          for (let i = 0; i < 64; i++) {
-            const changed = Buffer.from(original);
-            changed[i] ^= 0x80;
-            set(address, changed, TOKEN_PROGRAM);
-            expect(customError(await run())).toBe(6000);
-            expect(Buffer.from(acct(svm, address).data)).toEqual(changed);
-          }
-          set(address, original, TOKEN_PROGRAM);
+      flags + compact,
+    );
+    const { svm, payer, set, programId } = d;
+    const owner = await fundedSigner(svm),
+      src = await key(),
+      dest = await key(),
+      mint = await key();
+    const [vault] = await pda(programId, ["escrow", owner.address]);
+    set(vault, Buffer.alloc(0));
+    const enc = getAddressEncoder();
+    for (const [address, auth] of [
+      [src, vault],
+      [dest, owner.address],
+    ]) {
+      const data = Buffer.alloc(165);
+      data.set(enc.encode(mint));
+      data.set(enc.encode(auth), 32);
+      data.writeBigUInt64LE(10n, 64);
+      data[108] = 1;
+      set(address, data, TOKEN_PROGRAM);
+    }
+    const run = (address = vault) =>
+      send(svm, payer, [
+        ix(d, "payout", { n: new BN(3) }, [
+          { address: owner.address, signer: owner },
+          { address },
+          { address: src, writable: true },
+          { address: dest, writable: true },
+          { address: TOKEN_PROGRAM },
+        ]),
+      ]);
+    expect(customError(await run(payer.address))).toBe(2006);
+    if (flags === lite || flags === tune || flags === fold || flags === foldedSmall || flags === entrySmall || flags === entryProfile) {
+      // Check each byte of both operands. The last word uses subtraction
+      // in the small comparator, including when only its top bit differs.
+      for (const address of [src, dest]) {
+        const original = Buffer.from(acct(svm, address).data);
+        for (let i = 0; i < 64; i++) {
+          const changed = Buffer.from(original);
+          changed[i] ^= 0x80;
+          set(address, changed, TOKEN_PROGRAM);
+          expect(customError(await run())).toBe(6000);
+          expect(Buffer.from(acct(svm, address).data)).toEqual(changed);
         }
+        set(address, original, TOKEN_PROGRAM);
       }
-      const tx = expectOk(await run());
-      expect(Buffer.from(tx.returnData().data()).readBigUInt64LE()).toBe(13n);
-      expect(Buffer.from(acct(svm, src).data).readBigUInt64LE(64)).toBe(7n);
-    },
-  );
+    }
+    const tx = expectOk(await run());
+    expect(Buffer.from(tx.returnData().data()).readBigUInt64LE()).toBe(13n);
+    expect(Buffer.from(acct(svm, src).data).readBigUInt64LE(64)).toBe(7n);
+  });
   it("keeps branch facts local and checks both boundaries of u64 arithmetic", async () => {
     const d = await deploy(
       cell +
@@ -585,6 +666,10 @@ describe("direct v3 financial arithmetic", () => {
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ]) {
     it(
       "matches BigInt for high words, quotient correction, ties and ceiling carries " +
@@ -732,6 +817,10 @@ export function run(x:u64,y:u64):u64{
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ])("refreshes transfer accounts and amounts, profile %#", async (flags) => {
     const d = await deploy(
       cell +
@@ -828,6 +917,10 @@ describe("direct v3 register promotion and fused math", () => {
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ])("keeps live locals across branches, squares, and ratios, profile %#", async (flags) => {
     const d = await deploy(
       `import { type u64, mulDiv, mulDivCeil } from "typesol";
@@ -895,6 +988,10 @@ export function calc(x:u64,y:u64,d:u64):u64 {
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ])("validates every record when a fixed stride fails or an account repeats, profile %#", async (flags) => {
     const d = await deploy(
       `import {type Mut,type TokenAccount,type u64} from "typehelm";
@@ -967,6 +1064,10 @@ describe("packed token validation", () => {
     [fold, true],
     [foldedSmall, false],
     [foldedSmall, true],
+    [entryProfile, false],
+    [entryProfile, true],
+    [entrySmall, false],
+    [entrySmall, true],
   ] as const)("resumes at the correct token on the general walk, profile %#", async (profile, legacy) => {
     const d = await deploy(
       `import {type AccountInfo,type Mut,type TokenAccount,type u64} from "typehelm";
@@ -1053,6 +1154,10 @@ describe("bounded v3 dispatch", () => {
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ])("preserves first-match order, joins and exact division, profile %#", async (flags) => {
     const d = await deploy(
       `import {type u64,require,mulDiv} from "typesol";
@@ -1136,41 +1241,62 @@ export function twice(from:Mut<Signer>,to:Mut<AccountInfo>,system:SystemProgram,
     expect(balance() - before).toBe(11n);
   });
 });
-describe.each([decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, guard, signerFirst, short, blend, tight, tune, lite, fold, foldedSmall])(
-  "direct loader inputs, profile %#",
-  (profile) => {
-    it.each([false, true])("keeps error precedence and checks extra records, simulated zero r2 %s", async (legacy) => {
-      const d = await deploy(payment + "\nconst MAX_ACCOUNTS=32n;\n", profile, "direct", legacy);
-      const { svm, payer } = d;
-      const from = await fundedSigner(svm),
-        to = await fundedSigner(svm),
-        state = await key();
-      const sender = { address: from.address, signer: from, writable: true };
-      const keys = [sender, { address: to.address, writable: true }, { address: state, writable: true }, { address: SYSTEM_PROGRAM }];
-      const unsigned = [{ address: from.address, writable: true }, ...keys.slice(1)];
-      const valid = ix(d, "pay", { n: new BN(7) }, keys);
-      const data = Uint8Array.from(valid.data!);
-      const wrong = data.slice();
-      wrong[0] ^= 1;
-      const run = (metas: Meta[], bytes = data) => send(svm, payer, [{ ...ix(d, "pay", { n: new BN(7) }, metas), data: bytes }]);
-      d.set(state, bytes(5n));
-      const priority = profile.startsWith(signerFirst);
-      expect(customError(await run(unsigned, data.slice(0, 0)))).toBe(priority ? 3010 : 100);
-      expect(customError(await run(unsigned, wrong))).toBe(priority ? 3010 : 101);
-      expect(customError(await run(keys, wrong))).toBe(101);
-      expect(customError(await run([...unsigned, keys[3]], wrong))).toBe(101);
-      expect(customError(await run(unsigned.slice(0, 2)))).toBe(3005);
-      expect(customError(await run(unsigned, data.slice(0, -1)))).toBe(3010);
-      expect(customError(await run(keys, data.slice(0, -1)))).toBe(102);
-      expect(customError(await run([...unsigned, ...Array(29).fill(keys[3])], wrong))).toBe(5113);
-      expectOk(await run(keys));
-      expectOk(await run([...keys, keys[3]]));
-      expect(Buffer.from(acct(svm, state).data).readBigUInt64LE(8)).toBe(21n);
-    });
-    it.each([false, true])("writes only the selected outputs and keeps checked arithmetic, simulated zero r2 %s", async (legacy) => {
-      const d = await deploy(
-        cell +
-          `
+describe.each([
+  decode,
+  reduce,
+  abi,
+  fixed,
+  pool,
+  div,
+  claim,
+  ops,
+  settle,
+  pack,
+  trim,
+  guard,
+  signerFirst,
+  short,
+  blend,
+  tight,
+  tune,
+  lite,
+  fold,
+  foldedSmall,
+  entryProfile,
+  entrySmall,
+])("direct loader inputs, profile %#", (profile) => {
+  it.each([false, true])("keeps error precedence and checks extra records, simulated zero r2 %s", async (legacy) => {
+    const d = await deploy(payment + "\nconst MAX_ACCOUNTS=32n;\n", profile, "direct", legacy);
+    const { svm, payer } = d;
+    const from = await fundedSigner(svm),
+      to = await fundedSigner(svm),
+      state = await key();
+    const sender = { address: from.address, signer: from, writable: true };
+    const keys = [sender, { address: to.address, writable: true }, { address: state, writable: true }, { address: SYSTEM_PROGRAM }];
+    const unsigned = [{ address: from.address, writable: true }, ...keys.slice(1)];
+    const valid = ix(d, "pay", { n: new BN(7) }, keys);
+    const data = Uint8Array.from(valid.data!);
+    const wrong = data.slice();
+    wrong[0] ^= 1;
+    const run = (metas: Meta[], bytes = data) => send(svm, payer, [{ ...ix(d, "pay", { n: new BN(7) }, metas), data: bytes }]);
+    d.set(state, bytes(5n));
+    const priority = profile.startsWith(signerFirst);
+    expect(customError(await run(unsigned, data.slice(0, 0)))).toBe(priority ? 3010 : 100);
+    expect(customError(await run(unsigned, wrong))).toBe(priority ? 3010 : 101);
+    expect(customError(await run(keys, wrong))).toBe(101);
+    expect(customError(await run([...unsigned, keys[3]], wrong))).toBe(101);
+    expect(customError(await run(unsigned.slice(0, 2)))).toBe(3005);
+    expect(customError(await run(unsigned, data.slice(0, -1)))).toBe(3010);
+    expect(customError(await run(keys, data.slice(0, -1)))).toBe(102);
+    expect(customError(await run([...unsigned, ...Array(29).fill(keys[3])], wrong))).toBe(5113);
+    expectOk(await run(keys));
+    expectOk(await run([...keys, keys[3]]));
+    expect(Buffer.from(acct(svm, state).data).readBigUInt64LE(8)).toBe(21n);
+  });
+  it.each([false, true])("writes only the selected outputs and keeps checked arithmetic, simulated zero r2 %s", async (legacy) => {
+    const d = await deploy(
+      cell +
+        `
 export function calc(s:Mut<Cell>,op:u64,x:u64):void{
  require(op<=6n,"op");
  let result=0n;
@@ -1183,25 +1309,24 @@ export function calc(s:Mut<Cell>,op:u64,x:u64):void{
  else{result=op+x;}
  s.value=result;
 }`,
-        profile,
-        "direct",
-        legacy,
-      );
-      const state = await key();
-      for (const n of [0n, 1n, max - 7n, max - 6n, max]) {
-        for (let op = 0; op <= 7; op++) {
-          d.set(state, bytes(42n));
-          const tx = await send(d.svm, d.payer, [ix(d, "calc", { op: new BN(op), x: new BN(n.toString()) }, [{ address: state, writable: true }])]);
-          const v = [n, 0n, 2n, n + 7n, n, n % 8n, n + 6n][op];
-          const err = op > 6 ? 6000 : v > max || (op === 1 && n === max) ? 5100 : 0;
-          if (err) expect(customError(tx)).toBe(err);
-          else expectOk(tx);
-          expect(Buffer.from(acct(d.svm, state).data).readBigUInt64LE(8)).toBe(err ? 42n : v);
-        }
+      profile,
+      "direct",
+      legacy,
+    );
+    const state = await key();
+    for (const n of [0n, 1n, max - 7n, max - 6n, max]) {
+      for (let op = 0; op <= 7; op++) {
+        d.set(state, bytes(42n));
+        const tx = await send(d.svm, d.payer, [ix(d, "calc", { op: new BN(op), x: new BN(n.toString()) }, [{ address: state, writable: true }])]);
+        const v = [n, 0n, 2n, n + 7n, n, n % 8n, n + 6n][op];
+        const err = op > 6 ? 6000 : v > max || (op === 1 && n === max) ? 5100 : 0;
+        if (err) expect(customError(tx)).toBe(err);
+        else expectOk(tx);
+        expect(Buffer.from(acct(d.svm, state).data).readBigUInt64LE(8)).toBe(err ? 42n : v);
       }
-    });
-  },
-);
+    }
+  });
+});
 
 describe("reduced v3 code", () => {
   it.each([
@@ -1241,6 +1366,10 @@ describe("reduced v3 code", () => {
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ])("rounds bounded rates and preserves the wide floor path, profile %#", async (flags) => {
     const d = await deploy(
       `import { type u64, require, mulDiv, mulDivCeil } from "typesol";
@@ -1322,6 +1451,8 @@ export function add(s:Mut<Cell>,n:u64):void {s.value+=n;}
     lite + compact + "const SBPF_V3_RAW=true;",
     fold + compact + "const SBPF_V3_RAW=true;",
     foldedSmall + compact + "const SBPF_V3_RAW=true;",
+    entryProfile + compact + "const SBPF_V3_RAW=true;",
+    entrySmall + compact + "const SBPF_V3_RAW=true;",
   ])("uses exact input and state sizes and validates the owner, profile %#", async (flags) => {
     const d = await deploy(calc, flags);
     expect(d.idl.instructions[0].discriminator).toEqual([]);
@@ -1351,7 +1482,7 @@ export function add(s:Mut<Cell>,n:u64):void {s.value+=n;}
     expect(current()).toBe(max);
   });
   it.each(
-    [pack, trim, small, guard, short, blend, tight, tune, lite, fold, foldedSmall].flatMap((profile) =>
+    [pack, trim, small, guard, short, blend, tight, tune, lite, fold, foldedSmall, entryProfile, entrySmall].flatMap((profile) =>
       ["", "3n", "4n", "1n", "14n", "10n", "99n"].map((hint) => ({ profile, hint })),
     ),
   )("keeps both guards and checked deductions with selector hint $hint, case %#", async ({ profile, hint }) => {
@@ -1624,6 +1755,10 @@ export function calc(x:u64,y:u64,z:u64):u64{
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ])("matches full-width receipt and remaining-share quotients, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
@@ -1675,6 +1810,10 @@ export function calc(x:u64,y:u64,z:u64):u64{
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ])("uses a positive share to prove supply and keeps the proof local, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
@@ -1725,6 +1864,10 @@ export function calc(x:u64,y:u64,z:u64):u64 {
     fold + compact,
     foldedSmall,
     foldedSmall + compact,
+    entryProfile,
+    entryProfile + compact,
+    entrySmall,
+    entrySmall + compact,
   ])("preserves ceiling overflow and zero errors outside a positive branch, profile %#", async (flags) => {
     const d = await deploy(
       prelude +

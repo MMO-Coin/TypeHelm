@@ -1,6 +1,6 @@
 import { powerShape } from "./power.js";
 import { ratios } from "./ratio.js";
-import { optimizeOperations, optimizeSettlement, reuseSum, simplifyGuards } from "./operations.js";
+import { optimizeOperations, optimizeSettlement, reuseSum, simplifyGuards, preserveEntryZero } from "./operations.js";
 import { promote } from "./promote.js";
 import { partition, type Arm } from "./dispatch.js";
 import ts from "typescript";
@@ -60,6 +60,7 @@ function lower(model: ProgramModel) {
   const blend = guard && model.constants.get("SBPF_V3_BLEND")?.value === true;
   const tune = blend && model.constants.get("SBPF_V3_TUNE")?.value === true;
   const fold = tune && model.constants.get("SBPF_V3_FOLD")?.value === true;
+  const entry = fold && model.constants.get("SBPF_V3_ENTRY")?.value === true;
   const comparisons: Instruction[] = [];
   const mintComparisons: Instruction[] = [];
   const mintSuffix: Instruction[] = [];
@@ -704,6 +705,36 @@ function lower(model: ProgramModel) {
         return false;
     }
   }
+  // Flatten a conjunction only when all terms are token-owner equality
+  // checks. Each pair compares two owners to the same authority key.
+  // A failed comparison still branches to the original require error.
+  const pairedOwners: Instruction[] = [];
+  function ownerPairs(node: ts.Expression) {
+    if (!entry || !small || ac.bias !== 8 || !ownerBias) return;
+    const terms: { token: AccountParam; key: AccountParam }[] = [];
+    function collect(e: ts.Expression): boolean {
+      if (ts.isParenthesizedExpression(e)) return collect(e.expression);
+      if (!ts.isBinaryExpression(e)) return false;
+      if (e.operatorToken.kind === K.AmpersandAmpersandToken) return collect(e.left) && collect(e.right);
+      if (e.operatorToken.kind !== K.EqualsEqualsEqualsToken || !ts.isPropertyAccessExpression(e.left) || !ts.isPropertyAccessExpression(e.right)) return false;
+      if (e.left.name.text !== "owner" || e.right.name.text !== "key") return false;
+      const x = field(e.left),
+        y = field(e.right);
+      if (x.p.kind.kind !== "token" || x.offset !== 120 || y.offset !== 8) return false;
+      terms.push({ token: x.p, key: y.p });
+      return true;
+    }
+    if (!collect(node) || terms.length < 4 || terms.length % 2 || terms.some((t, i) => i % 2 && t.key !== terms[i - 1].key)) return;
+    const edges: Instruction[] = [];
+    for (let i = 0; i < terms.length; i += 2) {
+      ac.record(terms[i].token, 1);
+      ac.record(terms[i].key, 2);
+      ac.record(terms[i + 1].token, 3);
+      pairedOwners.push(ins(CALL, 0, 1));
+      edges.push(ins(0x55, 0));
+    }
+    return edges;
+  }
   const checks = new Set<Instruction>();
   function call(n: ts.CallExpression) {
     check(!helper);
@@ -716,7 +747,7 @@ function lower(model: ProgramModel) {
       const def = model.errors.find((e) => e.msg === msg && e.name.startsWith("RequireFailed"));
       check(def && def.code >= 6000 && def.code <= 0x7fffffff);
       if (fusion && proven(args[0])) return;
-      for (const edge of condition(args[0])) {
+      for (const edge of ownerPairs(args[0]) ?? condition(args[0])) {
         checks.add(edge);
         fail(edge, def.code, `Error ${def.code} ${def.name}: ${msg} (${location(n)})`, true);
       }
@@ -1224,6 +1255,9 @@ function lower(model: ProgramModel) {
   if (tune && ac.rawOffset) reuseSum(a.code, bodyStart);
   if (settlement && !raw) optimizeSettlement(a.code, bodyStart);
   if (fold) simplifyGuards(a.code, bodyStart);
+  if (entry && ac.rawOffset) {
+    preserveEntryZero(a.code);
+  }
   for (const emit of serializers) emit();
   if (mintComparisons.length) {
     // Share the two key-to-mint adjustments across comparisons.
@@ -1231,9 +1265,10 @@ function lower(model: ProgramModel) {
     ptr(1, 1, 88 - ac.bias - ownerBias);
     ptr(2, 2, 88 - ac.bias);
   }
-  if (comparisons.length || mintComparisons.length || mintSuffix.length) {
+  if (comparisons.length || mintComparisons.length || mintSuffix.length || pairedOwners.length) {
     bind(...comparisons);
     const mismatch: Instruction[] = [];
+    let secondOwner = 0;
     for (let j = 0; j < 32; j += 8) {
       if (j === 8) bind(...mintSuffix);
       if (blend && j === 24) {
@@ -1243,13 +1278,30 @@ function lower(model: ProgramModel) {
         ins(0x79, 4, 2, 0, j);
         ins(0x1f, 0, 4);
       } else {
-        ins(0x79, 3, 1, 0, j + ownerBias);
-        ins(0x79, 4, 2, 0, j);
+        if (!j && pairedOwners.length) {
+          ins(0x79, 4, 2);
+          secondOwner = a.code.length;
+          ins(0x79, 3, 1, 0, ownerBias);
+        } else {
+          ins(0x79, 3, 1, 0, j + ownerBias);
+          ins(0x79, 4, 2, 0, j);
+        }
         mismatch.push(ins(0x5d, 3, 4));
       }
     }
     if (!blend) ins(IMM, 0);
     ins(EXIT);
+    if (pairedOwners.length) {
+      // End with word zero so a match can reuse the key word in r4
+      // and branch into the existing comparator for the other owner.
+      bind(...pairedOwners);
+      for (const j of [8, 16, 24, 0]) {
+        ins(0x79, 4, 2, 0, j);
+        ins(0x79, 0, 3, 0, j + ownerBias);
+        if (j) mismatch.push(ins(0x5d, 0, 4));
+        else ins(0x1d, 0, 4).target = secondOwner;
+      }
+    }
     bind(...mismatch);
     ins(IMM, 0, 0, 1);
     ins(EXIT);
@@ -1257,7 +1309,7 @@ function lower(model: ProgramModel) {
   math.finish();
   ac.finish();
   const binary = a.finish(trim, small || (blend && !!ac.rawOffset), blend && !!ac.rawOffset);
-  if (binary) return { binary, values, fractions, textOnly: settlement && !a.hasConstants() };
+  if (binary) return { binary, values, fractions, entry, textOnly: settlement && !a.hasConstants() };
 }
 
 // A chain of input checks often reloads the same argument at every

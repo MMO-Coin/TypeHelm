@@ -9,6 +9,28 @@ export interface Counts {
   thunks: number;
 }
 
+// A failed comparison cannot be taken a second time on a straight
+// fallthrough path if neither operand changed. Include register copies
+// in the proof and discard facts at every label, call or unconditional exit.
+function repeatedGuards(code: Instruction[], drop: Uint8Array) {
+  const labels = new Set(code.map((i) => i.target));
+  const regs = Array.from({ length: 11 }, (_, i) => i);
+  let next = regs.length;
+  const seen = new Set<string>();
+  for (const [p, i] of code.entries()) {
+    if (labels.has(p) || i.op === CALL || i.op === JA || i.op === EXIT) {
+      seen.clear();
+      for (let r = 0; r < regs.length; r++) regs[r] = next++;
+    }
+    if (jump(i.op) && i.op !== JA) {
+      const key = i.op + ":" + regs[i.dst] + ":" + (readsSrc(i.op) ? regs[i.src] : i.imm);
+      if (seen.has(key)) drop[p] = 1;
+      seen.add(key);
+    }
+    if (writes(i.op)) regs[i.dst] = i.op === MOV ? regs[i.src] : next++;
+  }
+}
+
 const bit = (r: number) => 1 << r;
 const inverse = new Map([
   [1, 5],
@@ -182,11 +204,20 @@ function compact(code: Instruction[], drop: Uint8Array): Instruction[] {
   return result;
 }
 
-export function optimize(code: Instruction[], counts: Counts): Instruction[] {
+export function optimize(code: Instruction[], counts: Counts, directEntry = false): Instruction[] {
   for (let round = 0; round < 4; round++) {
     const old = code.length;
     code = onePass(code, counts);
     if (code.length === old) break;
+  }
+  if (directEntry) {
+    const { after } = flow(code, true);
+    const drop = new Uint8Array(code.length);
+    repeatedGuards(code, drop);
+    for (const [p, i] of code.entries()) {
+      if ((i.op === MOV || i.op === IMM) && !(after[p] & bit(i.dst))) drop[p] = 1;
+    }
+    code = compact(code, drop);
   }
   return code;
 }

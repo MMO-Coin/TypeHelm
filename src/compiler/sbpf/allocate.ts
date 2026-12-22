@@ -8,7 +8,7 @@ export interface Flow {
 
 /** Calls are allocation barriers. Keep all caller registers at calls and all
  * possible result registers at returns. r6..r9 are restored by the VM. */
-export function flow(code: Instruction[]): Flow {
+export function flow(code: Instruction[], directEntry = false): Flow {
   const n = code.length,
     heads = new Uint8Array(n + 1),
     after = new Uint16Array(n);
@@ -16,6 +16,20 @@ export function flow(code: Instruction[]): Flow {
     uses = new Uint16Array(n),
     defs = new Uint16Array(n);
   const parents = new Map<number, number[]>();
+  // The direct emitter appends its helpers after the entry body. Mark
+  // only normal control flow from the entry. Calls have their own ABI.
+  const body = new Uint8Array(n);
+  if (directEntry) {
+    const todo = [0];
+    while (todo.length) {
+      const p = todo.pop()!;
+      if (body[p] || p >= n) continue;
+      body[p] = 1;
+      const i = code[p];
+      if (jump(i.op) && i.target !== undefined) todo.push(i.target);
+      if (i.op !== JA && i.op !== EXIT) todo.push(p + 1);
+    }
+  }
   heads[0] = heads[n] = 1;
   for (let p = 0; p < n; p++) {
     const i = code[p];
@@ -31,6 +45,11 @@ export function flow(code: Instruction[]): Flow {
     if (i.op === CALL || i.op === EXIT) heads[p] = 1;
     uses[p] = i.op === CALL ? ALL : i.op === EXIT ? 0x3f : (readsDst(i.op) ? 1 << i.dst : 0) | (readsSrc(i.op) ? 1 << i.src : 0);
     defs[p] = writes(i.op) ? 1 << i.dst : 0;
+    if (body[p] && i.op === EXIT) uses[p] = 1;
+    if (body[p] && i.op === CALL) {
+      uses[p] = i.src === 1 ? 0x1e : 0x3e;
+      defs[p] = 0x3f;
+    }
   }
   const pending = code.map((_, p) => p);
   while (pending.length) {

@@ -216,6 +216,54 @@ function plan(code: Instruction[], start: number, end: number, input: number, wi
   return { changes, saved };
 }
 
+// Fresh SBPF VMs initialize r0 to zero. Only the explicit entry profile
+// uses this property. Keep r0 intact through one straight-line return.
+// This runs on the acyclic raw body, before helpers and error exits.
+export function preserveEntryZero(code: Instruction[]) {
+  const end = code.findIndex((i) => i.op === EXIT);
+  if (end < 1 || code[end - 1].op !== IMM || code[end - 1].dst !== 0 || code[end - 1].imm !== 0) return;
+  const incoming = new Uint32Array(code.length);
+  const rename = new Set<number>();
+  const exits: number[] = [];
+  let used = 0;
+  for (const [p, i] of code.entries()) {
+    if (i.target !== undefined) {
+      if (i.target <= p || i.target <= end || i.target >= code.length) return;
+      incoming[i.target]++;
+      if (p < end) exits.push(i.target);
+    }
+    if (i.op !== JA && i.op !== EXIT && p + 1 < code.length) incoming[p + 1]++;
+    if (p >= end) continue;
+    if (i.op === CALL || i.op === JA) return;
+    if (readsDst(i.op) || writes(i.op)) used |= 1 << i.dst;
+    if (readsSrc(i.op)) used |= 1 << i.src;
+    rename.add(p);
+  }
+  // A selector can still be live on the other side of a branch. Follow
+  // just its single-predecessor uses. Never change an incoming join.
+  const { live } = liveRegisters(code, 0, false, true);
+  while (exits.length) {
+    const p = exits.pop()!;
+    used |= live[p];
+    if (!(live[p] & 1)) continue;
+    const i = code[p];
+    if (incoming[p] !== 1 || i.op === CALL || i.op === EXIT || (writes(i.op) && i.dst === 0)) return;
+    if (writes(i.op)) used |= 1 << i.dst;
+    rename.add(p);
+    if (i.target !== undefined) exits.push(i.target);
+    if (i.op !== JA && p + 1 < code.length) exits.push(p + 1);
+  }
+  const temp = [9, 8, 7, 6, 5, 4, 3, 2].find((r) => !(used & (1 << r)));
+  if (!temp) return;
+  for (const p of rename) {
+    const i = code[p];
+    if ((readsDst(i.op) || writes(i.op)) && i.dst === 0) i.dst = temp;
+    if (readsSrc(i.op) && i.src === 0) i.src = temp;
+  }
+  code.splice(end - 1, 1);
+  for (const i of code) if (i.target !== undefined) i.target--;
+}
+
 // Clean up copies and redundant unsigned guards after register allocation.
 // Only inspect adjacent fallthrough instructions. An incoming edge at
 // either use invalidates the proof, even if the edge itself is cold.
