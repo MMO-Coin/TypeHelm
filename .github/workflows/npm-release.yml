@@ -2,7 +2,8 @@ name: Release from npm
 
 on:
   schedule:
-    - cron: "3,13,23,33,43,53 * * * *"
+    # Keep a ten-minute cadence away from the top of the hour.
+    - cron: "2-59/10 * * * *"
   workflow_dispatch:
     inputs:
       rehearsal:
