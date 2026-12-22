@@ -24,7 +24,7 @@ export function seedList(node: ts.Expression) {
   });
 }
 
-export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression, cacheOutput = false) {
+export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression, cacheOutput = false, fold = false) {
   const seeds = seedList(call.arguments[0]);
   const { ins, ptr, constant, reserve, fail, code } = a;
   const bump = reserve(),
@@ -35,13 +35,22 @@ export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression, ca
     ins(0x7b, 10, reg, 0, parts + i * 16);
     ins(0x7a, 10, 0, len, parts + i * 16 + 8);
   }
+  function literalSeed(i: number, bytes: Buffer) {
+    const address = constant(bytes);
+    if (fold) {
+      ins(0x7a, 10, 0, address, parts + i * 16);
+      ins(0x7a, 10, 0, bytes.length, parts + i * 16 + 8);
+    } else {
+      ins(IMM, 1, 0, address);
+      slice(i, bytes.length);
+    }
+  }
   for (const [i, s] of seeds.entries()) {
     if (s.bytes) {
-      ins(IMM, 1, 0, constant(s.bytes));
-      slice(i, s.bytes.length);
+      literalSeed(i, s.bytes);
     } else {
       const account = ac.named(s.account);
-      if (ac.pack && ac.bias && !account.index) {
+      if (ac.pack && ac.bias === 8 && !account.index) {
         slice(i, 32, 6);
         continue;
       }
@@ -54,8 +63,7 @@ export function findBump(a: Assembler, ac: Accounts, call: ts.CallExpression, ca
   slice(seeds.length, 1);
   ins(0x7b, 10, 8, 0, parts + (seeds.length + 1) * 16);
   ins(0x7a, 10, 0, 32, parts + (seeds.length + 1) * 16 + 8);
-  ins(IMM, 1, 0, constant(Buffer.from("ProgramDerivedAddress")));
-  slice(seeds.length + 2, 21);
+  literalSeed(seeds.length + 2, Buffer.from("ProgramDerivedAddress"));
   // Once the only search has captured the program id in its seed list,
   // r8 can hold the same output pointer across every bump attempt.
   if (cacheOutput) ptr(8, 10, out);
@@ -103,6 +111,7 @@ export function transfer(
   dispatch = false,
   tail = false,
   serializers?: (() => void)[],
+  fold = false,
 ) {
   const { ins, ptr, reserve, bind } = a;
   const target = call.expression;
@@ -215,7 +224,8 @@ export function transfer(
     ptr(1, 10, metas);
     ins(0x7b, 10, 1, 0, ix + 8);
     ins(0x7a, 10, 0, n, ix + 16);
-    ptr(1, 10, data);
+    if (fold) ptr(1, 1, data - metas);
+    else ptr(1, 10, data);
     ins(0x7b, 10, 1, 0, ix + 24);
     ins(0x7a, 10, 0, token ? 9 : 12, ix + 32);
   }
@@ -232,13 +242,16 @@ export function transfer(
     ptr(4, 10, d.parts);
     ins(0x7b, 10, 4, 0, signer);
     ins(0x7a, 10, 0, d.seeds.length + 1, signer + 8);
-    ptr(4, 10, signer);
+    if (fold) ptr(4, 4, signer - d.parts);
+    else ptr(4, 10, signer);
     ins(IMM, 5, 0, 1);
   } else {
     ins(IMM, 4);
     ins(IMM, 5);
   }
-  ptr(1, 10, ix);
+  // r1 still addresses the data buffer when the frame was just built.
+  if (fold && !prior) ptr(1, 1, ix - data);
+  else ptr(1, 10, ix);
   ptr(2, 10, infos);
   ins(IMM, 3, 0, n);
   ins(CALL, 0, 0, 0xa22b9c85 | 0); // sol_invoke_signed_c

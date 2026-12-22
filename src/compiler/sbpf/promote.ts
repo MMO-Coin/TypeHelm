@@ -3,7 +3,7 @@ import { CALL, EXIT, IMM, JA, MOV, WIDE, jump, readsDst, readsSrc, writes, type 
 // This pass runs on the direct emitter's acyclic body, before arithmetic
 // subroutines and error exits are appended. Only compiler-private words can
 // become registers. Account pointers, CPI buffers and return data stay put.
-export function liveRegisters(code: Instruction[], start: number, pack = false) {
+export function liveRegisters(code: Instruction[], start: number, pack = false, bodyCalls = false) {
   const live = new Uint16Array(code.length + 1);
   const busy = new Uint16Array(code.length);
   for (let p = code.length - 1; p >= start; p--) {
@@ -11,7 +11,10 @@ export function liveRegisters(code: Instruction[], start: number, pack = false) 
     const after = (i.op === EXIT || i.op === JA ? 0 : live[p + 1]) | (i.target === undefined ? 0 : live[i.target]);
     // A CPI takes r1..r5 and returns r0. Internal math routines may
     // also read r0, so keep their full input mask.
-    const args = pack && i.src === 0 && i.imm === (0xa22b9c85 | 0) ? 0x3e : 0x3f;
+    // Before math helpers are appended, direct flow calls take at most
+    // r1..r4 internally and r1..r5 for a syscall. Nested helpers can
+    // consume r0 and must retain the conservative mask.
+    const args = bodyCalls ? (i.src === 1 ? 0x1e : 0x3e) : pack && i.src === 0 && i.imm === (0xa22b9c85 | 0) ? 0x3e : 0x3f;
     const uses = i.op === CALL ? args : i.op === EXIT ? 1 : (readsDst(i.op) ? 1 << i.dst : 0) | (readsSrc(i.op) ? 1 << i.src : 0);
     const defs = i.op === CALL ? 0x3f : writes(i.op) ? 1 << i.dst : 0;
     live[p] = uses | (after & ~defs);

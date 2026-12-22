@@ -8,7 +8,7 @@ import { EXIT, IMM, JA, MOV, type Instruction } from "./isa.js";
 const TOKEN = Buffer.from("06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9", "hex");
 const TOKEN22 = Buffer.from("06ddf6e1ee758fde18425dbce46ccddab61afc4d83b90d27febdf928d8a18bfc", "hex");
 
-export function accounts(a: Assembler, model: ProgramModel, division = false, settlement = false, pack = false, trim = false) {
+export function accounts(a: Assembler, model: ProgramModel, division = false, settlement = false, pack = false, trim = false, fold = false) {
   const { ins, bind, literal, fail, ptr, reserve, code } = a;
   const ix = model.instructions[0],
     count = ix.accounts.length,
@@ -51,7 +51,10 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   const abi = reduce && model.constants.get("SBPF_V3_ABI")?.value === true;
   // On multi-account settlement paths keep the key address in the
   // account table. Both the exact walk and duplicate walk use this origin.
-  const bias = settlement && abi && distinct && !raw ? 8 : 0;
+  // With one tagged state record the loader base itself is sufficient.
+  // Include the count word in field displacements on both loader paths.
+  const singleBase = fold && !raw && count === 1 && ix.accounts[0].kind.kind === "account";
+  const bias = singleBase ? -8 : settlement && abi && distinct && !raw ? 8 : 0;
   // A matching four-byte prefix proves uniqueness and writability together.
   // Any other flag combination restarts the walk before validation.
   const packed = (p: AccountParam) => pack && bias && p.index > 0 && isWritable(p.kind) && (p.kind.kind === "token" || p.kind.kind === "account");
@@ -67,7 +70,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
   const shortWalk = batch && !blend && model.constants.get("SBPF_V3_SMALL")?.value === true;
   // The general walk retains tag, signer, ownership and alias error
   // precedence for short payloads. Only exact records skip its final test.
-  const earlyLength = trim && bias && ix.minArgsSize > 0 && !shortWalk;
+  const earlyLength = trim && bias === 8 && ix.minArgsSize > 0 && !shortWalk;
   function signer(base: number, offset: number) {
     ins(0x71, 0, base, 0, offset);
     fail(ins(0x15, 0), 3010, "account must sign");
@@ -238,7 +241,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
     if (keepLength) ins(0x79, 9, 6, 0, 80);
     bind(...ready);
     ins(0x79, 5, 7, 0, -bias);
-    if (!bias) ins(0x07, 7, 0, 8);
+    if (bias !== 8) ins(0x07, 7, 0, 8 - bias);
     checkTag(7);
     if (count) fail(ins(0xa5, fusion && !distinct && count <= 12 ? 2 : 9, 0, count), 3005, "not enough accounts");
     if (firstSigner) signer(6, 1 - bias);
@@ -479,9 +482,8 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
           const load = ins(0x79, 2, base, 0, 40 + j - bias);
           if (raw) rawOwnerLoad = load;
           ins(0x79, 3, raw ? 7 : 8, 0, raw ? ix.minArgsSize + j : j);
-          // Only the first word of a secondary record is still in r2
-          // on every incoming first-word mismatch.
-          (base === 1 && !j ? firstWordMisses : misses).push(ins(0x5d, 2, 3));
+          // On these paths r2 still holds the first owner word on a miss.
+          ((base === 1 || singleBase) && !j ? firstWordMisses : misses).push(ins(0x5d, 2, 3));
         }
       } else {
         if (reduce) {
@@ -555,7 +557,7 @@ export function accounts(a: Assembler, model: ProgramModel, division = false, se
       const offset = rawOwnerLoad ? rawOwnerLoad.off - 64 : -bias;
       for (const pos of [40, 72, 48, 56, 64]) {
         ins(0x79, 2, reg, 0, pos + offset);
-        if (base === 1 && pos === 40) bind(...firstWordMisses);
+        if ((base === 1 || singleBase) && pos === 40) bind(...firstWordMisses);
         fail(ins(0x55, 2), 3007, "account not owned by this program");
       }
       if (model.constants.get("COMPACT_ERRORS")?.value === true) {

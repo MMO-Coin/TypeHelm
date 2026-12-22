@@ -216,6 +216,60 @@ function plan(code: Instruction[], start: number, end: number, input: number, wi
   return { changes, saved };
 }
 
+// Clean up copies and redundant unsigned guards after register allocation.
+// Only inspect adjacent fallthrough instructions. An incoming edge at
+// either use invalidates the proof, even if the edge itself is cold.
+export function simplifyGuards(code: Instruction[], start: number) {
+  const labels = new Set<number>();
+  for (const [p, i] of code.entries()) {
+    if (i.target === undefined) continue;
+    labels.add(i.target);
+    if (i.target <= p) start = Math.max(start, p + 1);
+  }
+  const { live } = liveRegisters(code, start, false, true);
+  const drop = new Set<number>();
+  for (let p = start; p + 1 < code.length; p++) {
+    const x = code[p],
+      y = code[p + 1],
+      z = code[p + 2];
+    if (x.op === MOV && !(live[p + 1] & (1 << x.dst))) {
+      drop.add(p);
+      continue;
+    }
+    if (labels.has(p + 1)) continue;
+    if (z && !labels.has(p + 2) && z.op === 0xad && z.target === undefined) {
+      // x - floor(x/d) is defined for every positive immediate divisor.
+      if (y.op === 0x37 && y.imm > 0 && z.src === y.dst && z.dst !== y.dst) {
+        if (x.op === MOV && x.dst === y.dst && x.src === z.dst) drop.add(p + 2);
+        const w = code[p - 1];
+        if (w && !labels.has(p) && x.op === 0x79 && w.op === 0x79 && w.src === 10 && x.src === 10 && x.off === w.off && w.dst === z.dst && x.dst === y.dst)
+          drop.add(p + 2);
+      }
+      // The first branch already rejected b >= a. Copying a cannot
+      // make a < b true, provided the copy didn't overwrite b.
+      if (x.op === 0x3d && y.op === MOV && y.src === x.src && y.dst !== x.dst && (z.dst === y.dst || z.dst === x.src) && z.src === x.dst) drop.add(p + 2);
+    }
+    if (x.op !== MOV || drop.has(p) || live[p + 2] & (1 << x.dst) || (y.target !== undefined && live[y.target] & (1 << x.dst))) continue;
+    if (y.op === 0x7b && y.src === x.dst && y.dst !== x.dst) {
+      y.src = x.src;
+      drop.add(p);
+    } else if (jump(y.op) && y.op !== JA && readsSrc(y.op) && (y.src === x.dst || y.dst === x.dst)) {
+      if (y.src === x.dst) y.src = x.src;
+      if (y.dst === x.dst) y.dst = x.src;
+      drop.add(p);
+    }
+  }
+  const positions: number[] = [];
+  let count = 0;
+  for (const [p, i] of code.entries()) {
+    positions.push(count);
+    if (!drop.has(p)) code[count++] = i;
+  }
+  positions.push(count);
+  code.length = count;
+  for (const i of code) if (i.target !== undefined) i.target = positions[i.target];
+}
+
 // A weighted sum may destroy its inputs before a second, unweighted
 // sum reloads them. Form the latter in a dead register before the first
 // multiply. Only move wrapping adds, never a load or a checked branch.

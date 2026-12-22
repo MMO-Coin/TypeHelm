@@ -105,10 +105,13 @@ def allocation_report(work, directory="native-v3"):
                 writer.writerow([profile, name, *(reports[0][key] for key in fields)])
 
 
-def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False, decode=False, reduce=False, abi=False, fixed=False, pool=False, div=False, claim=False, ops=False, settle=False, pack=False, trim=False, guard=False, blend=False, tune=False):
+def main(original, fast, assembly, changes, regressions, operations=None, native=False, direct=False, flow=False, finance=False, fusion=False, dispatch=False, decode=False, reduce=False, abi=False, fixed=False, pool=False, div=False, claim=False, ops=False, settle=False, pack=False, trim=False, guard=False, blend=False, tune=False, fold=False):
     math = operations is not None
     builds = [(original, HERE), (fast, HERE.parent / "math-v3")] if math else [(original, HERE.parent), (fast, HERE)]
-    if tune:
+    if fold:
+        builds = [(original, HERE.parent / "tune-v3"), (fast, HERE.parent / "fold-v3")]
+        allocation_report(fast, "fold-v3")
+    elif tune:
         builds = [(original, HERE.parent / "blend-v3"), (fast, HERE.parent / "tune-v3")]
         allocation_report(fast, "tune-v3")
     elif blend:
@@ -234,14 +237,15 @@ if __name__ == "__main__":
     group.add_argument("--fixed-v3", action="store_true", help="compare fixed-point specialization with abi-v3")
     group.add_argument("--blend-v3", action="store_true", help="compare the blend and guard profiles")
     group.add_argument("--tune-v3", action="store_true", help="tune shared division, input sums and key comparisons")
+    group.add_argument("--fold-v3", action="store_true", help="fold redundant unsigned guards and shorten CPI pointer setup")
     args = parser.parse_args()
     with (
         (args.fast / "stack.csv").open("w", newline="") as assembly,
         (args.fast / "changes.csv").open("w", newline="") as changes,
         (args.fast / "checked-finance-regressions.csv").open("w", newline="") as regressions,
     ):
-        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3 or args.decode_v3 or args.reduce_v3 or args.abi_v3 or args.fixed_v3 or args.pool_v3 or args.div_v3 or args.claim_v3 or args.ops_v3 or args.settle_v3 or args.pack_v3 or args.trim_v3 or args.guard_v3 or args.blend_v3 or args.tune_v3:
+        if args.math_v3 or args.native_v3 or args.direct_v3 or args.flow_v3 or args.finance_v3 or args.fusion_v3 or args.dispatch_v3 or args.decode_v3 or args.reduce_v3 or args.abi_v3 or args.fixed_v3 or args.pool_v3 or args.div_v3 or args.claim_v3 or args.ops_v3 or args.settle_v3 or args.pack_v3 or args.trim_v3 or args.guard_v3 or args.blend_v3 or args.tune_v3 or args.fold_v3:
             with (args.fast / "operations.csv").open("w", newline="") as operations:
-                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3, args.trim_v3, args.guard_v3, args.blend_v3, args.tune_v3)
+                main(args.original, args.fast, assembly, changes, regressions, operations, args.native_v3, args.direct_v3, args.flow_v3, args.finance_v3, args.fusion_v3, args.dispatch_v3, args.decode_v3, args.reduce_v3, args.abi_v3, args.fixed_v3, args.pool_v3, args.div_v3, args.claim_v3, args.ops_v3, args.settle_v3, args.pack_v3, args.trim_v3, args.guard_v3, args.blend_v3, args.tune_v3, args.fold_v3)
         else:
             main(args.original, args.fast, assembly, changes, regressions)

@@ -1,6 +1,6 @@
 import { powerShape } from "./power.js";
 import { ratios } from "./ratio.js";
-import { optimizeOperations, optimizeSettlement, reuseSum } from "./operations.js";
+import { optimizeOperations, optimizeSettlement, reuseSum, simplifyGuards } from "./operations.js";
 import { promote } from "./promote.js";
 import { partition, type Arm } from "./dispatch.js";
 import ts from "typescript";
@@ -59,14 +59,16 @@ function lower(model: ProgramModel) {
   const guard = trim && model.constants.get("SBPF_V3_GUARD")?.value === true;
   const blend = guard && model.constants.get("SBPF_V3_BLEND")?.value === true;
   const tune = blend && model.constants.get("SBPF_V3_TUNE")?.value === true;
+  const fold = tune && model.constants.get("SBPF_V3_FOLD")?.value === true;
   const comparisons: Instruction[] = [];
   const mintComparisons: Instruction[] = [];
+  const mintSuffix: Instruction[] = [];
   const ix = model.instructions[0];
   check(model.instructions.length === 1 && !ix.fallback && ix.node.body && (finance || !model.helpers.size) && !model.generics.size);
   check(!ix.returns || (ix.returns.kind === "int" && ix.returns.name === "u64" && !ix.returns.f64));
   const a = assembler(model.constants.get("COMPACT_ERRORS")?.value === true, reduce, specialize);
   const { ins, bind, reserve, literal, fail, ptr } = a;
-  const ac = accounts(a, model, division, settlement, pack, trim);
+  const ac = accounts(a, model, division, settlement, pack, trim, fold);
   // Token owners sit 112 bytes past the key. Address that displacement
   // in the shared loads so each owner comparison can pass the key as is.
   const ownerBias = tune && small && ac.bias && ix.accounts.some((p) => p.kind.kind === "token") ? 120 - ac.bias : 0;
@@ -638,6 +640,19 @@ function lower(model: ProgramModel) {
         ac.record(x.p, 1);
         ac.record(y.p, 2);
         if (blend && ac.bias && x.p.kind.kind === "token" && y.p.kind.kind === "token" && x.offset === 88 && y.offset === 88) {
+          if (fold && branch === 0x1d) {
+            // A mismatch proves inequality. An equal first word must
+            // still go through the other 24 bytes of the comparator.
+            ins(0x79, 3, 1, 0, x.offset - ac.bias);
+            ins(0x79, 4, 2, 0, y.offset - ac.bias);
+            const different = ins(0x5d, 3, 4);
+            ptr(1, 1, x.offset - ac.bias - ownerBias);
+            ptr(2, 2, y.offset - ac.bias);
+            mintSuffix.push(ins(CALL, 0, 1));
+            const equal = ins(0x15, 0);
+            bind(different);
+            return [equal];
+          }
           mintComparisons.push(ins(CALL, 0, 1));
         } else {
           ptr(1, 1, x.offset - ac.bias - ownerBias);
@@ -711,7 +726,7 @@ function lower(model: ProgramModel) {
       const d = derived.get(args[2].text);
       check(d && JSON.stringify(seedList(args[1])) === JSON.stringify(d.seeds));
       ac.record(ac.named(args[0].text), ownerBias ? 2 : 1);
-      if (blend && small && ac.bias) {
+      if (blend && small && ac.bias === 8) {
         ptr(ownerBias ? 1 : 2, 10, d.out - ownerBias);
         comparisons.push(ins(CALL, 0, 1));
         fail(ins(0x55, 0), 2006, "PDA seeds do not match account");
@@ -731,7 +746,8 @@ function lower(model: ProgramModel) {
         cpi,
         dispatch,
         dispatch && !ix.returns && ix.node.body?.statements.at(-1) === n.parent,
-        blend && small && ac.bias ? serializers : undefined,
+        blend && small && ac.bias === 8 ? serializers : undefined,
+        fold,
       );
   }
   function scoped(stmt: ts.Statement, when?: ts.Expression, truth = true): Map<string, Range> {
@@ -1124,7 +1140,7 @@ function lower(model: ProgramModel) {
           const id = v.arguments[1];
           check(fixed && v.arguments.length === 2 && ts.isCallExpression(id) && builtin(id) === "programId" && !id.arguments.length);
           check(!raw);
-          derived.set(name, findBump(a, ac, v, searches === 1));
+          derived.set(name, findBump(a, ac, v, searches === 1, fold));
         } else {
           check(!d.type || d.type.getText() === "u64");
           const s = { base: 10, offset: temporary(), writable: !fixed };
@@ -1207,6 +1223,7 @@ function lower(model: ProgramModel) {
   }
   if (tune && ac.rawOffset) reuseSum(a.code, bodyStart);
   if (settlement && !raw) optimizeSettlement(a.code, bodyStart);
+  if (fold) simplifyGuards(a.code, bodyStart);
   for (const emit of serializers) emit();
   if (mintComparisons.length) {
     // Share the two key-to-mint adjustments across comparisons.
@@ -1214,10 +1231,11 @@ function lower(model: ProgramModel) {
     ptr(1, 1, 88 - ac.bias - ownerBias);
     ptr(2, 2, 88 - ac.bias);
   }
-  if (comparisons.length || mintComparisons.length) {
+  if (comparisons.length || mintComparisons.length || mintSuffix.length) {
     bind(...comparisons);
     const mismatch: Instruction[] = [];
     for (let j = 0; j < 32; j += 8) {
+      if (j === 8) bind(...mintSuffix);
       if (blend && j === 24) {
         // Only zero means equal. A wrapping subtraction leaves that
         // predicate in the return register without a fourth branch.

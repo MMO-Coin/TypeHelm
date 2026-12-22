@@ -7,7 +7,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { executable } from "../../src/compiler/sbpf/executable.js";
 import { decode as decodeText, IMM, type Instruction } from "../../src/compiler/sbpf/isa.js";
-import { reuseSum } from "../../src/compiler/sbpf/operations.js";
+import { reuseSum, simplifyGuards } from "../../src/compiler/sbpf/operations.js";
 import { build } from "../../src/compiler/index.js";
 import { acct, BN, customError, expectOk, fundedSigner, ix, type Meta, pda, send, SYSTEM_PROGRAM, TOKEN_2022, TOKEN_PROGRAM } from "../harness.js";
 
@@ -35,9 +35,49 @@ const blend = signerFirst + "const SBPF_V3_BLEND=true;\n";
 const tight = blend + "const SBPF_V3_SMALL=true;\n";
 const tune = blend + "const SBPF_V3_TUNE=true;\n";
 const lite = tune + "const SBPF_V3_SMALL=true;\n";
+const fold = tune + "const SBPF_V3_FOLD=true;\n";
+const foldedSmall = fold + "const SBPF_V3_SMALL=true;\n";
 const raw = abi + "const SBPF_V3_RAW=true;\n";
 const compact = "\nconst SBPF_V3_NATIVE=true;\nconst COMPACT_ERRORS=true;\n";
 const max = (1n << 64n) - 1n;
+
+describe("direct flow guard folding", () => {
+  const ins = (op: number, dst = 0, src = 0, imm = 0, target?: number): Instruction => ({ op, dst, src, imm, off: 0, target });
+  it("drops an impossible underflow only on the guarded path", () => {
+    const make = () => [ins(0x3d, 1, 2, 0, 4), ins(0xbf, 0, 2), ins(0xad, 0, 1), ins(0x1f, 0, 1), ins(0x95)];
+    const code = make();
+    simplifyGuards(code, 0);
+    expect(code.map((i) => i.op)).toEqual([0x3d, 0xbf, 0x1f, 0x95]);
+    expect(code[0].target).toBe(3);
+    for (const target of [2, 3]) {
+      const joined = [ins(0x15, 4, 0, 0, target), ...make()];
+      joined[1].target = 5;
+      simplifyGuards(joined, 0);
+      expect(joined.some((i) => i.op === 0xad)).toBe(true);
+    }
+  });
+  it("retains a division guard if the input is different or the divisor is zero", () => {
+    for (const [source, divisor, keep] of [
+      [0, 20, 0],
+      [1, 20, 1],
+      [0, 0, 1],
+    ]) {
+      const code = [ins(0xbf, 2, source), ins(0x37, 2, 0, divisor), ins(0xad, 0, 2), ins(0x1f, 0, 2), ins(0x95)];
+      simplifyGuards(code, 0);
+      expect(code.filter((i) => i.op === 0xad)).toHaveLength(keep);
+    }
+  });
+  it("keeps the fifth syscall argument and the fourth helper argument", () => {
+    for (const [kind, reg] of [
+      [0, 5],
+      [1, 4],
+    ]) {
+      const code = [ins(0xbf, reg, 7), ins(0x85, 0, kind), ins(0x95)];
+      simplifyGuards(code, 0);
+      expect(code[0].op).toBe(0xbf);
+    }
+  });
+});
 
 describe("raw input sum reuse", () => {
   function program(): Instruction[] {
@@ -205,20 +245,28 @@ describe("direct v3 account and transfer lowering", () => {
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
     ...(llvm ? ["\nconst SBPF_V3_DIRECT=true;\n"] : []),
   ]) {
     const mode = flags.startsWith(guard)
-      ? (flags.startsWith(lite)
-          ? "lite"
-          : flags.startsWith(tune)
-            ? "tune"
-            : flags.startsWith(tight)
-              ? "tight"
-              : flags.startsWith(blend)
-                ? "blend"
-                : flags.startsWith(short)
-                  ? "short"
-                  : "guarded") + (flags.endsWith(compact) ? " compact" : "")
+      ? (flags.startsWith(foldedSmall)
+          ? "folded-small"
+          : flags.startsWith(fold)
+            ? "fold"
+            : flags.startsWith(lite)
+              ? "lite"
+              : flags.startsWith(tune)
+                ? "tune"
+                : flags.startsWith(tight)
+                  ? "tight"
+                  : flags.startsWith(blend)
+                    ? "blend"
+                    : flags.startsWith(short)
+                      ? "short"
+                      : "guarded") + (flags.endsWith(compact) ? " compact" : "")
       : flags.startsWith(trim)
         ? flags.endsWith(compact)
           ? "trimmed compact"
@@ -332,7 +380,7 @@ describe("direct v3 account and transfer lowering", () => {
     });
   }
 
-  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, tune, lite])(
+  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, tune, lite, fold, foldedSmall])(
     "checks every token owner and extension before reading amounts, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -369,7 +417,7 @@ export function total(a:TokenAccount,b:TokenAccount):u64 {return a.amount+b.amou
       }
     },
   );
-  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, tune, lite])(
+  it.each([flow, finance, fusion, dispatch, decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, tune, lite, fold, foldedSmall])(
     "checks canonical PDA seeds, signs a token transfer and reads the updated amount, profile %#",
     async (flags) => {
       const d = await deploy(
@@ -413,7 +461,7 @@ export function payout(owner:Signer,vault:AccountInfo,src:Mut<TokenAccount>,dest
           ]),
         ]);
       expect(customError(await run(payer.address))).toBe(2006);
-      if (flags === lite || flags === tune) {
+      if (flags === lite || flags === tune || flags === fold || flags === foldedSmall) {
         // Check each byte of both operands. The last word uses subtraction
         // in the small comparator, including when only its top bit differs.
         for (const address of [src, dest]) {
@@ -533,6 +581,10 @@ describe("direct v3 financial arithmetic", () => {
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ]) {
     it(
       "matches BigInt for high words, quotient correction, ties and ceiling carries " +
@@ -676,6 +728,10 @@ export function run(x:u64,y:u64):u64{
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ])("refreshes transfer accounts and amounts, profile %#", async (flags) => {
     const d = await deploy(
       cell +
@@ -768,6 +824,10 @@ describe("direct v3 register promotion and fused math", () => {
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ])("keeps live locals across branches, squares, and ratios, profile %#", async (flags) => {
     const d = await deploy(
       `import { type u64, mulDiv, mulDivCeil } from "typesol";
@@ -831,6 +891,10 @@ export function calc(x:u64,y:u64,d:u64):u64 {
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ])("validates every record when a fixed stride fails or an account repeats, profile %#", async (flags) => {
     const d = await deploy(
       `import {type Mut,type TokenAccount,type u64} from "typehelm";
@@ -899,6 +963,10 @@ describe("packed token validation", () => {
     [tune, true],
     [lite, false],
     [lite, true],
+    [fold, false],
+    [fold, true],
+    [foldedSmall, false],
+    [foldedSmall, true],
   ] as const)("resumes at the correct token on the general walk, profile %#", async (profile, legacy) => {
     const d = await deploy(
       `import {type AccountInfo,type Mut,type TokenAccount,type u64} from "typehelm";
@@ -981,6 +1049,10 @@ describe("bounded v3 dispatch", () => {
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ])("preserves first-match order, joins and exact division, profile %#", async (flags) => {
     const d = await deploy(
       `import {type u64,require,mulDiv} from "typesol";
@@ -1064,7 +1136,7 @@ export function twice(from:Mut<Signer>,to:Mut<AccountInfo>,system:SystemProgram,
     expect(balance() - before).toBe(11n);
   });
 });
-describe.each([decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, guard, signerFirst, short, blend, tight, tune, lite])(
+describe.each([decode, reduce, abi, fixed, pool, div, claim, ops, settle, pack, trim, guard, signerFirst, short, blend, tight, tune, lite, fold, foldedSmall])(
   "direct loader inputs, profile %#",
   (profile) => {
     it.each([false, true])("keeps error precedence and checks extra records, simulated zero r2 %s", async (legacy) => {
@@ -1165,6 +1237,10 @@ describe("reduced v3 code", () => {
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ])("rounds bounded rates and preserves the wide floor path, profile %#", async (flags) => {
     const d = await deploy(
       `import { type u64, require, mulDiv, mulDivCeil } from "typesol";
@@ -1244,6 +1320,8 @@ export function add(s:Mut<Cell>,n:u64):void {s.value+=n;}
     tight + compact + "const SBPF_V3_RAW=true;",
     tune + compact + "const SBPF_V3_RAW=true;",
     lite + compact + "const SBPF_V3_RAW=true;",
+    fold + compact + "const SBPF_V3_RAW=true;",
+    foldedSmall + compact + "const SBPF_V3_RAW=true;",
   ])("uses exact input and state sizes and validates the owner, profile %#", async (flags) => {
     const d = await deploy(calc, flags);
     expect(d.idl.instructions[0].discriminator).toEqual([]);
@@ -1273,7 +1351,7 @@ export function add(s:Mut<Cell>,n:u64):void {s.value+=n;}
     expect(current()).toBe(max);
   });
   it.each(
-    [pack, trim, small, guard, short, blend, tight, tune, lite].flatMap((profile) =>
+    [pack, trim, small, guard, short, blend, tight, tune, lite, fold, foldedSmall].flatMap((profile) =>
       ["", "3n", "4n", "1n", "14n", "10n", "99n"].map((hint) => ({ profile, hint })),
     ),
   )("keeps both guards and checked deductions with selector hint $hint, case %#", async ({ profile, hint }) => {
@@ -1542,6 +1620,10 @@ export function calc(x:u64,y:u64,z:u64):u64{
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ])("matches full-width receipt and remaining-share quotients, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
@@ -1589,6 +1671,10 @@ export function calc(x:u64,y:u64,z:u64):u64{
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ])("uses a positive share to prove supply and keeps the proof local, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
@@ -1635,6 +1721,10 @@ export function calc(x:u64,y:u64,z:u64):u64 {
     tune + compact,
     lite,
     lite + compact,
+    fold,
+    fold + compact,
+    foldedSmall,
+    foldedSmall + compact,
   ])("preserves ceiling overflow and zero errors outside a positive branch, profile %#", async (flags) => {
     const d = await deploy(
       prelude +
