@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { executable } from "../../src/compiler/sbpf/executable.js";
-import { decode as decodeText, IMM } from "../../src/compiler/sbpf/isa.js";
+import { decode as decodeText, IMM, type Instruction } from "../../src/compiler/sbpf/isa.js";
 import { reuseSum } from "../../src/compiler/sbpf/operations.js";
 import { build } from "../../src/compiler/index.js";
 import { acct, BN, customError, expectOk, fundedSigner, ix, type Meta, pda, send, SYSTEM_PROGRAM, TOKEN_2022, TOKEN_PROGRAM } from "../harness.js";
@@ -40,7 +40,7 @@ const compact = "\nconst SBPF_V3_NATIVE=true;\nconst COMPACT_ERRORS=true;\n";
 const max = (1n << 64n) - 1n;
 
 describe("raw input sum reuse", () => {
-  function program() {
+  function program(): Instruction[] {
     const load = (dst: number, off: number) => ({ op: 0x79, dst, src: 1, off, imm: 0 });
     const add = { op: 0x0f, dst: 0, src: 5, off: 0, imm: 0 };
     return [
