@@ -1,0 +1,50 @@
+{
+  "baseline": "ad8b6a87b7627a0286b7612f606433662a64a2a71846e033615f23574439e8cd",
+  "elfSha256": {
+    "checked": {
+      "fill": "8c16c9e4a0a17c435d3de84cf6492e9e1252411e2a2a5571205355c497717934",
+      "full": "f21e21adf91229832538f9b1f2819379d36cb893a18b522238da8736d5f73a0d",
+      "repay": "9fc8424bb6cc6f747335ac15695b67e5cce6b9b445d8062bb5c57783fa3158aa",
+      "stake": "4a978fa8dac70749cdd7797a07e659d6b6dfde1f132654668cc3b2e0567b313c",
+      "swap": "a1932ff8a0cb244421edadef9fed4d27923183ee4516e6dcf591dad3e4c1b529"
+    },
+    "compact": {
+      "fill": "bfce7540a779f76722c673a151909b454c041842c98d0fc4bb08c31b0a04070f",
+      "full": "e4728f13481799e21564d935b4007838cd70d0e27b1034c5ebc30107854b8583",
+      "repay": "08f318eda9d1e9bd464a07a67d328e80024bfc8c20b95ab6f2821d3635ce52a7",
+      "stake": "3a6d46d33f23a38bd352ae6de2fa45d6e706a660b24614b591a2da6a36b56c15",
+      "swap": "5151a661d07186c527aa74c8e50e14824f904e6c6c800b075fb21f7a99e78f24"
+    }
+  },
+  "flags": {
+    "checked": "const OPTIMIZE_CU = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;\nconst SBPF_V3_DISPATCH = true;\nconst SBPF_V3_DECODE = true;\nconst SBPF_V3_REDUCE = true;\nconst SBPF_V3_ABI = true;\nconst SBPF_V3_FIXED = true;\nconst SBPF_V3_POOL = true;\nconst SBPF_V3_DIV = true;\nconst SBPF_V3_CLAIM = true;\nconst SBPF_V3_OPS = true;\nconst SBPF_V3_SETTLE = true;\nconst SBPF_V3_PACK = true;\nconst SBPF_V3_TRIM = true;\nconst SBPF_V3_GUARD = true;\nconst SBPF_V3_SIGNER_FIRST = true;\nconst SBPF_V3_BLEND = true;\nconst SBPF_V3_TUNE = true;\nconst SBPF_V3_FOLD = true;",
+    "compact": "const OPTIMIZE_CU = true;\nconst COMPACT_ERRORS = true;\nconst SBPF_V3_FAST = true;\nconst SBPF_V3_MATH = true;\nconst SBPF_V3_NATIVE = true;\nconst SBPF_V3_DIRECT = true;\nconst SBPF_V3_FLOW = true;\nconst SBPF_V3_FINANCE = true;\nconst SBPF_V3_FUSION = true;\nconst SBPF_V3_DISPATCH = true;\nconst SBPF_V3_DECODE = true;\nconst SBPF_V3_REDUCE = true;\nconst SBPF_V3_ABI = true;\nconst SBPF_V3_FIXED = true;\nconst SBPF_V3_POOL = true;\nconst SBPF_V3_DIV = true;\nconst SBPF_V3_CLAIM = true;\nconst SBPF_V3_OPS = true;\nconst SBPF_V3_SETTLE = true;\nconst SBPF_V3_PACK = true;\nconst SBPF_V3_TRIM = true;\nconst SBPF_V3_GUARD = true;\nconst SBPF_V3_SIGNER_FIRST = true;\nconst SBPF_V3_BLEND = true;\nconst SBPF_V3_TUNE = true;\nconst SBPF_V3_FOLD = true;"
+  },
+  "measurements": {
+    "checked/holdout": {
+      "bad": "08b362fb4a907f15256ff5dc864a8c968661ee0acd627ef611374603946b43d8",
+      "failure": "8e3cd9495fb3c36c9edac07810710771fb36b35e4062783f9083f290dece8587",
+      "good": "670cf59414b7e82e3b9a77563a9250efc6d4c56e62479e275a63bdf88c00a34b",
+      "signed": "bff551c7ee9e7aa142bfdac952d1b7851611aaa384f42c242489b96fd8a9422a"
+    },
+    "checked/reference": {
+      "bad": "ca22ff15df45ee0fc356a613086d7d22abb6872089d40474f111ea793c8413d9",
+      "failure": "fd3d0dc82ead7821db4f154ba2b3b1b4c363dd88c67adfd19ae2ee64c8f687be",
+      "good": "c8596278d2fb5e05312bc91cec449d820d1e9abf5d62bc859b7a60fa40c8cf70",
+      "signed": "d8c9aa368cc5ad3045900122bc8172066ed0cf7dcdbf89313a379ec971e618f2"
+    },
+    "compact/holdout": {
+      "bad": "39498a2aced568a9cd43f9659cf4538159b172e22395ba10d41a305c3ca8b33f",
+      "failure": "ee909208feb32daa4dee67f1907b6c77c27e20b46e379b1073e7b317255e3ceb",
+      "good": "316195a01787a9ef982f816957857c02647b1f290bc298c6d21c74e754992466",
+      "signed": "d82f9036228841ce95ce54862634432700d4f3a7c77090a389ed369ad68ba305"
+    },
+    "compact/reference": {
+      "bad": "10a70ce4c21d15cf075f32f39bcd220e30ae8b5e0ddfd5bceef69b36319b0a26",
+      "failure": "e4be88a0113d81b1b771e2d3d7bbe9aceeaffd655ce2361c865a9ca444d8930b",
+      "good": "3146bc1dad828fec455c0e248a7ea71669496dcfea01c0d27423d8de15451b8c",
+      "signed": "0092906a839b7d8e31c2553a08162e0c9659311dbc8a662386fd68104b22767f"
+    }
+  },
+  "scoresSha256": "8967692711356e0f287da2b2d79d8c2477124137e012cef5387f8861536d7c8b"
+}

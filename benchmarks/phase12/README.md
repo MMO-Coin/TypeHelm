@@ -1,11 +1,11 @@
 # SBPF v3 comparison
 
-The [Phase 35 results](tune-v3/README.md) cover wallet allowance, receipt
-claims, vault coverage and signed transfers. The [combined build](tune-v3/combined.csv)
-uses 8,368 bytes. It averages less compute than Rootbit on 13 of 14 successful
-operations and ties on vault coverage at 50 CU. The [paired calls](tune-v3/paired.csv)
-show how often each build wins, ties or loses. These optimizations require
-explicit flags. [Phase 34](blend-v3/README.md) is the previous baseline.
+The [Phase 36 results](fold-v3/README.md) cover vault coverage, signed
+transfers and the four operations that cost more in [Phase 35](tune-v3/README.md).
+The [combined build](fold-v3/combined.csv) uses 8,320 bytes. With compact
+errors it averages less compute than Rootbit on 13 of 14 successful
+operations and ties on vault coverage at 50 CU. The [paired replay](fold-v3/paired.csv)
+shows the cost of individual calls. These optimizations require explicit flags.
 
 ## Earlier builds
 
