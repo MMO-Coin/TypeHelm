@@ -1,13 +1,13 @@
 {
   "typehelm": {
-    "version": "0.54.0",
+    "version": "0.55.0",
     "harness": "0996d0337a6053c7c9f70110b9e87861c2ac2740"
   },
-  "generated": "2026-12-22T08:03:35.551Z",
+  "generated": "2026-12-23T13:41:56.028Z",
   "rounds": 20,
   "toolchain": {
-    "typesol": "checkout 0.54.0+ (TYPESOL_REPO)",
-    "typesolCommit": "a83bbf8d971edcecebd14d57fbb10ec0cfb5db0b",
+    "typesol": "checkout 0.55.0+ (TYPESOL_REPO)",
+    "typesolCommit": "8888b4a6834394a421a59020d27e9035284e01cc",
     "typesolBuild": {
       "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
       "sbpf": "v0",
@@ -109,10 +109,10 @@
   },
   "official": {
     "source": "solana-developers/program-examples@de09019 (MIT)",
-    "generated": "2026-12-22T08:04:12.146Z",
+    "generated": "2026-12-23T13:42:46.761Z",
     "toolchain": {
-      "typesol": "checkout 0.54.0+ (TYPESOL_REPO)",
-      "typesolCommit": "a83bbf8d971edcecebd14d57fbb10ec0cfb5db0b",
+      "typesol": "checkout 0.55.0+ (TYPESOL_REPO)",
+      "typesolCommit": "8888b4a6834394a421a59020d27e9035284e01cc",
       "typesolBuild": {
         "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
         "sbpf": "v0",

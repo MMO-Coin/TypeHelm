@@ -313,7 +313,7 @@ Both produced identical binaries and used the same compute units on successful a
 [See all 20 rounds and reproduce the comparison](docs/testing.md#published-cli-comparison).
 
 <!-- bench:source -->
-[TypeHelm 0.54.0](https://github.com/MMO-Coin/TypeHelm/commit/a83bbf8d971edcecebd14d57fbb10ec0cfb5db0b) ran 20 rounds in LiteSVM using the [benchmark harness](https://github.com/typesol-lang/benchmarks/tree/0996d0337a6053c7c9f70110b9e87861c2ac2740). [Measurements and toolchains](docs/benchmarks.json) · [Reproduce the run](docs/testing.md#benchmarks)
+[TypeHelm 0.55.0](https://github.com/MMO-Coin/TypeHelm/commit/8888b4a6834394a421a59020d27e9035284e01cc) ran 20 rounds in LiteSVM using the [benchmark harness](https://github.com/typesol-lang/benchmarks/tree/0996d0337a6053c7c9f70110b9e87861c2ac2740). [Measurements and toolchains](docs/benchmarks.json) · [Reproduce the run](docs/testing.md#benchmarks)
 <!-- /bench:source -->
 
 We sent identical transactions to four implementations of counter, vault and escrow. All four use the same
