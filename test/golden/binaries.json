@@ -1,17 +1,18 @@
 {
- "compiler": "0.51.0",
+ "compiler": "0.55.0",
  "toolchain": {
   "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
   "platformTools": "v1.52",
-  "node": "v24.14.1",
+  "node": "v24.22.2",
   "typescript": "6.0.3",
-  "runtime": "f46576f4f59df15c5f41a212ead145bd66409be77bb951684f7b265ae6350a92",
-  "builtins": "db3fb616e9f43406470ad8ae311e1873838630d370cca31f79b92cc415bca1a5",
-  "host": "win32-x64"
+  "runtime": "9e3ace4ec89ff5148a149259b9c3a23905299e52886b67dc4d3006dddecea201",
+  "builtins": "911edc03b6d0846744a973a2bb4126fe48947063e963969a3c18daecb7ba1212",
+  "host": "linux-x64",
+  "container": "abcaeec727bf162ac01243258d95393a6f06cd1f2a0d4918957e6555c2b373f7"
  },
  "sources": {
   "root": "repo",
-  "commit": "68e2791434f3a755b6ef44f85328cc493d1d96dc"
+  "commit": "0bbe8ec80e758906e6252a511265de049ddda629"
  },
  "programs": {
   "examples/counter.ts": {
@@ -45,10 +46,10 @@
    "bytes": 257320
   },
   "showcase/mainnet/marginfi/marginfi.ts": {
-   "so": "df7d66ceeca7cd354aa1fdb6eaa7947f0da62f4c2b9276f2da33bf546c93bb2e",
+   "so": "90b4d0a0dd407ceac43ac42145e36d36898cdd193ba465dbd716da365dee7374",
    "idl": "7653fa760726c94a3decf72b65b2159210cad6b8b358abaebbf74dc32196eb09",
-   "c": "ab14990a64a0a3e9809f577c426e9e9634cf333ab2b86327ee4dbfab612bea9c",
-   "bytes": 1410800
+   "c": "f86c0d7c1f4b5d8c180c44a84511b714298cb0c49e20558662f5d00286dba30b",
+   "bytes": 1410992
   },
   "showcase/mainnet/raydium-amm/raydium_amm.ts": {
    "so": "3f40738915ebd51ac64af82197214ca3f31e3afc9aaa8ca160032a4267016dbc",
@@ -117,10 +118,10 @@
    "bytes": 252504
   },
   "showcase/mainnet/marginfi/marginfi.ts:v1": {
-   "so": "1ff1729b7a087522c5627baea7e2a8be1f3e016f00db64323f8ae0d6ad43f213",
+   "so": "d4a6f9178dbae121a49b95c2b084bab8ac334861524994c6c0c01da8e7ab80db",
    "idl": "7653fa760726c94a3decf72b65b2159210cad6b8b358abaebbf74dc32196eb09",
-   "c": "ab14990a64a0a3e9809f577c426e9e9634cf333ab2b86327ee4dbfab612bea9c",
-   "bytes": 1380400
+   "c": "f86c0d7c1f4b5d8c180c44a84511b714298cb0c49e20558662f5d00286dba30b",
+   "bytes": 1380584
   },
   "examples/counter.ts:v2": {
    "so": "52226b8a61d0770990a6fdae23868b1d5477af4708893b3f5ac8313def5b96ca",
@@ -141,10 +142,10 @@
    "bytes": 249384
   },
   "showcase/mainnet/marginfi/marginfi.ts:v2": {
-   "so": "59292a2ad273767415ca3f94c6a1e0224bbc263da5d567189382a8506a6b3e17",
+   "so": "41963026dc4fb790a2a78cff28b1800dd2ccc1fdf88fc9274a473c5eacc03efb",
    "idl": "7653fa760726c94a3decf72b65b2159210cad6b8b358abaebbf74dc32196eb09",
-   "c": "ab14990a64a0a3e9809f577c426e9e9634cf333ab2b86327ee4dbfab612bea9c",
-   "bytes": 1385936
+   "c": "f86c0d7c1f4b5d8c180c44a84511b714298cb0c49e20558662f5d00286dba30b",
+   "bytes": 1386128
   }
  }
 }

@@ -15,7 +15,7 @@ const read = (file: string) => readFileSync(file, "utf8").replaceAll("\r\n", "\n
 const examples = { counter: [5, 1, 25], reward: [100, 50, 250] };
 type Name = keyof typeof examples;
 // Keep downloads installable while the checkout is ahead of npm.
-const published = "0.54.0";
+const published = "0.55.0";
 
 export function validate(name: string, source: string): asserts name is Name {
   if (typeof name !== "string" || !Object.hasOwn(examples, name) || typeof source !== "string" || !source.trim() || source.length > 12000)

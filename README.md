@@ -13,7 +13,7 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 ## Try it in your browser
 
-[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.54.0/TypeHelm.html) and open the HTML file in your browser.
+[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.55.0/TypeHelm.html) and open the HTML file in your browser.
 Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
 the project with its test. The offline playground keeps all changes local.
 
@@ -26,10 +26,11 @@ To compile your own edits, run `pnpm playground` after
 
 ## Install with npm
 
-[TypeHelm 0.54.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.54.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.54.0)
+[TypeHelm 0.55.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.55.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.55.0)
 
-TypeHelm 0.54.0 builds and verifies SBPF v3 programs locally and in Docker.
-The default stays at v0. To use v3, pass `--sbpf v3` or set `"sbpf": "v3"` in your project file.
+TypeHelm 0.55.0 adds [transaction planning](#plan-a-transaction) to the TypeScript client.
+You can estimate fees, cap a priority bid and compare swap routes before signing.
+The compiler still targets SBPF v0 by default. To use v3 locally or in Docker, pass `--sbpf v3`.
 Existing TypeSOL projects can keep their imports, `typesol.json` and CLI commands.
 
 **Upgrading from 0.53.0?** Version 0.54.0 fixes SBPF v3 wide multiplication and shifts in native
@@ -43,19 +44,42 @@ For an **existing TypeHelm project**, run these commands in the directory that c
 The CLI requires Node.js 22.12 or later.
 
 ```sh
-npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.54.0
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.55.0
 npx --no-install typehelm --version
 ```
 
 The npm package is `@typehelm/cli`. The alias lets your code import from `"typehelm"` and `"typehelm/testing"`.
 For local program tests, install the optional peer dependency with `npm install -D litesvm@1.6.1`.
 
+## Plan a transaction
+
+Pass your RPC connection, fee payer and existing instructions to the planner. This example
+simulates the transaction and caps its priority fee at 1,000 lamports. It never signs or sends.
+
+```ts
+import { optimizeTransaction } from "typehelm/compute";
+
+const plan = await optimizeTransaction(rpc, payer, instructions, {
+  microLamportsPerCU: 10_000n,
+  maxPriorityFeeLamports: 1_000n,
+});
+console.log(plan.unitLimit, plan.priorityFeeLamports, plan.transactionFeeLamports);
+```
+
+If you installed the scoped package directly, import from `@typehelm/cli/compute`.
+The priority cap excludes the base fee and any Jito tip. Simulation reveals your
+instructions to the RPC provider. Use a provider you trust.
+
+The [client guide](docs/client.md#set-a-compute-budget-before-signing) covers batching,
+lookup tables and fee limits. For swaps, see [Orca and Raydium routes](docs/client.md#discover-liquidity-and-compare-three-way-splits),
+[preflight checks](docs/client.md#protect-a-swap-before-signing) and [optional Jito delivery](docs/client.md#submit-a-swap-through-jito).
+
 ## Try the compiler
 
 To check the CLI version without adding it to a project, run
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.54.0 -- typehelm --version
+npm exec --yes --package=@typehelm/cli@0.55.0 -- typehelm --version
 ```
 
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
@@ -95,7 +119,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.54.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.55.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -129,7 +153,7 @@ To keep `typesol.json`, the `typesol` command and imports such as `"typesol/test
 Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.54.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.55.0
 npx --no-install typesol check
 ```
 
