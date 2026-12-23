@@ -1,13 +1,13 @@
 // typesol/testing: accounts by name with the IDL's flags and fixed addresses, plain argument and result values.
 import { findAssociatedTokenPda } from "@solana-program/token-2022";
-import { type Address, address } from "@solana/kit";
+import { type Address, address, getCompiledTransactionMessageDecoder } from "@solana/kit";
 import { spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { programHarness } from "../../src/testing.js";
 import { deployFile } from "../harness.js";
 
@@ -19,10 +19,12 @@ describe("typesol/testing", () => {
     const t = programHarness(d.svm, d.programId, d.idl as never);
     const owner = await t.wallet();
     const bank = await t.pda("bank", owner);
+    const sent = vi.spyOn(d.svm, "sendTransaction");
     t.ok(await t.send(owner, t.ix("open", {}, { owner, bank }))); // systemProgram from the IDL's address
     const add = (b: typeof bank | null) => t.ix("maybeAdd", { amount: 7n }, { owner, bank: b, referrer: null });
     expect(t.returned("maybeAdd", await t.send(owner, add(bank)))).toBe(1n);
     expect(t.returned("maybe_add", await t.send(owner, add(null)))).toBe(0n);
+    expect(sent.mock.calls.map(([tx]) => getCompiledTransactionMessageDecoder().decode(tx.messageBytes).version)).toEqual([0, 0, 0]);
     expect(await t.account<{ owner: string; total: bigint }>("Bank", bank)).toEqual({ owner: owner.address, total: 7n });
     expect(t.balance(bank)).toBeGreaterThan(0n);
   });

@@ -1,5 +1,13 @@
 # TypeHelm changelog
 
+## 0.55.0 - 2026-12-23
+
+- Add the [transaction planner](docs/client.md) at `typehelm/compute`. Estimate compute budgets and priority fees, compare batches and plan address lookup table maintenance.
+- Compare simulated swap proceeds across Orca and Raydium pools. The planner supports split and multi-hop routes, price impact limits and supported Token-2022 transfer fees.
+- Add protected preflight, optional Jito delivery and retry helpers for wallet-approved transactions. Planning alone never sends a swap.
+- Allow RPC bids to follow sustained drops in local fees. Adaptive pricing and smaller compute margins are optional. Check the trade-offs in the client guide before enabling them.
+- Keep existing TypeSOL imports, CLI commands and generated v0 clients compatible.
+
 ## 0.54.0 - 2026-12-22
 
 - Add opt-in direct SBPF v3 compilation for eligible programs. Check the build manifest for

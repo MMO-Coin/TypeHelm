@@ -1,0 +1,112 @@
+{
+  "source": "https://api.mainnet-beta.solana.com",
+  "genesis": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+  "contextSlot": 484885179,
+  "blockTime": 1798004356,
+  "lockedSets": [
+    [
+      "47hq28mcL7q5GhBg7epyGF2dnuJd4MKFt8QhT7CzYUp4",
+      "9tAoQUNB1wKnBSUyc6ukg2pWbeofZJVHxur2UaRBZNZc",
+      "BArWLNarRzS7N1GCwBjNgVnC4866c8oJNRqhb5axf6y4",
+      "AwXcFysn5vntDyiGo9hXDhTMFSg2in7hxj8ED51oZgqo"
+    ],
+    [
+      "7JuwJuNU88gurFnyWeiyGKbFmExMWcmRZntn9imEzdny",
+      "7VLUXrnSSDo9BfCa4NWaQs68g7ddDY1sdXBKW6Xswj9Y",
+      "3rzbbW5Q8MA7sCaowf28hNgACNPecdS2zceWy7Ptzua9",
+      "4MYrPgjgFceyhtwhG1ZX8UVb4wn1aQB5wzMimtFqg7U8"
+    ],
+    [
+      "fAjTnZ9QqJkUmrr8cXutkYhpVge2qqtSZNt9qKn7YC2",
+      "v3YN4d7JRhKFcwtex7qNtyg2r5hKYW96Cayb6GivSvY",
+      "HG2WgeYsjqQhnjhwHj7QdTVvjyWpFRk6VREAQ8MURv2u",
+      "BeMRiScNtZrU1Ce4D6Kv5FYKLyhGTRbmMq2KPVxupuDv"
+    ],
+    [
+      "GBnkXkgmdrziTdL8Hk8fYL1DsFcWMH16GPZL92Zh5dyJ",
+      "CSmpEcn68XCKzLqucsoduXRmomN5Ub63mt6DzXhC4tGE",
+      "7TFYm77xTXbH79gQL46c6N6DqPiifinEazEBA9ZH6gkU",
+      "GEsnpR8HB5HjErp8vYDEgwghj9ETusECQEACxf5gPedF"
+    ],
+    [
+      "47hq28mcL7q5GhBg7epyGF2dnuJd4MKFt8QhT7CzYUp4",
+      "9tAoQUNB1wKnBSUyc6ukg2pWbeofZJVHxur2UaRBZNZc",
+      "BArWLNarRzS7N1GCwBjNgVnC4866c8oJNRqhb5axf6y4",
+      "AwXcFysn5vntDyiGo9hXDhTMFSg2in7hxj8ED51oZgqo",
+      "fAjTnZ9QqJkUmrr8cXutkYhpVge2qqtSZNt9qKn7YC2",
+      "v3YN4d7JRhKFcwtex7qNtyg2r5hKYW96Cayb6GivSvY",
+      "HG2WgeYsjqQhnjhwHj7QdTVvjyWpFRk6VREAQ8MURv2u",
+      "BeMRiScNtZrU1Ce4D6Kv5FYKLyhGTRbmMq2KPVxupuDv"
+    ]
+  ],
+  "sharedFeeWindow": {
+    "firstSlot": 484885140,
+    "lastSlot": 484885179,
+    "microLamportsPerCU": "0"
+  },
+  "tipSource": "https://bundles.jito.wtf/api/v1/bundles/tip_floor",
+  "tipFloor": {
+    "timestampMs": 1798004313000,
+    "lamports": {
+      "25": "1000",
+      "50": "1024",
+      "75": "3471",
+      "95": "279672",
+      "99": "1111935"
+    }
+  },
+  "finalizedSample": {
+    "contextSlot": 484885399,
+    "pool": "47hq28mcL7q5GhBg7epyGF2dnuJd4MKFt8QhT7CzYUp4",
+    "transactions": [
+      {
+        "slot": 484881795,
+        "version": 1,
+        "feeLamports": "5000",
+        "microLamportsPerCU": null
+      },
+      {
+        "slot": 484879805,
+        "version": 1,
+        "feeLamports": "5000",
+        "microLamportsPerCU": null
+      },
+      {
+        "slot": 484879587,
+        "version": 1,
+        "feeLamports": "5000",
+        "microLamportsPerCU": null
+      },
+      {
+        "slot": 484878586,
+        "version": 0,
+        "feeLamports": "15001",
+        "microLamportsPerCU": "7143"
+      },
+      {
+        "slot": 484877022,
+        "version": 1,
+        "feeLamports": "5000",
+        "microLamportsPerCU": null
+      },
+      {
+        "slot": 484871593,
+        "version": 0,
+        "feeLamports": "5002",
+        "microLamportsPerCU": "4"
+      },
+      {
+        "slot": 484867620,
+        "version": 1,
+        "feeLamports": "110000",
+        "microLamportsPerCU": null
+      },
+      {
+        "slot": 484866680,
+        "version": 0,
+        "feeLamports": "5000",
+        "microLamportsPerCU": null
+      }
+    ]
+  }
+}

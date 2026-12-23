@@ -9,13 +9,14 @@ import {
   createTransactionMessage,
   generateKeyPairSigner,
   getAddressEncoder,
+  getCompiledTransactionMessageDecoder,
   lamports,
   pipe,
   setTransactionMessageFeePayerSigner,
   signTransactionMessageWithSigners,
 } from "@solana/kit";
 import { EpochSchedule, FailedTransactionMetadata, LiteSVM } from "litesvm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type DelegationLike,
   type StakeHistoryEntryValue,
@@ -378,9 +379,11 @@ describe("StakeCluster against LiteSVM's Stake program", () => {
     const payer = await generateKeyPairSigner();
     svm.airdrop(payer.address, lamports(10_000n * SOL));
     const cluster = new StakeCluster(svm);
+    const sent = vi.spyOn(svm, "sendTransaction");
     const vote = await createVoteAccount(svm, payer);
     const stake = await createStakeAccount(svm, payer, { staker: payer.address, withdrawer: payer.address, lamports: 1000n * SOL });
     await delegateStake(svm, payer, { stake, vote });
+    expect(sent.mock.calls.map(([tx]) => getCompiledTransactionMessageDecoder().decode(tx.messageBytes).version)).toEqual([0, 0, 0]);
     cluster.nextEpoch();
     expect(cluster.history.get(0n)?.effective).toBe(400_000_000n * SOL);
     expect(cluster.activation(stake)).toEqual(e(1000n * SOL - svm.minimumBalanceForRentExemption(200n)));

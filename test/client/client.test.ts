@@ -1,14 +1,22 @@
 // The generated TypeScript client (`<name>.client.ts`, src/tools/clientgen.ts): its instructions must be byte- and
 // meta-identical to the hand-built ones the other tests send, its decoders must read what the programs wrote, and the
 // files must typecheck under strict settings, for TypeSOL programs and for an Anchor IDL.
-import { SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM, SolanaError, type Address, type Instruction, generateKeyPairSigner, getAddressEncoder } from "@solana/kit";
+import {
+  SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM,
+  SolanaError,
+  type Address,
+  type Instruction,
+  generateKeyPairSigner,
+  getAddressEncoder,
+  getCompiledTransactionMessageDecoder,
+} from "@solana/kit";
 import { web3 } from "@anchor-lang/core";
 import { LiteSVM } from "litesvm";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { ClientIdlError, TYPESOL_ERRORS, generateClient, writeClient, type ClientIdl } from "../../src/tools/clientgen.js";
 import { CompileError, build } from "../../src/compiler/index.js";
 import { BN, SYSTEM_PROGRAM, customError, expectOk, fundedSigner, ix, pda, send, type Deployed } from "../harness.js";
@@ -75,6 +83,7 @@ describe("generated client: counter", () => {
       ),
     );
     expect((await c.pdas.counter({ authority: user.address }))[0]).toBe(counterPda);
+    const sent = vi.spyOn(d.svm, "sendTransaction");
     expectOk(await send(d.svm, user, [init]));
 
     const inc = await c.increment({ authority: user, counter: counterPda }, { by: 5n });
@@ -87,6 +96,8 @@ describe("generated client: counter", () => {
       ),
     );
     expectOk(await send(d.svm, user, [inc, await c.increment({ authority: user, counter: counterPda }, { by: 2 })]));
+    expect(sent.mock.calls.map(([tx]) => getCompiledTransactionMessageDecoder().decode(tx.messageBytes).version)).toEqual([0, 0]);
+    sent.mockRestore();
 
     const decoded = c.accounts.Counter.decode(accountData(d.svm, counterPda));
     expect(decoded).toEqual({ authority: user.address, count: 7n, bump: expect.any(Number) });

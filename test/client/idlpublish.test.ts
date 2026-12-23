@@ -1,13 +1,13 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-import { generateKeyPairSigner } from "@solana/kit";
+import { generateKeyPairSigner, getCompiledTransactionMessageDecoder } from "@solana/kit";
 import { LiteSVM } from "litesvm";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { build } from "../../src/compiler/index.js";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   MAX_IDL_BYTES,
   PROGRAM_METADATA_ID,
@@ -99,7 +99,10 @@ describe("on-chain IDL (Program Metadata program)", () => {
     d.svm.addProgramFromFile(PROGRAM_METADATA_ID, fileURLToPath(new URL("../programs/program_metadata.so", import.meta.url)));
     const author = await fundedSigner(d.svm);
     const chain = svmChain(d.svm);
+    const sent = vi.spyOn(d.svm, "sendTransaction");
     const at = await publishIdl(chain, { program: d.programId, idl: d.idl, payer: author, canonical: false });
+    expect(sent.mock.calls.length).toBeGreaterThan(0);
+    const initialWrites = sent.mock.calls.length;
     expect(at).toBe(await metadataAddress(d.programId, author.address));
     expect(acct(d.svm, at).programAddress).toBe(PROGRAM_METADATA_ID);
     expect(await fetchIdl(chain.rpc, d.programId, author.address)).toEqual(d.idl);
@@ -107,6 +110,8 @@ describe("on-chain IDL (Program Metadata program)", () => {
     const bigger = { ...d.idl, docs: [require("node:crypto").randomBytes(2500).toString("base64")] }; // incompressible: needs a buffer
     expect(await publishIdl(chain, { program: d.programId, idl: bigger, payer: author, canonical: false })).toBe(at);
     expect(await fetchIdl(chain.rpc, d.programId, author.address)).toEqual(bigger);
+    expect(sent.mock.calls.length - initialWrites).toBeGreaterThan(1);
+    for (const [tx] of sent.mock.calls) expect(getCompiledTransactionMessageDecoder().decode(tx.messageBytes).version).toBe(0);
     // Someone else cannot overwrite it; their write lands at their own non-canonical address.
     const other = await fundedSigner(d.svm);
     const theirs = await publishIdl(chain, { program: d.programId, idl: { fake: true }, payer: other, canonical: false });

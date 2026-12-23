@@ -1,0 +1,224 @@
+{
+  "endpoint": "https://api.mainnet-beta.solana.com",
+  "genesis": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+  "program": "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+  "locked": [
+    "47hq28mcL7q5GhBg7epyGF2dnuJd4MKFt8QhT7CzYUp4",
+    "9tAoQUNB1wKnBSUyc6ukg2pWbeofZJVHxur2UaRBZNZc",
+    "BArWLNarRzS7N1GCwBjNgVnC4866c8oJNRqhb5axf6y4",
+    "AwXcFysn5vntDyiGo9hXDhTMFSg2in7hxj8ED51oZgqo"
+  ],
+  "contextSlot": 484607611,
+  "slotMinimums": [
+    [
+      484607572,
+      "0"
+    ],
+    [
+      484607573,
+      "0"
+    ],
+    [
+      484607574,
+      "0"
+    ],
+    [
+      484607575,
+      "0"
+    ],
+    [
+      484607576,
+      "0"
+    ],
+    [
+      484607577,
+      "0"
+    ],
+    [
+      484607578,
+      "0"
+    ],
+    [
+      484607579,
+      "0"
+    ],
+    [
+      484607580,
+      "0"
+    ],
+    [
+      484607581,
+      "0"
+    ],
+    [
+      484607582,
+      "0"
+    ],
+    [
+      484607583,
+      "0"
+    ],
+    [
+      484607584,
+      "0"
+    ],
+    [
+      484607585,
+      "0"
+    ],
+    [
+      484607586,
+      "0"
+    ],
+    [
+      484607587,
+      "0"
+    ],
+    [
+      484607588,
+      "0"
+    ],
+    [
+      484607589,
+      "0"
+    ],
+    [
+      484607590,
+      "0"
+    ],
+    [
+      484607591,
+      "0"
+    ],
+    [
+      484607592,
+      "0"
+    ],
+    [
+      484607593,
+      "0"
+    ],
+    [
+      484607594,
+      "0"
+    ],
+    [
+      484607595,
+      "0"
+    ],
+    [
+      484607596,
+      "0"
+    ],
+    [
+      484607597,
+      "0"
+    ],
+    [
+      484607598,
+      "0"
+    ],
+    [
+      484607599,
+      "0"
+    ],
+    [
+      484607600,
+      "0"
+    ],
+    [
+      484607601,
+      "0"
+    ],
+    [
+      484607602,
+      "0"
+    ],
+    [
+      484607603,
+      "0"
+    ],
+    [
+      484607604,
+      "0"
+    ],
+    [
+      484607605,
+      "0"
+    ],
+    [
+      484607606,
+      "0"
+    ],
+    [
+      484607607,
+      "0"
+    ],
+    [
+      484607608,
+      "0"
+    ],
+    [
+      484607609,
+      "0"
+    ],
+    [
+      484607610,
+      "0"
+    ],
+    [
+      484607611,
+      "0"
+    ]
+  ],
+  "landed": [
+    {
+      "slot": 484607237,
+      "version": 1,
+      "feeLamports": "5000",
+      "microLamportsPerCU": null
+    },
+    {
+      "slot": 484605175,
+      "version": 1,
+      "feeLamports": "5000",
+      "microLamportsPerCU": null
+    },
+    {
+      "slot": 484605117,
+      "version": 0,
+      "feeLamports": "5001",
+      "microLamportsPerCU": "2"
+    },
+    {
+      "slot": 484593899,
+      "version": 0,
+      "feeLamports": "5001",
+      "microLamportsPerCU": "3"
+    },
+    {
+      "slot": 484591715,
+      "version": 1,
+      "feeLamports": "5000",
+      "microLamportsPerCU": null
+    },
+    {
+      "slot": 484591635,
+      "version": 0,
+      "feeLamports": "63191",
+      "microLamportsPerCU": "141935"
+    },
+    {
+      "slot": 484591278,
+      "version": 1,
+      "feeLamports": "5000",
+      "microLamportsPerCU": null
+    },
+    {
+      "slot": 484591140,
+      "version": 1,
+      "feeLamports": "5000",
+      "microLamportsPerCU": null
+    }
+  ]
+}

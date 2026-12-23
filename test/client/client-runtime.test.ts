@@ -3,6 +3,9 @@
 // behind a small stand-in for the kit RPC and subscription objects (only the methods the helpers call).
 import {
   type Address,
+  SOLANA_ERROR__TRANSACTION__SIGNATURES_MISSING,
+  appendTransactionMessageInstructions,
+  createTransactionMessage,
   generateKeyPairSigner,
   getAddressDecoder,
   getAddressEncoder,
@@ -11,13 +14,18 @@ import {
   getBase58Encoder,
   getBase64Decoder,
   getBase64Encoder,
+  getBase64EncodedWireTransaction,
+  getSignatureFromTransaction,
   getTransactionDecoder,
+  pipe,
+  setTransactionMessageFeePayerSigner,
+  signTransactionMessageWithSigners,
 } from "@solana/kit";
 import { FailedTransactionMetadata, LiteSVM, type TransactionMetadata } from "litesvm";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { writeClient } from "../../src/tools/clientgen.js";
 import { build } from "../../src/compiler/index.js";
 import { svmConnection } from "../../src/tools/svmrpc.js";
@@ -52,13 +60,51 @@ describe("generated client: runtime helpers", () => {
   let svm: LiteSVM;
   let c: Any;
   let programId: Address;
+  let soPath: string;
   beforeAll(async () => {
     programId = (await generateKeyPairSigner()).address;
     const res = build(path.join(ROOT, "test/fixtures/sdk.ts"), path.join(OUT, "sdk"), programId);
+    soPath = res.soPath;
     const file = writeClient(res.idl, path.join(OUT, "sdk", `${res.model.name}.client.ts`)).path;
     svm = new LiteSVM().withSigverify(false);
     svm.addProgramFromFile(programId, res.soPath);
     c = ((await import(pathToFileURL(file).href)) as Record<string, unknown>).sdk;
+  });
+
+  it("submits the signed Kit v0 bytes and indexes a sponsored transaction by the payer signature", async () => {
+    const verified = new LiteSVM().withSigverify(true);
+    verified.addProgramFromFile(programId, soPath);
+    const connection = svmConnection(verified);
+    const payer = await fundedSigner(verified);
+    const owner = await fundedSigner(verified);
+    const [tally] = await c.pdas.tally({ owner });
+    const instructions = [await c.open({ owner }), await c.add({ owner, tally }, { by: 3n }), await c.addCpi({ owner, tally }, { by: 4n })];
+    const expected = await pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(payer, m),
+      (m) => verified.setTransactionMessageLifetimeUsingLatestBlockhash(m),
+      (m) => appendTransactionMessageInstructions(instructions, m),
+      (m) => signTransactionMessageWithSigners(m),
+    );
+    const sent = vi.spyOn(verified, "sendTransaction");
+    const signature = await c.sendInstructions(connection, payer, instructions);
+    expect(sent).toHaveBeenCalledTimes(1);
+    const actual = sent.mock.calls[0]![0];
+    expect(getBase64EncodedWireTransaction(actual)).toBe(getBase64EncodedWireTransaction(expected));
+    expect(Object.keys(actual.signatures)).toEqual([payer.address, owner.address]);
+    expect(signature).toBe(getSignatureFromTransaction(expected));
+    expect(signature).toBe(getBase58Decoder().decode(actual.signatures[payer.address]!));
+    expect(connection.transactions.map((t) => t.signature)).toEqual([signature]);
+    expect(await c.views.total(connection.rpc, payer, { tally })).toBe(7n);
+
+    // An address suffices for simulation, but cannot sign on behalf of the owner.
+    const unsigned = await c.add({ owner: owner.address, tally }, { by: 1n });
+    expect((await c.simulate(connection.rpc, payer, [unsigned])).err).toBeNull();
+    await expect(c.sendInstructions(connection, payer, [unsigned])).rejects.toMatchObject({
+      context: { __code: SOLANA_ERROR__TRANSACTION__SIGNATURES_MISSING },
+    });
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect((await c.accounts.Tally.fetch(connection.rpc, tally)).count).toBe(7n);
   });
 
   it("sends, lists, fetches, views and watches accounts", async () => {
@@ -163,8 +209,10 @@ describe("generated client: runtime helpers", () => {
     const events = await take(c.watchEvents(rpcSubscriptions, { abortSignal: abort.signal }), 1, abort);
     expect(events).toEqual([{ signature: results.at(-1)!.signature, event: { name: "Added", data: { by: 3n, count: 3n } } }]);
     // With an RPC, emitCpi events too: the transaction is fetched and its inner instructions read.
+    const lookups = vi.spyOn(rpc, "getTransaction");
     const abort2 = new AbortController();
     const all = await take(c.watchEvents(rpcSubscriptions, { abortSignal: abort2.signal, rpc }), 2, abort2);
+    expect(lookups).toHaveBeenCalledWith(results.at(-1)!.signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" });
     expect(all.map((e: Any) => e.event.data.by)).toEqual([3n, 4n]);
   });
 

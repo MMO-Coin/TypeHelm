@@ -3,6 +3,9 @@
 This document is for people changing TypeHelm itself. To write programs with it, read the [README](../README.md) and
 the [language guide](language.md).
 
+For the path from a program's IDL to a signed transaction, see [transaction architecture](transaction-architecture.md)
+and the [v0 compatibility inventory](transaction-compatibility.md).
+
 ## Pipeline
 
 ```

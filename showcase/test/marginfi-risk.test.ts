@@ -2478,7 +2478,8 @@ describe("Marginfi v2 port against the mainnet binary: withdrawals, borrows and 
       );
     };
     const a = u.account;
-    await place("one bank", u.owner, a, [usdc.address], sl(ONE));
+    expect(await place("one bank", u.owner, a, [usdc.address], sl(ONE))).toMatch(/code: 6105\b/);
+    expect(await place("one bank by someone else", other, a, [usdc.address], sl(ONE))).toMatch(/code: 6042\b/);
     await place("one bank twice", u.owner, a, [usdc.address, usdc.address], sl(ONE));
     await place("three banks", u.owner, a, [usdc.address, sol.address, third.address], sl(ONE));
     await place("by someone else", other, a, [usdc.address, sol.address], sl(ONE));

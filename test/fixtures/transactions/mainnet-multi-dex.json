@@ -1,0 +1,59 @@
+{
+  "genesis": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+  "wsol": "So11111111111111111111111111111111111111112",
+  "usdc": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "rows": [
+    {
+      "signature": "2E6dsHtxej7vtXdxb6T1AgHSmBQYBC9RpGXb7AqQJodEDMhP8Zbspiwf7Nfy4LW8FXq8pPoVJ1Q1fPdfc2ai5U3r",
+      "slot": 484930645,
+      "feeLamports": 51589,
+      "forward": false,
+      "orca": {
+        "pool": "83v8iPyZihDEjDdY8RdZddyZNyUtXngz69Lgo9Kt5d6d",
+        "sqrtPriceX64": "4484683165384304754",
+        "postPriceX64": "4484764122403184590",
+        "endTick": -28285,
+        "liquidity": "161730994014",
+        "feeMillionths": 100,
+        "input": "709858",
+        "output": "12008703"
+      },
+      "raydium": [
+        {
+          "pool": "fAjTnZ9QqJkUmrr8cXutkYhpVge2qqtSZNt9qKn7YC2",
+          "reserveIn": "21494499",
+          "reserveOut": "364022359",
+          "feeMillionths": 50,
+          "input": "6692",
+          "output": "113280"
+        }
+      ]
+    },
+    {
+      "signature": "Jg5PpGCS6gsqgUx2hfvVJEb71PBkh1GeQbV5fXFSMzDjVHbA9iywQxtRi8zoCFxF3bripmZiTwiHLRCN5MwmG3t",
+      "slot": 484913524,
+      "feeLamports": 5001,
+      "forward": true,
+      "orca": {
+        "pool": "83v8iPyZihDEjDdY8RdZddyZNyUtXngz69Lgo9Kt5d6d",
+        "sqrtPriceX64": "4473535187639179264",
+        "postPriceX64": "4473528993770192181",
+        "endTick": -28336,
+        "liquidity": "161730994014",
+        "feeMillionths": 100,
+        "input": "923459",
+        "output": "54304"
+      },
+      "raydium": [
+        {
+          "pool": "fAjTnZ9QqJkUmrr8cXutkYhpVge2qqtSZNt9qKn7YC2",
+          "reserveIn": "364894860",
+          "reserveOut": "21443065",
+          "feeMillionths": 50,
+          "input": "76541",
+          "output": "4496"
+        }
+      ]
+    }
+  ]
+}

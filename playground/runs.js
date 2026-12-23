@@ -1,5 +1,5 @@
 const playground = {
-  "version": "0.54.0",
+  "version": "0.55.0",
   "published": "0.54.0",
   "demos": {
     "counter": [

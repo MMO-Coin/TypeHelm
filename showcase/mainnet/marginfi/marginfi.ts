@@ -4022,10 +4022,11 @@ const MAX_ORDER_SLIPPAGE: u32 = 429496729n;
 const MARGINFI_ACCOUNT_DISCRIMINATOR: u64 = 3034426136269599299n;
 
 /**
- * keys_sha256_hash: sha256 of the bank keys in byte order, the order's seed. The original hashes any number of keys and
- * wants two afterwards; here two come first (a transaction wrong in that and another way fails differently).
+ * Hash bank keys in byte order. A one-bank request still needs its real seed so account
+ * constraints run before the handler rejects the count. Other unsupported lengths fail here.
  */
 function orderSeed(keys: Vec<Pubkey>): Hash {
+  if (keys.length === 1n) return sha256(keys.get(0n));
   require(keys.length === 2n, MarginfiError.InvalidBalanceCount);
   const a = keys.get(0n);
   const b = keys.get(1n);
@@ -4061,6 +4062,7 @@ export function marginfiAccountPlaceOrder(
   constraint(group, !protocolPaused(group), MarginfiError.ProtocolPaused);
   constraint(marginfi_account, orderStateOk(marginfi_account, false), MarginfiError.UnexpectedOrderExecutionState);
   const bump = order.create(fee_payer, ["order", marginfi_account.key, orderSeed(bank_keys)]);
+  require(bank_keys.length === 2n, MarginfiError.InvalidBalanceCount);
   const k1 = bank_keys.get(0n);
   const k2 = bank_keys.get(1n);
   require(k1 !== k2, MarginfiError.DuplicateBalance);

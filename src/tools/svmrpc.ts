@@ -28,7 +28,7 @@ import {
   getCompiledTransactionMessageDecoder,
   getTransactionDecoder,
 } from "@solana/kit";
-import { FailedTransactionMetadata, type LiteSVM, type TransactionMetadata } from "litesvm";
+import { FailedTransactionMetadata, type LiteSVM, type SimulatedTransactionInfo, type TransactionMetadata } from "litesvm";
 
 export interface SvmConnection {
   rpc: Rpc<SolanaRpcApi>;
@@ -100,12 +100,13 @@ interface Sent {
   keys: readonly Address[];
 }
 
-export function svmConnection(svm: LiteSVM): SvmConnection {
+export function svmConnection(svm: LiteSVM, options: { includeTokenBalances?: boolean } = {}): SvmConnection {
   const transactions: SvmConnection["transactions"] = [];
   const known = new Set<Address>();
   // Every transaction sent (failed ones too) for log subscriptions, the account keys of each, and live subscribers.
   const sent: Sent[] = [];
   const accountKeys = new Map<string, readonly Address[]>();
+  const loadedKeys = new Map<string, { writable: Address[]; readonly: Address[] }>();
   const logListeners = new Set<(n: Sent) => void>();
   const accountListeners = new Map<Address, Set<() => void>>();
   const record = (n: Sent) => {
@@ -116,7 +117,24 @@ export function svmConnection(svm: LiteSVM): SvmConnection {
   };
   const decode = (wire: string) => {
     const tx = getTransactionDecoder().decode(getBase64Encoder().encode(wire));
-    return { tx, keys: getCompiledTransactionMessageDecoder().decode(tx.messageBytes).staticAccounts };
+    const message = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
+    const writable: Address[] = [];
+    const readonly: Address[] = [];
+    if (message.version === 0)
+      for (const lookup of message.addressTableLookups ?? []) {
+        const account = svm.getAccount(lookup.lookupTableAddress);
+        if (!account.exists) continue;
+        // Match the runtime's key order across all tables. LiteSVM validates ownership and active indices.
+        const load = (indexes: readonly number[], out: Address[]) => {
+          for (const index of indexes) {
+            const offset = 56 + 32 * index;
+            if (offset + 32 <= account.data.length) out.push(getAddressDecoder().decode(account.data, offset));
+          }
+        };
+        load(lookup.writableIndexes, writable);
+        load(lookup.readonlyIndexes, readonly);
+      }
+    return { tx, staticKeys: message.staticAccounts, keys: [...message.staticAccounts, ...writable, ...readonly], loaded: { writable, readonly } };
   };
   const encoded = (a: Address) => {
     const acct = svm.getAccount(a);
@@ -146,7 +164,7 @@ export function svmConnection(svm: LiteSVM): SvmConnection {
     getBalance: (a: Address) => reply({ context: { slot: 0n }, value: svm.getBalance(a) ?? 0n }),
     sendTransaction: (wire: string) => ({
       send: async () => {
-        const { tx, keys } = decode(wire);
+        const { tx, keys, staticKeys, loaded } = decode(wire);
         const res = svm.sendTransaction(tx as never);
         svm.expireBlockhash();
         if (res instanceof FailedTransactionMetadata) {
@@ -157,7 +175,8 @@ export function svmConnection(svm: LiteSVM): SvmConnection {
         for (const k of keys) known.add(k);
         const signature = getBase58Decoder().decode(res.signature());
         transactions.push({ signature, meta: res });
-        accountKeys.set(signature, keys);
+        accountKeys.set(signature, staticKeys);
+        if (loaded.writable.length || loaded.readonly.length) loadedKeys.set(signature, loaded);
         record({ signature, logs: res.logs(), err: null, keys });
         return signature;
       },
@@ -167,10 +186,11 @@ export function svmConnection(svm: LiteSVM): SvmConnection {
         // Simulations are usually unsigned (sigVerify: false): turn LiteSVM's check off for this one only.
         const inner = (svm as unknown as { inner?: { getSigverify?: () => boolean } }).inner;
         const restore = config.sigVerify === false && inner?.getSigverify?.() === true;
+        const decoded = decode(wire);
         if (restore) svm.withSigverify(false);
         let res;
         try {
-          res = svm.simulateTransaction(decode(wire).tx as never);
+          res = svm.simulateTransaction(decoded.tx as never);
         } finally {
           if (restore) svm.withSigverify(true);
         }
@@ -181,10 +201,42 @@ export function svmConnection(svm: LiteSVM): SvmConnection {
           };
         const meta = res.meta();
         const ret = meta.returnData();
+        function balances(changes: ReturnType<SimulatedTransactionInfo["postAccounts"]>) {
+          const changed = new Map(changes.map((a) => [a.address, a]));
+          return decoded.keys.flatMap((address, accountIndex) => {
+            const original = svm.getAccount(address);
+            const account = changed.get(address) ?? (original.exists ? original : null);
+            if (!account) return [];
+            const { programAddress: programId, data } = account;
+            if (
+              programId === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+                ? data.length !== 165
+                : programId !== "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" || (data.length !== 165 && data[165] !== 2)
+            )
+              return [];
+            const mint = getAddressDecoder().decode(data, 0);
+            const mintAccount = svm.getAccount(mint);
+            if (!mintAccount.exists || mintAccount.programAddress !== programId || mintAccount.data.length < 82) return [];
+            const decimals = mintAccount.data[44]!;
+            const amount = new DataView(data.buffer, data.byteOffset, data.byteLength).getBigUint64(64, true).toString();
+            const digits = amount.padStart(decimals + 1, "0");
+            const uiAmountString = decimals ? (digits.slice(0, -decimals) + "." + digits.slice(-decimals)).replace(/\.?0+$/, "") : amount;
+            return [
+              {
+                accountIndex,
+                mint,
+                owner: getAddressDecoder().decode(data, 32),
+                programId,
+                uiTokenAmount: { amount, decimals, uiAmount: Number(uiAmountString), uiAmountString },
+              },
+            ];
+          });
+        }
         return {
           context: { slot: 0n },
           value: {
             err: null,
+            ...(options.includeTokenBalances && { preTokenBalances: balances([]), postTokenBalances: balances(res.postAccounts()) }),
             logs: meta.logs(),
             unitsConsumed: meta.computeUnitsConsumed(),
             returnData: ret.data().length ? { programId: getAddressDecoder().decode(ret.programId()), data: [b64(ret.data()), "base64"] } : null,
@@ -193,7 +245,7 @@ export function svmConnection(svm: LiteSVM): SvmConnection {
       },
     }),
     getAccountInfo: (a: Address) => reply({ context: { slot: 0n }, value: encoded(a) }),
-    getMultipleAccounts: (addresses: Address[]) => reply({ context: { slot: 0n }, value: addresses.map(encoded) }),
+    getMultipleAccounts: (addresses: Address[]) => reply({ context: { slot: svm.getClock().slot }, value: addresses.map(encoded) }),
     getProgramAccounts: (program: Address, config: { filters?: { memcmp?: { offset: bigint; bytes: string }; dataSize?: bigint }[] } = {}) =>
       reply(
         [...known]
@@ -221,6 +273,7 @@ export function svmConnection(svm: LiteSVM): SvmConnection {
               transaction: { signatures: [signature], message: { accountKeys: accountKeys.get(signature) ?? [] } },
               meta: {
                 err: null,
+                ...(loadedKeys.has(signature) ? { loadedAddresses: loadedKeys.get(signature) } : {}),
                 logMessages: t.meta.logs(),
                 computeUnitsConsumed: t.meta.computeUnitsConsumed(),
                 innerInstructions: t.meta.innerInstructions().map((group, index) => ({

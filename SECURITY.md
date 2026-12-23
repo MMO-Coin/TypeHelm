@@ -77,3 +77,13 @@ Anything where a program compiled by TypeHelm behaves differently from its sourc
 in a way an attacker can use: missing or bypassable account checks, memory safety in the runtime, wrong
 arithmetic, IDL/encoding mismatches, unsafe defaults in the CLI. Bugs in programs written with TypeHelm are the
 responsibility of their authors, unless the language made the safe version impossible or misleading.
+
+## Transaction planning
+
+Report any case where a planner exceeds an explicit fee cap, a retry changes an approved message,
+or private delivery sends a transaction to a public endpoint. Share a redacted reproduction with
+synthetic accounts. Never attach signed transactions.
+
+Review the final instructions, accounts, minimum output, fees and tips in your wallet.
+Pool listings and fee history are estimates. Use an RPC you trust for simulation, including
+when you plan to submit privately. Simulation can reveal the trade to the RPC operator.
