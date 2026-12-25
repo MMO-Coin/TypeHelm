@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="635" viewBox="0 0 960 635" role="img" aria-labelledby="title desc">
+  <title id="title">SBPF v3 • Tagged calls • TypeHelm 0.54.0</title>
+  <desc id="desc">Mean CU per call • Phase 38 reference sample • Lower is better. Successful calls, TypeHelm, Signed transfers 3,097.72. Successful calls, TypeHelm, Calculations 134.90. Successful calls, Rootbit, Signed transfers 3,111.17. Successful calls, Rootbit, Calculations 139.96. Successful calls, Lean-SVM, Signed transfers 5,892.83. Successful calls, Lean-SVM, Calculations 424.88. Successful calls, rattlec, Signed transfers 8,180.33. Successful calls, rattlec, Calculations 706.18. Rejected calls, TypeHelm, Signed transfers 1,042.73. Rejected calls, TypeHelm, Calculations 162.59. Rejected calls, Rootbit, Signed transfers 970.62. Rejected calls, Rootbit, Calculations 58.25. Rejected calls, Lean-SVM, Signed transfers 2,871.73. Rejected calls, Lean-SVM, Calculations 136.06. Rejected calls, rattlec, Signed transfers 4,250.16. Rejected calls, rattlec, Calculations 354.75. 40,000 successful and 280,000 rejected transfers • 140,000 calculations per outcome</desc>
+  <defs>
+    <radialGradient id="sky" cx="0" cy="0" r="1">
+      <stop stop-color="#e0eef9"/><stop offset="1" stop-color="#f4f8fd"/>
+    </radialGradient>
+    <linearGradient id="sail" x2="1" y2="0">
+      <stop stop-color="#538bfa"/><stop offset="1" stop-color="#009a81"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="960" height="635" rx="24" fill="url(#sky)"/>
+  <g transform="translate(58 54) scale(.4)">
+    <path fill="#006755" d="M-63 -56H59L43 -30H10L-22 23H-53L-21 -30H-63Z"/>
+    <path fill="#7e98ff" d="M26 -18H54L28 25H0Z"/>
+    <path fill="#081a30" d="M-61 37H47L20 56H-39Z"/>
+  </g>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+    <text x="99" y="51" font-size="29" font-weight="700" fill="#081a30" text-anchor="start">SBPF v3 • Tagged calls</text>
+    <text x="99" y="80" font-size="18" font-weight="400" fill="#405b76" text-anchor="start">Mean CU per call • Phase 38 reference sample • Lower is better</text>
+    <rect x="708" y="27" width="220" height="40" rx="20" fill="#d1e6f5"/>
+    <text x="818" y="53" font-size="17" font-weight="600" fill="#006755" text-anchor="middle">TypeHelm 0.54.0</text>
+    <text x="34" y="128" font-size="18" font-weight="600" fill="#405b76" text-anchor="start">Successful calls</text>
+    <text x="220" y="128" font-size="19" font-weight="600" fill="#243f5b" text-anchor="start">Signed transfers</text>
+    <text x="585" y="128" font-size="19" font-weight="600" fill="#243f5b" text-anchor="start">Calculations</text>
+    <rect x="18" y="141" width="924" height="46" rx="11" fill="#d5f5ed"/>
+    <text x="34" y="171" font-size="20" font-weight="700" fill="#006755" text-anchor="start">TypeHelm</text>
+    <rect x="220" y="156" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="220" y="156" width="84.1" height="16" rx="5" fill="url(#sail)"/>
+    <text x="560" y="171" font-size="20" font-weight="700" fill="#006755" text-anchor="end">3,097.72</text>
+    <rect x="585" y="156" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="585" y="156" width="42.4" height="16" rx="5" fill="url(#sail)"/>
+    <text x="925" y="171" font-size="20" font-weight="700" fill="#006755" text-anchor="end">134.90</text>
+    <text x="34" y="218" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">Rootbit</text>
+    <rect x="220" y="203" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="220" y="203" width="84.4" height="16" rx="5" fill="#819abc"/>
+    <text x="560" y="218" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">3,111.17</text>
+    <rect x="585" y="203" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="585" y="203" width="44" height="16" rx="5" fill="#819abc"/>
+    <text x="925" y="218" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">139.96</text>
+    <text x="34" y="265" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">Lean-SVM</text>
+    <rect x="220" y="250" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="220" y="250" width="159.9" height="16" rx="5" fill="#819abc"/>
+    <text x="560" y="265" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">5,892.83</text>
+    <rect x="585" y="250" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="585" y="250" width="133.6" height="16" rx="5" fill="#819abc"/>
+    <text x="925" y="265" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">424.88</text>
+    <text x="34" y="312" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">rattlec</text>
+    <rect x="220" y="297" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="220" y="297" width="222" height="16" rx="5" fill="#819abc"/>
+    <text x="560" y="312" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">8,180.33</text>
+    <rect x="585" y="297" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="585" y="297" width="222" height="16" rx="5" fill="#819abc"/>
+    <text x="925" y="312" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">706.18</text>
+    <text x="34" y="367" font-size="18" font-weight="600" fill="#405b76" text-anchor="start">Rejected calls</text>
+    <text x="220" y="367" font-size="19" font-weight="600" fill="#243f5b" text-anchor="start">Signed transfers</text>
+    <text x="585" y="367" font-size="19" font-weight="600" fill="#243f5b" text-anchor="start">Calculations</text>
+    <rect x="18" y="380" width="924" height="46" rx="11" fill="#d5f5ed"/>
+    <text x="34" y="410" font-size="20" font-weight="700" fill="#006755" text-anchor="start">TypeHelm</text>
+    <rect x="220" y="395" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="220" y="395" width="28.3" height="16" rx="5" fill="url(#sail)"/>
+    <text x="560" y="410" font-size="20" font-weight="700" fill="#006755" text-anchor="end">1,042.73</text>
+    <rect x="585" y="395" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="585" y="395" width="51.1" height="16" rx="5" fill="url(#sail)"/>
+    <text x="925" y="410" font-size="20" font-weight="700" fill="#006755" text-anchor="end">162.59</text>
+    <text x="34" y="457" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">Rootbit</text>
+    <rect x="220" y="442" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="220" y="442" width="26.3" height="16" rx="5" fill="#819abc"/>
+    <text x="560" y="457" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">970.62</text>
+    <rect x="585" y="442" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="585" y="442" width="18.3" height="16" rx="5" fill="#819abc"/>
+    <text x="925" y="457" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">58.25</text>
+    <text x="34" y="504" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">Lean-SVM</text>
+    <rect x="220" y="489" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="220" y="489" width="77.9" height="16" rx="5" fill="#819abc"/>
+    <text x="560" y="504" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">2,871.73</text>
+    <rect x="585" y="489" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="585" y="489" width="42.8" height="16" rx="5" fill="#819abc"/>
+    <text x="925" y="504" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">136.06</text>
+    <text x="34" y="551" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">rattlec</text>
+    <rect x="220" y="536" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="220" y="536" width="115.3" height="16" rx="5" fill="#819abc"/>
+    <text x="560" y="551" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">4,250.16</text>
+    <rect x="585" y="536" width="222" height="16" rx="5" fill="#dfe8f3"/>
+    <rect x="585" y="536" width="111.5" height="16" rx="5" fill="#819abc"/>
+    <text x="925" y="551" font-size="20" font-weight="500" fill="#243f5b" text-anchor="end">354.75</text>
+    <text x="34" y="606" font-size="18" font-weight="400" fill="#405b76" text-anchor="start">40,000 successful and 280,000 rejected transfers • 140,000 calculations per outcome</text>
+  </g>
+</svg>

@@ -11,6 +11,17 @@ Each build includes an Anchor-compatible IDL and a typed client for your app.
 The starting point is [TypeSOL 0.51.0](https://github.com/typesol-lang/typesol/releases/tag/v0.51.0).
 The compiler and runtime have not had an independent audit. Start with local tests.
 
+<!-- bench:overview -->
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/benchmarks-mobile-dark.svg">
+  <source media="(max-width: 600px)" srcset="assets/readme/benchmarks-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/benchmarks-dark.svg">
+  <img alt="TypeHelm used the fewest compute units on 9 of 9 instructions. TypeHelm 17.8% of Anchor’s CU, 46.5 KB. Pinocchio 22.2% of Anchor’s CU, 71.9 KB. Native Rust 55.4% of Anchor’s CU, 109.4 KB. Anchor 100.0% of Anchor’s CU, 494.8 KB." src="assets/readme/benchmarks-light.svg" width="960">
+</picture>
+<!-- /bench:overview -->
+
+[How we measured compute and size](#starter-programs) · [SBPF v3 comparison](#tagged-instructions) · [Explore the benchmarks](https://typehelm.com/#benchmarks)
+
 ## Try it in your browser
 
 [Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.55.0/TypeHelm.html) and open the HTML file in your browser.
@@ -306,11 +317,33 @@ Signed transfers run separately. The smaller signed programs generally cost more
 on success. Check the [security model](docs/security-model.md#sbpf-v3-builds) before enabling
 these options. Compute units do not measure network latency or fees.
 
+### Tagged instructions
+
+This comparison uses TypeHelm’s tagged instructions with detailed errors. Rootbit uses raw inputs for
+calculations. The bars show mean compute units per call in the reference sample.
+
+<!-- bench:replay -->
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/replay-mobile-dark.svg">
+  <source media="(max-width: 600px)" srcset="assets/readme/replay-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/replay-dark.svg">
+  <img alt="Mean compute units per call for signed transfers and calculations. Successful calls • TypeHelm 3,097.72 and 134.90, Rootbit 3,111.17 and 139.96, Lean-SVM 5,892.83 and 424.88, rattlec 8,180.33 and 706.18. Rejected calls • TypeHelm 1,042.73 and 162.59, Rootbit 970.62 and 58.25, Lean-SVM 2,871.73 and 136.06, rattlec 4,250.16 and 354.75" src="assets/readme/replay-light.svg" width="960">
+</picture>
+
+**Successful calls.** TypeHelm used the fewest CU on average for both workloads.
+
+**Rejected calls.** Rootbit used the fewest CU on average for both workloads.
+
+[Reference data](benchmarks/phase12/scale-v3/optimized.csv) · [Compare workloads and error settings](https://typehelm.com/#calls)
+<!-- /bench:replay -->
+
 ### Published CLI measurements
 
 We also ran the published TypeHelm 0.52.0 and TypeSOL 0.51.0 compilers on the same counter, vault and XP programs.
 Both produced identical binaries and used the same compute units on successful and rejected calls.
 [See all 20 rounds and reproduce the comparison](docs/testing.md#published-cli-comparison).
+
+### Starter programs
 
 <!-- bench:source -->
 [TypeHelm 0.55.0](https://github.com/MMO-Coin/TypeHelm/commit/8888b4a6834394a421a59020d27e9035284e01cc) ran 20 rounds in LiteSVM using the [benchmark harness](https://github.com/typesol-lang/benchmarks/tree/0996d0337a6053c7c9f70110b9e87861c2ac2740). [Measurements and toolchains](docs/benchmarks.json) · [Reproduce the run](docs/testing.md#benchmarks)
@@ -320,10 +353,8 @@ We sent identical transactions to four implementations of counter, vault and esc
 instruction encoding, account layout and checks. The harness compares final account state before reporting
 mean compute units per call. Lower numbers mean less compute for that instruction.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/benchmarks-dark.svg">
-  <img alt="Compute units relative to Anchor and combined binary sizes for the three starter programs" src="assets/readme/benchmarks-light.svg">
-</picture>
+The chart at the top divides each instruction’s compute units (CU) by Anchor’s for the same instruction,
+then takes the geometric mean of those ratios. Binary size is the sum of the three compiled programs.
 
 <!-- bench:table -->
 | Instruction | TypeHelm | Pinocchio 0.10 | Native Rust | Anchor 1.0.2 |
@@ -347,15 +378,21 @@ three programs were written for this comparison. Compute costs alone tell you no
 ### Official Solana examples
 
 <!-- bench:official -->
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/examples-mobile-dark.svg">
+  <source media="(max-width: 600px)" srcset="assets/readme/examples-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/examples-dark.svg">
+  <img alt="TypeHelm used fewer compute units than Pinocchio on 14 of 26 instructions, Native Rust on 26 of 26 instructions, Anchor on 26 of 26 instructions." src="assets/readme/examples-light.svg" width="960">
+</picture>
+
 Across 17 programs from `solana-developers/program-examples@de09019`, TypeHelm used fewer compute units than Anchor on 26 of 26 instructions and fewer than native Rust on 26 of 26. Compared with Pinocchio, TypeHelm used fewer on 14 and more on 12 of the 26 instructions measured in both.
 <!-- /bench:official -->
 
-Those Pinocchio versions often do less: favorites, close-account and
-program-derived-addresses take the PDA bump from the client instead of searching for it on chain, and pda-rent-payer
-checks the client's bump instead of finding the canonical one; program-derived-addresses' increment checks neither the
-address nor the owner of the account it writes; transfer-sol checks neither that the recipient is a System account nor
-that the paying account of `transfer_sol_with_program` belongs to the program. The notes for each program, and every
-figure, are in the harness's `results.json` after running `official.ts`.
+The examples differ in the checks they perform. In the Pinocchio versions, favorites, close-account and
+program-derived-addresses take the PDA bump from the client. The pda-rent-payer example checks the supplied
+bump without finding the canonical one. The increment instruction in program-derived-addresses skips address
+and owner checks. In transfer-sol, the code skips the recipient’s System account check and the paying account’s
+ownership check in `transfer_sol_with_program`. Run `official.ts` in the harness for per-program notes in `results.json`.
 
 ## Upstream results
 

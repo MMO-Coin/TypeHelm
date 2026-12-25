@@ -1,6 +1,6 @@
 /**
  * Refresh the README numbers from a four-way benchmark run (results.json of github.com/typesol-lang/benchmarks):
- * the summary chart (assets/readme/benchmarks-{dark,light}.svg), the table between the bench:table markers in README.md
+ * the dark and light charts in assets/readme, the table between the bench:table markers in README.md
  * and, between the bench:official markers, the counts of the official program-examples run (`official` in results.json,
  * written by the benchmarks' official.ts).
  *
@@ -9,12 +9,15 @@
  *
  * Run it in the same change as anything that moves the numbers, so the README never shows stale figures.
  */
+import { comparison, examples, format } from "./readme-charts.ts";
+import { replay } from "./readme-replay.ts";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 interface Toolchain {
+  typesolBuild?: { sbpf: string };
   typesol?: string;
   typesolCommit?: string;
   anchorLang?: string | null;
@@ -59,6 +62,9 @@ if (r.typehelm) {
   const compiler = `checkout ${r.typehelm.version}+ (TYPESOL_REPO)`;
   if (
     !sha.test(r.typehelm.harness) ||
+    !/^\d+\.\d+\.\d+$/.test(r.typehelm.version) ||
+    r.toolchain?.typesolBuild?.sbpf !== "v0" ||
+    r.official?.toolchain?.typesolBuild?.sbpf !== "v0" ||
     !commit ||
     !sha.test(commit) ||
     r.toolchain?.typesol !== compiler ||
@@ -94,55 +100,6 @@ const kb = (impl: Impl) => programs.reduce((s, p) => s + r.programs[p]!.binaryKb
 const wins = rows.filter((row) => row.cu.typesol < row.cu.pinocchio).length;
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-const THEMES = {
-  dark: { fg: "#e6edf3", muted: "#9198a1", track: "#21262d", other: "#6e7681" },
-  light: { fg: "#1f2328", muted: "#59636e", track: "#eff2f5", other: "#8c959f" },
-};
-
-function svg(theme: keyof typeof THEMES): string {
-  const t = THEMES[theme];
-  const W = 900;
-  const panel = (x: number, title: string, note: string, values: { name: string; v: number; label: string; ours: boolean }[]) => {
-    const max = Math.max(...values.map((v) => v.v));
-    const bar = 220;
-    const out = [`<text x="${x}" y="28" class="title">${title}</text>`, `<text x="${x}" y="48" class="note">${note}</text>`];
-    values.forEach((v, i) => {
-      const y = 78 + i * 34;
-      const w = Math.max(3, (v.v / max) * bar);
-      out.push(
-        `<text x="${x}" y="${y + 13}" class="${v.ours ? "name ours" : "name"}">${v.name}</text>`,
-        `<rect x="${x + 104}" y="${y}" width="${bar}" height="18" rx="4" fill="${t.track}"/>`,
-        `<rect x="${x + 104}" y="${y}" width="${w.toFixed(1)}" height="18" rx="4" fill="${v.ours ? "url(#brand)" : t.other}"/>`,
-        `<text x="${x + 104 + bar + 12}" y="${y + 13}" class="${v.ours ? "num ours" : "num"}">${v.label}</text>`,
-      );
-    });
-    return out.join("\n  ");
-  };
-  const cu = IMPLS.map((i) => ({ name: i.name, v: share(i.key), label: `${share(i.key).toFixed(0)}%`, ours: i.key === "typesol" }));
-  const size = IMPLS.map((i) => ({ name: i.name, v: kb(i.key), label: `${kb(i.key).toFixed(1)} KB`, ours: i.key === "typesol" }));
-  const caption = `${programs.join(", ")} · ${rows.length} instructions · fewer compute units than Pinocchio on ${wins} of ${rows.length}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="250" viewBox="0 0 ${W} 250" role="img" aria-label="${label} benchmark summary: ${caption}">
-  <title>${label} benchmark summary</title>
-  <defs>
-    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#3178C6"/><stop offset="0.55" stop-color="#9945FF"/><stop offset="1" stop-color="#14F195"/>
-    </linearGradient>
-    <style>
-      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: ${t.muted}; font-size: 13px; }
-      .title { fill: ${t.fg}; font-size: 15px; font-weight: 600; }
-      .note { font-size: 12px; }
-      .name.ours, .num.ours { fill: ${t.fg}; font-weight: 600; }
-      .num { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
-      .caption { font-size: 12px; }
-    </style>
-  </defs>
-  ${panel(0, "Compute units", "share of Anchor's, geometric mean · lower is better", cu)}
-  ${panel(456, "Binary size", `${programs.map((p) => `${p}.so`).join(" + ")} · smaller is better`, size)}
-  <text x="0" y="238" class="caption">${caption}</text>
-</svg>
-`;
-}
-
 function table(): string {
   const head = `| Instruction | ${IMPLS.map((i) => i.column).join(" | ")} |\n| --- |${IMPLS.map(() => " ---: |").join("")}`;
   const body = rows.map((row) => `| ${row.name} | ${IMPLS.map((i) => (i.key === "typesol" ? `**${fmt(row.cu[i.key])}**` : fmt(row.cu[i.key]))).join(" | ")} |`);
@@ -151,14 +108,19 @@ function table(): string {
 }
 
 /** The official examples: on how many instructions the compiler uses fewer compute units than each of the others. */
-function official(): string {
+function officialResults() {
   if (!r.official) throw new Error("results.json has no official run (official.ts)");
   const all = Object.values(r.official.programs).flatMap((p) => Object.values(p.cu));
   const count = (impl: Impl) => {
     const both = all.filter((cu) => cu[impl] !== undefined && cu.typesol !== undefined);
     return { n: both.length, below: both.filter((cu) => cu.typesol! < cu[impl]!).length, above: both.filter((cu) => cu.typesol! > cu[impl]!).length };
   };
-  const [a, n, p] = [count("anchor"), count("native"), count("pinocchio")];
+  return IMPLS.slice(1).map((i) => ({ name: i.name, ...count(i.key) }));
+}
+const scores = officialResults();
+function official(): string {
+  if (!r.official) throw new Error("Missing official measurements");
+  const [p, n, a] = scores;
   const programs = Object.keys(r.official.programs).length;
   return (
     `Across ${programs} programs from \`${r.official.source.replace(/ \(.*\)$/, "")}\`, ${label} used fewer compute units than Anchor on ` +
@@ -177,10 +139,56 @@ const source = r.typehelm
 
 const readme = path.join(root, "README.md");
 let text = readFileSync(readme, "utf8").replaceAll("\r\n", "\n");
+const v3 = replay(root, text);
+const starter = IMPLS.map((i) => ({ name: i.name, left: share(i.key), right: kb(i.key) }));
+const best = rows.filter((row) => IMPLS.slice(1).every((i) => row.cu.typesol < row.cu[i.key])).length;
+const headline = `${label} used the fewest compute units on ${best} of ${rows.length} instructions.`;
+const badge = r.typehelm ? "TypeHelm " + r.typehelm.version : "TypeSOL";
+const picture = (name: string, alt: string) => `<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/readme/${name}-mobile-dark.svg">
+  <source media="(max-width: 600px)" srcset="assets/readme/${name}-mobile-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/${name}-dark.svg">
+  <img alt="${alt}" src="assets/readme/${name}-light.svg" width="960">
+</picture>`;
+const units = (title: string) => ({ title, unit: "", digits: 2 });
+const overview = picture(
+  "benchmarks",
+  headline + " " + starter.map((row) => `${row.name} ${row.left.toFixed(1)}% of Anchor’s CU, ${row.right.toFixed(1)} KB`).join(". ") + ".",
+);
+const replayChart = picture(
+  "replay",
+  "Mean compute units per call for signed transfers and calculations. " +
+    v3.groups.map((g) => g.name + " • " + g.rows.map((r) => `${r.name} ${format(r.left, units(""))} and ${format(r.right, units(""))}`).join(", ")).join(". "),
+);
+const exampleChart = picture(
+  "examples",
+  label + " used fewer compute units than " + scores.map((s) => s.name + " on " + s.below + " of " + s.n + " instructions").join(", ") + ".",
+);
+const outcomes = v3.groups
+  .map(({ name, rows }) => {
+    const lowest = (metric: "left" | "right") =>
+      rows
+        .filter((r) => r[metric] === Math.min(...rows.map((x) => x[metric])))
+        .map((r) => r.name)
+        .join(" and ");
+    const signed = lowest("left"),
+      calculations = lowest("right");
+    const result =
+      signed === calculations
+        ? signed + " used the fewest CU on average for both workloads."
+        : signed + " used the fewest CU on average for transfers and " + calculations + " for calculations.";
+    return `**${name}.** ${result}`;
+  })
+  .join("\n\n");
 for (const [name, body] of [
+  ["bench:overview", overview],
+  [
+    "bench:replay",
+    replayChart + "\n\n" + outcomes + "\n\n[Reference data](" + v3.file + ") · [Compare workloads and error settings](https://typehelm.com/#calls)",
+  ],
   ["bench:source", source],
   ["bench:table", table()],
-  ["bench:official", official()],
+  ["bench:official", exampleChart + "\n\n" + official()],
 ] as const) {
   const start = `<!-- ${name} -->`;
   const end = `<!-- /${name} -->`;
@@ -209,6 +217,41 @@ if (r.typehelm) {
     ) + "\n",
   );
 }
-for (const theme of ["dark", "light"] as const) render(path.join(root, `assets/readme/benchmarks-${theme}.svg`), svg(theme));
+for (const theme of ["dark", "light"] as const) {
+  for (const mobile of [false, true]) {
+    const asset = (name: string, svg: string) => render(path.join(root, `assets/readme/${name}${mobile ? "-mobile" : ""}-${theme}.svg`), svg);
+    asset(
+      "benchmarks",
+      comparison(
+        theme,
+        mobile,
+        "Starter programs",
+        `Counter, vault and escrow • ${r.rounds} LiteSVM rounds${r.typehelm ? " • SBPF v0" : ""}`,
+        badge,
+        [
+          { title: mobile ? "CU vs. Anchor" : "Compute vs. Anchor", unit: "%", digits: 1 },
+          { title: mobile ? "Binary size" : "Combined binary size", unit: " KB", digits: 1 },
+        ],
+        [{ name: "Lower is better", rows: starter }],
+        headline,
+      ),
+    );
+    asset("examples", examples(theme, mobile, badge, label, Object.keys(r.official!.programs).length, scores));
+
+    asset(
+      "replay",
+      comparison(
+        theme,
+        mobile,
+        "SBPF v3 • Tagged calls",
+        `Mean CU per call • Phase ${v3.phase} reference sample • Lower is better`,
+        "TypeHelm " + v3.version,
+        [units("Signed transfers"), units("Calculations")],
+        v3.groups,
+        "40,000 successful and 280,000 rejected transfers • 140,000 calculations per outcome",
+      ),
+    );
+  }
+}
 render(readme, text);
 console.log(`README numbers from ${r.generated}: ${rows.length} instructions, ${label} below Pinocchio on ${wins}; ${official()}`);

@@ -12,7 +12,7 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
 
 describe("repository records", () => {
-  it("the README and both charts match the recorded TypeHelm measurements", () => {
+  it("the README and all chart variants match the recorded TypeHelm measurements", () => {
     const result = spawnSync(process.execPath, [path.join(ROOT, "scripts/readme-bench.ts"), "--check"], { encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
   });

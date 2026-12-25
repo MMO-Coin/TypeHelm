@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="270" viewBox="0 0 520 270" role="img" aria-labelledby="title desc">
+  <title id="title">Official Solana examples • TypeHelm 0.55.0</title>
+  <desc id="desc">Instructions where TypeHelm used fewer CU • 17 programs. Against Pinocchio, 14 of 26. Against Native Rust, 26 of 26. Against Anchor, 26 of 26.</desc>
+  <defs>
+    <radialGradient id="sky" cx="0" cy="0" r="1">
+      <stop stop-color="#e0eef9"/><stop offset="1" stop-color="#f4f8fd"/>
+    </radialGradient>
+    <linearGradient id="sail" x2="1" y2="0">
+      <stop stop-color="#538bfa"/><stop offset="1" stop-color="#009a81"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="520" height="270" rx="24" fill="url(#sky)"/>
+  <g transform="translate(35 36) scale(.27)">
+    <path fill="#006755" d="M-63 -56H59L43 -30H10L-22 23H-53L-21 -30H-63Z"/>
+    <path fill="#7e98ff" d="M26 -18H54L28 25H0Z"/>
+    <path fill="#081a30" d="M-61 37H47L20 56H-39Z"/>
+  </g>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+    <text x="62" y="43" font-size="22" font-weight="700" fill="#081a30" text-anchor="start">Official Solana examples</text>
+    <text x="20" y="84" font-size="16" font-weight="400" fill="#405b76" text-anchor="start">Instructions where TypeHelm used fewer CU • 17 programs</text>
+    <rect x="349" y="18" width="154" height="34" rx="20" fill="#d1e6f5"/>
+    <text x="426" y="41" font-size="15" font-weight="600" fill="#006755" text-anchor="middle">TypeHelm 0.55.0</text>
+    <text x="20" y="139" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">Pinocchio</text>
+    <rect x="150" y="123" width="231" height="18" rx="6" fill="#dfe8f3"/>
+    <rect x="150" y="123" width="124.4" height="18" rx="6" fill="url(#sail)"/>
+    <text x="500" y="139" font-size="20" font-weight="700" fill="#006755" text-anchor="end">14 of 26</text>
+    <text x="20" y="187" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">Native Rust</text>
+    <rect x="150" y="171" width="231" height="18" rx="6" fill="#dfe8f3"/>
+    <rect x="150" y="171" width="231" height="18" rx="6" fill="url(#sail)"/>
+    <text x="500" y="187" font-size="20" font-weight="700" fill="#006755" text-anchor="end">26 of 26</text>
+    <text x="20" y="235" font-size="20" font-weight="500" fill="#243f5b" text-anchor="start">Anchor</text>
+    <rect x="150" y="219" width="231" height="18" rx="6" fill="#dfe8f3"/>
+    <rect x="150" y="219" width="231" height="18" rx="6" fill="url(#sail)"/>
+    <text x="500" y="235" font-size="20" font-weight="700" fill="#006755" text-anchor="end">26 of 26</text>
+  </g>
+</svg>

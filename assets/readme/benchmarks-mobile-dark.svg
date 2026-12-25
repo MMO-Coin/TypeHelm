@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="396" viewBox="0 0 520 396" role="img" aria-labelledby="title desc">
+  <title id="title">Starter programs • TypeHelm 0.55.0</title>
+  <desc id="desc">Counter, vault and escrow • 20 LiteSVM rounds • SBPF v0. Lower is better, TypeHelm, CU vs. Anchor 17.8%. Lower is better, TypeHelm, Binary size 46.5 KB. Lower is better, Pinocchio, CU vs. Anchor 22.2%. Lower is better, Pinocchio, Binary size 71.9 KB. Lower is better, Native Rust, CU vs. Anchor 55.4%. Lower is better, Native Rust, Binary size 109.4 KB. Lower is better, Anchor, CU vs. Anchor 100.0%. Lower is better, Anchor, Binary size 494.8 KB. TypeHelm used the fewest compute units on 9 of 9 instructions.</desc>
+  <defs>
+    <radialGradient id="sky" cx="0" cy="0" r="1">
+      <stop stop-color="#10304a"/><stop offset="1" stop-color="#071322"/>
+    </radialGradient>
+    <linearGradient id="sail" x2="1" y2="0">
+      <stop stop-color="#538bfa"/><stop offset="1" stop-color="#52e6be"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="520" height="396" rx="24" fill="url(#sky)"/>
+  <g transform="translate(35 36) scale(.27)">
+    <path fill="#79f7d2" d="M-63 -56H59L43 -30H10L-22 23H-53L-21 -30H-63Z"/>
+    <path fill="#7e98ff" d="M26 -18H54L28 25H0Z"/>
+    <path fill="#f3f8ff" d="M-61 37H47L20 56H-39Z"/>
+  </g>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+    <text x="62" y="43" font-size="22" font-weight="700" fill="#f3f8ff" text-anchor="start">Starter programs</text>
+    <text x="20" y="84" font-size="16" font-weight="400" fill="#a6bcd5" text-anchor="start">Counter, vault and escrow • 20 LiteSVM rounds • SBPF v0</text>
+    <rect x="349" y="18" width="154" height="34" rx="20" fill="#173b50"/>
+    <text x="426" y="41" font-size="15" font-weight="600" fill="#79f7d2" text-anchor="middle">TypeHelm 0.55.0</text>
+    <text x="20" y="128" font-size="16" font-weight="600" fill="#a6bcd5" text-anchor="start">Lower is better</text>
+    <text x="166" y="128" font-size="16" font-weight="600" fill="#c4d3ea" text-anchor="start">CU vs. Anchor</text>
+    <text x="340" y="128" font-size="16" font-weight="600" fill="#c4d3ea" text-anchor="start">Binary size</text>
+    <rect x="9" y="141" width="502" height="46" rx="11" fill="#103338"/>
+    <text x="20" y="171" font-size="18" font-weight="700" fill="#79f7d2" text-anchor="start">TypeHelm</text>
+    <rect x="166" y="172" width="155" height="7" rx="5" fill="#1c3048"/>
+    <rect x="166" y="172" width="27.6" height="7" rx="5" fill="url(#sail)"/>
+    <text x="166" y="165" font-size="18" font-weight="700" fill="#79f7d2" text-anchor="start">17.8%</text>
+    <rect x="340" y="172" width="155" height="7" rx="5" fill="#1c3048"/>
+    <rect x="340" y="172" width="14.6" height="7" rx="5" fill="url(#sail)"/>
+    <text x="340" y="165" font-size="18" font-weight="700" fill="#79f7d2" text-anchor="start">46.5 KB</text>
+    <text x="20" y="218" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">Pinocchio</text>
+    <rect x="166" y="219" width="155" height="7" rx="5" fill="#1c3048"/>
+    <rect x="166" y="219" width="34.4" height="7" rx="5" fill="#819abb"/>
+    <text x="166" y="212" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">22.2%</text>
+    <rect x="340" y="219" width="155" height="7" rx="5" fill="#1c3048"/>
+    <rect x="340" y="219" width="22.5" height="7" rx="5" fill="#819abb"/>
+    <text x="340" y="212" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">71.9 KB</text>
+    <text x="20" y="265" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">Native Rust</text>
+    <rect x="166" y="266" width="155" height="7" rx="5" fill="#1c3048"/>
+    <rect x="166" y="266" width="85.9" height="7" rx="5" fill="#819abb"/>
+    <text x="166" y="259" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">55.4%</text>
+    <rect x="340" y="266" width="155" height="7" rx="5" fill="#1c3048"/>
+    <rect x="340" y="266" width="34.3" height="7" rx="5" fill="#819abb"/>
+    <text x="340" y="259" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">109.4 KB</text>
+    <text x="20" y="312" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">Anchor</text>
+    <rect x="166" y="313" width="155" height="7" rx="5" fill="#1c3048"/>
+    <rect x="166" y="313" width="155" height="7" rx="5" fill="#819abb"/>
+    <text x="166" y="306" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">100.0%</text>
+    <rect x="340" y="313" width="155" height="7" rx="5" fill="#1c3048"/>
+    <rect x="340" y="313" width="155" height="7" rx="5" fill="#819abb"/>
+    <text x="340" y="306" font-size="18" font-weight="500" fill="#c4d3ea" text-anchor="start">494.8 KB</text>
+    <text x="20" y="367" font-size="16" font-weight="400" fill="#a6bcd5" text-anchor="start">TypeHelm used the fewest compute units on 9 of 9 instructions.</text>
+  </g>
+</svg>
