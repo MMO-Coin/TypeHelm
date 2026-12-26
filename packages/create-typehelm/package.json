@@ -1,13 +1,13 @@
 {
   "name": "create-typehelm",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Create a Solana program in TypeScript with a TypeHelm starter and LiteSVM tests.",
   "license": "MIT",
   "type": "module",
   "bin": { "create-typehelm": "bin.js" },
   "files": ["bin.js", "dist/create.js", "dist/LICENSE"],
   "engines": { "node": ">=22.12" },
-  "dependencies": { "@typehelm/cli": "0.56.0" },
+  "dependencies": { "@typehelm/cli": "0.57.0" },
   "scripts": {
     "prepack": "node ../../node_modules/typescript/bin/tsc -p ../../tsconfig.json && node prepare.mjs"
   },

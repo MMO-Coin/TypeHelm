@@ -33,6 +33,8 @@ import { formatProfile, profileLogs } from "./tools/profile.js";
 import { TEMPLATE_NAMES, type TemplateName } from "./templates.js";
 import { createHelp, createOptions, createProject, createUsage, CreateUsageError } from "./create.js";
 import { installSdk, recoverBuild } from "./tools/setup.js";
+import { jsonDiagnostics, showDiagnostics, spelling } from "./tools/diagnostics.js";
+import { debugLogs, formatFailures } from "./tools/debug.js";
 import { setting, settingName } from "./environment.js";
 import {
   addProgram,
@@ -226,7 +228,7 @@ const COMMANDS: Record<string, Command> = {
   },
   build: {
     usage:
-      "typehelm build [<program>…] [--sbpf v0|v1|v2|v3] [--profile] [--stack-auto on|off] [--toolchain-strict] [--auto|--no-setup] [--docker [--typesol-version <v>] [--release-record <file>]]\n  typehelm build <program.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on|off] [--toolchain-strict] [--auto|--no-setup] [--docker …]",
+      "typehelm build [<program>…] [--sbpf v0|v1|v2|v3] [--profile] [--stack-auto on|off] [--toolchain-strict] [--debug] [--auto|--no-setup] [--docker [--typesol-version <v>] [--release-record <file>]]\n  typehelm build <program.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on|off] [--toolchain-strict] [--debug] [--auto|--no-setup] [--docker …]",
     help: [
       `In a project (${CONFIG}): build every program, or the ones named, into <out>/<name>/ (.so, IDL .json, .client.ts, .c, .build.json).`,
       "Outside a project, or with a .ts file: build that file (its keypair is created next to the output if needed).",
@@ -236,6 +238,7 @@ const COMMANDS: Record<string, Command> = {
       TOOLCHAIN_STRICT,
       "--auto              install a missing SDK or try local Docker when setup is unavailable (default in a terminal)",
       "--no-setup          never download an SDK or fall back to Docker",
+      "--debug             show build settings and surrounding source lines for compiler errors",
       DOCKER_HELP,
       "--quiet              no banner",
     ].join("\n  "),
@@ -248,6 +251,7 @@ const COMMANDS: Record<string, Command> = {
       quiet: { type: "boolean" },
       auto: { type: "boolean" },
       "no-setup": { type: "boolean" },
+      debug: { type: "boolean" },
       "toolchain-strict": { type: "boolean" },
       ...DOCKER_OPTIONS,
     },
@@ -261,6 +265,10 @@ const COMMANDS: Record<string, Command> = {
       // A .ts that is one of the project's programs builds as that program (same keypair, output and settings).
       const inProject = ws && (file ? programForEntry(ws, file) : undefined);
       dockerOptions(v);
+      if (v.debug) {
+        const target = sbpf ?? (ws && (!file || inProject) ? ws.sbpf : "v0");
+        console.error(`  TypeHelm ${COMPILER_VERSION} | SBPF ${target} | ${v.docker ? "Docker" : "native"} | profile ${profile ? "on" : "off"}`);
+      }
       if (ws && (!file || inProject)) {
         if (v.out || v["program-id"])
           throw new UsageError(
@@ -343,14 +351,15 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   check: {
-    usage: "typehelm check [<program.ts> | <program>…] [--json] [--stdin | --files]",
+    usage: "typehelm check [<program.ts> | <program>…] [--json] [--debug] [--stdin | --files]",
     help: [
       "Typecheck and validate the TypeScript subset supported by TypeHelm without building. In a project, no argument checks every program.",
       "--json    print { ok, diagnostics: [{ file, line, column, message }] } (exit 1 when there are diagnostics)",
+      "--debug   show diagnostic codes and nearby lines. With --json, include explanations and suggested edits.",
       "--stdin   read <program.ts>'s text from stdin instead of the file (an editor's unsaved buffer); its imports are read from disk",
       '--files   read { "files": { "<absolute path>": "<text>", … } } from stdin: those files\' texts instead of the disk (unsaved buffers)',
     ].join("\n  "),
-    options: { json: { type: "boolean" }, stdin: { type: "boolean" }, files: { type: "boolean" } },
+    options: { json: { type: "boolean" }, debug: { type: "boolean" }, stdin: { type: "boolean" }, files: { type: "boolean" } },
     run(v, args) {
       if (!v.json) return check(v, args);
       // --json is read by programs (the editor plugin, agents): every outcome is one JSON object, never a usage text.
@@ -734,6 +743,26 @@ const COMMANDS: Record<string, Command> = {
       return same && idlSame ? 0 : 3;
     },
   },
+  debug: {
+    usage: "typehelm debug <logs.txt | -> [--idl <program.json>] [--program <id>] [--json]",
+    help: "Read Solana runtime logs locally. Show failed calls, their last profile markers and compute usage. An IDL decodes errors only for its own address.",
+    options: { idl: { type: "string" }, program: { type: "string" }, json: { type: "boolean" } },
+    run(v, args) {
+      try {
+        const file = one(args, "<logs.txt | ->");
+        const program = v.program as string | undefined;
+        if (program !== undefined && !decodeAddress(program)) throw new UsageError("--program expects a base58 Solana address");
+        const idl = v.idl !== undefined ? readJson(v.idl as string) : undefined;
+        const result = debugLogs(readFileSync(file === "-" ? 0 : mustExist(file), "utf8"), idl, program);
+        log(v.json ? JSON.stringify(result) : formatFailures(result));
+        return result.failures.length || result.invocations ? 0 : 1;
+      } catch (e) {
+        if (!v.json) throw e;
+        log(JSON.stringify({ error: (e as Error).message }));
+        return e instanceof UsageError ? 2 : 1;
+      }
+    },
+  },
   profile: {
     usage: "typehelm profile <logs.txt | -> [--program <id>]",
     help: "Compute units per TypeScript line, from the logs of a transaction run against a --profile build (one log line per line).",
@@ -764,38 +793,6 @@ function log(s: string) {
   console.log(s);
 }
 
-/**
- * Diagnostics for a terminal: the path relative to the working directory, the source line with the problem marked, and
- * the rest of the message (a hint, TypeScript's details) under it. `--json` and CompileError.message keep the plain form.
- */
-function showDiagnostics(diagnostics: Diagnostic[], sources?: Map<string, string>): string {
-  const cache = new Map<string, string[] | undefined>();
-  const linesOf = (file: string) => {
-    if (!cache.has(file)) {
-      let text = sources?.get(file);
-      if (text === undefined && existsSync(file)) text = readFileSync(file, "utf8");
-      cache.set(file, text?.split(/\r?\n/));
-    }
-    return cache.get(file);
-  };
-  return diagnostics
-    .map((d) => {
-      const rel = path.relative(process.cwd(), d.file);
-      const shown = rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : d.file;
-      const [first, ...rest] = d.message.split("\n");
-      const out = [`${shown}:${d.line}:${d.column} - error: ${first}`];
-      const src = linesOf(d.file)?.[d.line - 1];
-      if (src !== undefined) {
-        const gutter = String(d.line);
-        const width = Math.max(1, Math.min(d.length ?? 1, src.length - (d.column - 1)));
-        out.push(`  ${gutter} | ${src}`, `  ${" ".repeat(gutter.length)} | ${" ".repeat(Math.max(0, d.column - 1))}${"^".repeat(width)}`);
-      }
-      for (const r of rest) out.push(`  ${r}`);
-      return out.join("\n");
-    })
-    .join("\n\n");
-}
-
 /** `typehelm check`: diagnostics as text, or (--json) as JSON; CompileErrors from a single file are thrown. */
 function check(v: Record<string, string | boolean | undefined>, args: string[]): number {
   // In a project: the named programs, or all of them.
@@ -810,10 +807,10 @@ function check(v: Record<string, string | boolean | undefined>, args: string[]):
       } catch (e) {
         if (!(e instanceof CompileError)) throw e;
         diagnostics.push(...e.diagnostics);
-        if (!v.json) console.error(`${name}:\n${showDiagnostics(e.diagnostics)}`);
+        if (!v.json) console.error(`${name}:\n${showDiagnostics(e.diagnostics, undefined, !!v.debug)}`);
       }
     }
-    if (v.json) log(JSON.stringify({ ok: !diagnostics.length, diagnostics }));
+    if (v.json) log(JSON.stringify({ ok: !diagnostics.length, diagnostics: jsonDiagnostics(diagnostics, !!v.debug) }));
     return diagnostics.length ? 1 : 0;
   }
   const file = path.resolve(one(args, "<program.ts>"));
@@ -831,10 +828,22 @@ function check(v: Record<string, string | boolean | undefined>, args: string[]):
     files = new Map(Object.entries(given as Record<string, string>).map(([p, t]) => [path.resolve(p), t]));
   }
   if (!files?.has(file)) mustExist(file);
-  const { model } = generate(file, { files });
-  if (v.json) log(JSON.stringify({ ok: true, diagnostics: [] }));
-  else log(`ok  ${model.name}: ${model.instructions.length} instruction(s), ${model.accountStructs.size} account type(s), ${model.events.size} event(s)`);
-  return 0;
+  try {
+    const { model } = generate(file, { files });
+    if (v.json) log(JSON.stringify({ ok: true, diagnostics: [] }));
+    else log(`ok  ${model.name}: ${model.instructions.length} instruction(s), ${model.accountStructs.size} account type(s), ${model.events.size} event(s)`);
+    return 0;
+  } catch (e) {
+    if (!(e instanceof CompileError)) throw e;
+    if (v.json) log(JSON.stringify({ ok: false, diagnostics: jsonDiagnostics(e.diagnostics, !!v.debug, files) }));
+    else printErrors(e, !!v.debug, files);
+    return 1;
+  }
+}
+
+function printErrors(error: CompileError, debug = false, files?: Map<string, string>) {
+  console.error(showDiagnostics(error.diagnostics, files, debug));
+  console.error(`\n${error.diagnostics.length} error(s)`);
 }
 
 function mustExist(file: string): string {
@@ -1081,17 +1090,20 @@ export async function main(argv: string[]): Promise<number> {
     log(USAGE);
     return cmd ? 0 : 2;
   }
-  const command = COMMANDS[cmd];
+  const command = Object.hasOwn(COMMANDS, cmd) ? COMMANDS[cmd] : undefined;
   if (!command) {
-    console.error(`unknown command "${cmd}"\n\n${USAGE}`);
+    const nearest = spelling(cmd, Object.keys(COMMANDS));
+    console.error(`unknown command "${cmd}"` + (nearest ? `\nDid you mean "typehelm ${nearest}"?` : "") + `\n\n${USAGE}`);
     return 2;
   }
   if (rest.includes("--help") || rest.includes("-h")) {
     log(`Usage: ${command.usage}\n\n  ${command.help}`);
     return 0;
   }
+  let debug = false;
   try {
     const { values, positionals } = parseArgs({ args: rest, options: command.options, allowPositionals: true, strict: true });
+    debug = !!values.debug;
     const options = values as Record<string, string | boolean | undefined>;
     if (cmd !== "build" || !autoSetup(options)) return await command.run(options, positionals);
     // Try the normal build first. Direct v3 programs may need no external tools at all.
@@ -1107,8 +1119,22 @@ export async function main(argv: string[]): Promise<number> {
     }
   } catch (e) {
     const code = (e as { code?: string }).code;
+    if (debug && e instanceof CompileError) {
+      printErrors(e, true);
+      return 1;
+    }
     if (e instanceof UsageError || e instanceof CreateUsageError || (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS"))) {
-      console.error(`${(e as Error).message}\n\nUsage: ${command.usage}\n\n  ${command.help}`);
+      let message = (e as Error).message;
+      if (code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
+        const bad = /^Unknown option '--([\w-]+)'/.exec(message)?.[1];
+        const nearest = bad && spelling(bad, Object.keys(command.options ?? {}));
+        if (nearest) message += "\nDid you mean --" + nearest + "?";
+      }
+      if ((cmd === "check" || cmd === "debug") && rest.includes("--json")) {
+        log(JSON.stringify({ ...(cmd === "check" ? { ok: false, diagnostics: [] } : {}), error: message }));
+        return 2;
+      }
+      console.error(`${message}\n\nUsage: ${command.usage}\n\n  ${command.help}`);
       return 2;
     }
     throw e;
@@ -1127,8 +1153,7 @@ try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
   if (e instanceof CompileError) {
-    console.error(showDiagnostics(e.diagnostics));
-    console.error(`\n${e.diagnostics.length} error(s)`);
+    printErrors(e);
   } else console.error(`error: ${e instanceof Error ? e.message : String(e)}`);
   process.exitCode = 1;
 }
