@@ -1,0 +1,75 @@
+{
+  "name": "typehelm",
+  "displayName": "TypeHelm for Solana",
+  "publisher": "MMO-Coin",
+  "version": "0.1.0",
+  "description": "Get TypeHelm compiler errors, quick fixes and completions while editing Solana programs in TypeScript.",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onLanguage:typescript"
+  ],
+  "main": "./extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MMO-Coin/TypeHelm.git",
+    "directory": "packages/vscode"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "typehelm.check",
+        "title": "TypeHelm: Check Active Program"
+      }
+    ],
+    "configuration": {
+      "title": "TypeHelm",
+      "properties": {
+        "typehelm.checkOnChange": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Check program entries when you edit them or their imports. You can always run TypeHelm: Check Active Program."
+        },
+        "typehelm.delay": {
+          "type": "integer",
+          "default": 350,
+          "minimum": 100,
+          "maximum": 5000,
+          "scope": "resource",
+          "description": "Milliseconds to wait after typing before checking."
+        }
+      }
+    }
+  },
+  "files": [
+    "extension.cjs",
+    "project.cjs",
+    "language.cjs",
+    "dist/**",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "prepare:local": "node prepare.cjs",
+    "test": "node prepare.cjs && node --test test/*.test.cjs",
+    "vscode:prepublish": "node prepare.cjs"
+  }
+}
