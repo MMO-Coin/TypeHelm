@@ -4,7 +4,7 @@ Try the [counter](counter.ts) or the [one-time MMO reward](reward.ts). The rewar
 
 ## Replay a test without installing tools
 
-[Download TypeHelm.html](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.56.0/TypeHelm.html) and open it in a browser. If you have the source checkout, open `playground/index.html` instead.
+[Download TypeHelm.html](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.57.0/TypeHelm.html) and open it in a browser. If you have the source checkout, open `playground/index.html` instead.
 
 1. Pick **Counter** or **MMO reward**. Choose a value under the editor to load the matching TypeScript and LiteSVM result.
 2. Compare the account values. Error 6000 means a different signer tried to change the account. Error 6001 means the same player tried to claim twice.

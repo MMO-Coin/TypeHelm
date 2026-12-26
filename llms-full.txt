@@ -51,7 +51,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.56.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.57.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -5296,7 +5296,7 @@ If your project already imports `typesol`, you can keep those imports and your e
 Replace the old compiler dependency with the npm alias below. Run the tests before committing the lockfile.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.56.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.57.0
 npx --no-install typesol check
 npm test
 ```
@@ -5304,7 +5304,7 @@ npm test
 To switch to the new names, remove the old compiler dependency and follow these steps.
 
 1. Rename `typesol.json` to `typehelm.json`. Keep the programs and addresses unchanged. The CLI rejects a directory containing both files.
-2. Run `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.56.0` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
+2. Run `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.57.0` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
 3. Change program imports to `"typehelm"` and test imports to `"typehelm/testing"`. Update the editor plugin to `"typehelm/ts-plugin"` if you use it.
 4. Run `npx --no-install typehelm check`, `npx --no-install typehelm build` and your project tests. Compare the binary and IDL to the versions you saved.
 
@@ -5346,9 +5346,9 @@ error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, 
 | `typehelm init [<dir>] [--name <program>] [--template counter\|vault\|escrow] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
 | `typehelm new <program> [--template counter\|vault\|escrow]` | In a project: add a program, `programs/<program>.ts` and `tests/<program>.test.ts` from the template, and its entry in `typehelm.json`. Refuses to overwrite files or reuse a name, and to write through a symbolic link inside the project (a linked `programs/` or `tests/`, or a link where a new file goes). |
 | `typehelm doctor [--fix] [--sbpf …] [--url <rpc>] [--config <cli config>]` | Check what building, testing and deploying need: Node.js, the platform-tools (and a `toolchain` row: the tested ones, or untested with both versions), the Solana CLI, Docker (optional for container builds and automatic fallback), its keypair, the RPC (`--url`, a cluster moniker, or the CLI config) and the keypair's balance there, and the project. Each problem is printed with the command that fixes it. The last line says what is ready (building and testing, or also deploying) and what the warnings concern. Exit code 1 when building is impossible (Node.js or the platform-tools missing); deploy pieces are warnings. |
-| `typehelm build [<program>…] [--sbpf v0\|v1\|v2\|v3] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--auto\|--no-setup] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the compiler, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPEHELM_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
-| `typehelm build <file.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--auto\|--no-setup] [--docker …] [--quiet]` | Outside a project (or a file that is not one of its programs): build that file. Its keypair is `--program-id`, which must exist, or `<out>/<name>-keypair.json`, created on the first build. A project program's `.ts` builds as that program. |
-| `typehelm check [<program>… \| <file.ts>] [--json] [--stdin \| --files]` | Type-check and validate without building. In a project, no argument checks every program (or those named) and exits 1 if any has errors. `--json` prints `{ ok, diagnostics: [{ file, line, column, message }] }`, always (a missing file or unreadable `--files` input is a diagnostic too, exit 1 or 2); `--stdin` checks the text given on stdin as that file (its imports come from disk); `--files` reads `{ "files": { "<absolute path>": "<text>", … } }` from stdin and checks with those texts instead of the disk (an editor's unsaved buffers). |
+| `typehelm build [<program>…] [--sbpf v0\|v1\|v2\|v3] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--debug] [--auto\|--no-setup] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the compiler, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPEHELM_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
+| `typehelm build <file.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--debug] [--auto\|--no-setup] [--docker …] [--quiet]` | Outside a project (or a file that is not one of its programs): build that file. Its keypair is `--program-id`, which must exist, or `<out>/<name>-keypair.json`, created on the first build. A project program's `.ts` builds as that program. |
+| `typehelm check [<program>… \| <file.ts>] [--json] [--debug] [--stdin \| --files]` | Type-check and validate without building. In a project, no argument checks every program (or those named) and exits 1 if any has errors. `--json` prints `{ ok, diagnostics: [{ file, line, column, message }] }`, always (a missing file or unreadable `--files` input is a diagnostic too, exit 1 or 2); `--stdin` checks the text given on stdin as that file (its imports come from disk); `--files` reads `{ "files": { "<absolute path>": "<text>", … } }` from stdin and checks with those texts instead of the disk (an editor's unsaved buffers). |
 | `typehelm clone [<address>…] [--url <rpc>] [--config <cli config>] [--out <dir>]` | Copy cluster accounts and programs for the tests (Anchor's `[test.validator.clone]`): each account to `<address>.json` (lamports, owner, data), each program to `<address>.so` (its ELF, from the ProgramData account for upgradeable programs), in `tests/accounts` (`"accounts"` in `typehelm.json`) or `--out`. Without addresses it clones the project's `"clone"` list. `testProgram` loads that directory into its LiteSVM; commit it so the tests run offline. |
 | `typehelm emit-c <file.ts> [--out <file.c>] [--profile]` | Print or write the generated C. |
 | `typehelm mcp` | Serve the Model Context Protocol on stdio for AI coding agents: tools to check a program (errors with hints), read its IDL, search the docs and read the rules a TypeHelm program follows. The `.mcp.json` / `.cursor/mcp.json` that `init` writes start it as `npx --no-install typehelm mcp` (the project's own copy); see [ai.md](ai.md). |
@@ -5358,6 +5358,7 @@ error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, 
 | `typehelm port <idl.json> [--out <file.ts>]` | A TypeHelm program skeleton from an Anchor IDL (0.30+/1.x), to port an Anchor program: account structs, enums, errors, events and one function per instruction with its accounts and arguments, each body `require(false, …NotPorted)` until written. Instruction discriminators (an explicit `@discriminator` when the name derives another), account names and error codes are kept, so existing clients keep working where the layouts match; notes on stderr list where they do not (Borsh `String`/`Option` in account data, a `Vec` that is not the last field). Error codes that skip ahead are kept with `@code`, and zero-copy types keep their IDL `repr`, `serialization` and field names (`@repr`, `@serialization`, `@idlName`). |
 | `typehelm client <idl.json> [--out <file.ts>] [--address <base58>]`, `typehelm client --address <program id> [--url <rpc>] [--config <cli config>] [--out <file.ts>]` | Generate a typed TypeScript client on `@solana/kit` from an Anchor IDL (0.30+/1.x or TypeHelm); the IDL is validated first, and what the client leaves out is printed as notes. Without a file, the IDL is read from the chain: the canonical Program Metadata IDL, else Anchor's IDL account. See [client.md](client.md). |
 | `typehelm verify <program\|file.ts> [<deployed.so>] [--address <program id>] [--url <rpc>] [--config <cli config>] [--sbpf …] [--manifest <name.build.json>] [--docker …]` | Rebuild and compare with what is deployed ([below](#typehelm-verify)). |
+| `typehelm debug <logs.txt\|-> [--idl <program.json>] [--program <id>] [--json]` | [Inspect failed calls](#debugging-saved-logs) in local Solana logs. |
 | `typehelm profile <logs.txt\|-> [--program <id>]` | Compute units per TypeScript line from the logs of a `--profile` build's transaction (exit 1 when the logs have no markers). |
 | `typehelm help <command>` | Same as `typehelm <command> --help`. |
 | `typehelm --version` | Print the version. |
@@ -5370,9 +5371,58 @@ For v0 through v2, `build`, `deploy`, `verify` and `typehelm/testing` compare th
 with (`TESTED_TOOLCHAIN` in `typehelm/compiler`: Agave 3.1.10, platform-tools v1.52): another one gets one warning per
 process on stderr. `TYPEHELM_TOOLCHAIN=strict` makes it an error everywhere, `warn` is the default.
 
+## Compiler diagnostics
+
+The debugging commands below require TypeHelm 0.57.0 or later.
+Use `node dist/bin.js` in place of `typehelm` when running from the repository root.
+
+Run `typehelm check counter.ts --debug` for a diagnostic code and the lines around each error.
+For example, if `count` is a `u64`, the compiler can point to the exact `42` in
+`counter.count += 42` and suggest `42n`. Review the preview and edit the source yourself.
+For `typehelm build --debug`, stderr also shows the compiler version, SBPF target, backend and profiling setting.
+
+Use `typehelm check --json --debug` for editor integrations. Each diagnostic includes a `debug` object
+with `code`, `summary`, an optional `suggestion` and, when the replacement is clear, an `edit`.
+An edit contains `line`, `column`, `length` and `replacement`. Lines and columns start at 1.
+Columns and lengths count UTF-16 code units. Apply a preview only to the same revision of the file,
+then run the check again. With `--stdin` or `--files`, the supplied buffers take priority over disk.
+Plain `check --json` keeps the existing diagnostic fields.
+
+| Code | What to check |
+| --- | --- |
+| TH1001 | Spelling of an identifier |
+| TH1002, TH1003 | Missing names and imports used as values |
+| TH1004 | Mixed number and bigint operands |
+| TH1005 | Write access |
+| TH1006 | Module paths |
+| TH1007 | Function return types |
+| TH1008 | JavaScript globals unavailable on chain |
+| TH1000 | Other compiler errors. Read the original message and hint. |
+
+## Debugging saved logs
+
+Save the runtime log messages with one entry per line. Use the IDL from the build that produced the logs.
+
+```sh
+typehelm debug logs.txt --idl target/counter/counter.json
+typehelm debug - --json < logs.txt
+```
+
+Each failed invocation gets its own entry with the program ID, log line and any available call depth,
+compute usage and last profile marker. A marker identifies the last statement observed in a profiled build.
+It cannot prove where execution stopped. For a breakdown by statement, use `typehelm profile`.
+
+The debugger decodes error names only when the failing program matches the IDL address.
+An explicit IDL error takes priority over built-in TypeHelm and TypeSOL codes.
+Use `--program <id>` to filter calls. A caller can handle a failed inner call, so this report alone
+cannot tell you whether the transaction succeeded. The command reads local files or stdin and never contacts an RPC.
+
+Exit code 0 means the debugger recognized at least one matching invocation or failure.
+Exit code 1 means there were no matching logs or the input could not be read or decoded. Usage errors return 2.
+
 ## Automatic compiler setup
 
-With TypeHelm 0.56.0, you can build a starter directly from its project folder.
+With TypeHelm 0.57.0, you can build a starter directly from its project folder.
 
 ```sh
 npx --no-install typehelm build --auto
@@ -6893,7 +6943,7 @@ tests with `Map.groupBy is not a function`; install a current Node.js (https://n
 ### The TypeHelm command is missing
 
 In a generated project, run `npm install` and then `npx --no-install typehelm --help`.
-Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.56.0`.
+Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.57.0`.
 For a local build, check that the `file:` dependency points at your built TypeHelm checkout.
 From the checkout itself, run `node dist/bin.js --help`.
 
@@ -6962,6 +7012,19 @@ defect fixed after 0.43.0). Install the tested ones with `cargo-build-sbf --inst
 `TYPEHELM_TOOLCHAIN=strict`) turns the warning into an error.
 
 ## Writing and running a program
+
+### The error points to an assignment or a call
+
+From a built checkout, run `node dist/bin.js check examples/counter.ts --debug`, replacing the path with
+your program. Look for a suggested replacement and its line and column. If the marked expression has
+multiple numbers, check their types and units before editing. A fractional token amount needs an explicit
+scale before it can be represented as an integer.
+
+### A transaction log shows a custom program error
+
+Use [the offline debugger](cli.md#debugging-saved-logs) with the IDL for the program that failed.
+For a cross-program call, check the inner program ID first. Two programs can use the same error code
+for different reasons.
 
 ### A build error you don't recognize
 
@@ -7630,7 +7693,7 @@ files, which an agent should do in the open.
 ## MMO release policy
 
 TypeHelm is pre-1.0. Pin the exact npm version and keep the lockfile and build manifest for each deployment.
-In the 0.52 through 0.56 series we support both CLI names, both import paths, either project file and legacy
+In the 0.52 through 0.57 series we support both CLI names, both import paths, either project file and legacy
 `TYPESOL_*` settings. Use just one project file. A TypeHelm setting takes precedence over its legacy equivalent.
 Historical Docker builds retain their original locks. We document any required migration in the changelog
 before releasing a breaking change. If an upgrade fails, restore the previous package and lockfile and
@@ -7640,10 +7703,10 @@ For a candidate, run the [full local preflight](../CONTRIBUTING.md#preparing-a-t
 We compare generated C, IDLs and SBF for the TypeSOL 0.51.0 regression set and check the current golden builds.
 Any difference needs an explanation and a reviewed reference update. Keep release tags immutable.
 The host measurements below come from TypeSOL. The verification summary identifies the platform tested for each MMO candidate.
-The 0.56.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
+The 0.57.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
 security audit. Treat programs that handle funds as experimental and review them separately.
 
-| 0.56 development environment | Coverage |
+| 0.57 development environment | Coverage |
 | --- | --- |
 | Linux x64 under WSL2, Node 24, Agave 3.1.10, platform-tools v1.52 and v1.56 LLVM for v3 | Full local release suite, including Docker and LiteSVM |
 | Node 22.12 | Minimum CLI version. Contributor scripts require 22.18 or later. |

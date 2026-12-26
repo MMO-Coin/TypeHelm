@@ -12,7 +12,7 @@ tests with `Map.groupBy is not a function`; install a current Node.js (https://n
 ### The TypeHelm command is missing
 
 In a generated project, run `npm install` and then `npx --no-install typehelm --help`.
-Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.56.0`.
+Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.57.0`.
 For a local build, check that the `file:` dependency points at your built TypeHelm checkout.
 From the checkout itself, run `node dist/bin.js --help`.
 
@@ -81,6 +81,19 @@ defect fixed after 0.43.0). Install the tested ones with `cargo-build-sbf --inst
 `TYPEHELM_TOOLCHAIN=strict`) turns the warning into an error.
 
 ## Writing and running a program
+
+### The error points to an assignment or a call
+
+From a built checkout, run `node dist/bin.js check examples/counter.ts --debug`, replacing the path with
+your program. Look for a suggested replacement and its line and column. If the marked expression has
+multiple numbers, check their types and units before editing. A fractional token amount needs an explicit
+scale before it can be represented as an integer.
+
+### A transaction log shows a custom program error
+
+Use [the offline debugger](cli.md#debugging-saved-logs) with the IDL for the program that failed.
+For a cross-program call, check the inner program ID first. Two programs can use the same error code
+for different reasons.
 
 ### A build error you don't recognize
 

@@ -1,5 +1,12 @@
 # TypeHelm changelog
 
+## 0.57.0 - 2026-12-26
+
+- Run `typehelm check --debug` for diagnostic codes, nearby source lines and suggested fixes. TypeHelm shows edits for misspelled names and integer literals without changing your files.
+- Use `typehelm build --debug` to see the selected compiler, SBPF target, backend and profiling settings.
+- Inspect saved transaction logs with [typehelm debug](docs/cli.md#debugging-saved-logs). A matching IDL identifies custom errors. Profiled logs also show the last source marker for each failed call.
+- Existing TypeSOL projects and scripts can keep their commands. The output of `check --json` stays the same unless you add `--debug`.
+
 ## 0.56.0 - 2026-12-26
 
 - Start a project with `npm create typehelm@latest` or `typehelm create`. Choose a counter, SOL vault or SPL token escrow. The wizard can install dependencies and check the program without a wallet.
