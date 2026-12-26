@@ -3,7 +3,7 @@
 ## MMO release policy
 
 TypeHelm is pre-1.0. Pin the exact npm version and keep the lockfile and build manifest for each deployment.
-In the 0.52 through 0.55 series we support both CLI names, both import paths, either project file and legacy
+In the 0.52 through 0.56 series we support both CLI names, both import paths, either project file and legacy
 `TYPESOL_*` settings. Use just one project file. A TypeHelm setting takes precedence over its legacy equivalent.
 Historical Docker builds retain their original locks. We document any required migration in the changelog
 before releasing a breaking change. If an upgrade fails, restore the previous package and lockfile and
@@ -13,10 +13,10 @@ For a candidate, run the [full local preflight](../CONTRIBUTING.md#preparing-a-t
 We compare generated C, IDLs and SBF for the TypeSOL 0.51.0 regression set and check the current golden builds.
 Any difference needs an explanation and a reviewed reference update. Keep release tags immutable.
 The host measurements below come from TypeSOL. The verification summary identifies the platform tested for each MMO candidate.
-The 0.55.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
+The 0.56.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
 security audit. Treat programs that handle funds as experimental and review them separately.
 
-| 0.55 development environment | Coverage |
+| 0.56 development environment | Coverage |
 | --- | --- |
 | Linux x64 under WSL2, Node 24, Agave 3.1.10, platform-tools v1.52 and v1.56 LLVM for v3 | Full local release suite, including Docker and LiteSVM |
 | Node 22.12 | Minimum CLI version. Contributor scripts require 22.18 or later. |

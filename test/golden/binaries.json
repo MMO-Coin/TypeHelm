@@ -1,5 +1,5 @@
 {
- "compiler": "0.55.0",
+ "compiler": "0.56.0",
  "toolchain": {
   "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
   "platformTools": "v1.52",
@@ -12,7 +12,7 @@
  },
  "sources": {
   "root": "repo",
-  "commit": "0bbe8ec80e758906e6252a511265de049ddda629"
+  "commit": "4158c4d073ec9cc7077a95a7cb1e255dee388f9d"
  },
  "programs": {
   "examples/counter.ts": {

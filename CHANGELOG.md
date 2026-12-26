@@ -1,5 +1,12 @@
 # TypeHelm changelog
 
+## 0.56.0 - 2026-12-26
+
+- Start a project with `npm create typehelm@latest` or `typehelm create`. Choose a counter, SOL vault or SPL token escrow. The wizard can install dependencies and check the program without a wallet.
+- Run `typehelm build` in a terminal to set up a missing compiler SDK. TypeHelm verifies pinned Anza downloads and uses a local Docker compiler when installation is unavailable. Scripts can opt in with `--auto` or stay offline with `--no-setup`.
+- Run `typehelm doctor --fix` to install or repair the cached compiler. Use `--sbpf v3` for the separate v3 toolchain. See [compiler setup](docs/cli.md#automatic-compiler-setup) for offline archives and platform requirements.
+- Keep existing TypeSOL imports, commands, settings and project files. SBPF v0 remains the default.
+
 ## 0.55.0 - 2026-12-23
 
 - Add the [transaction planner](docs/client.md#set-a-compute-budget-before-signing) at `typehelm/compute`. Estimate compute budgets and priority fees, compare batches and plan address lookup table maintenance.

@@ -24,7 +24,7 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 ## Try it in your browser
 
-[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.55.0/TypeHelm.html) and open the HTML file in your browser.
+[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.56.0/TypeHelm.html) and open the HTML file in your browser.
 Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
 the project with its test. The offline playground keeps all changes local.
 
@@ -37,10 +37,16 @@ To compile your own edits, run `pnpm playground` after
 
 ## Install with npm
 
-[TypeHelm 0.55.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.55.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.55.0)
+[TypeHelm 0.56.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.56.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.56.0)
 
-TypeHelm 0.55.0 adds [transaction planning](#plan-a-transaction) to the TypeScript client.
-You can estimate fees, cap a priority bid and compare swap routes before signing.
+Start a Solana program with Node.js 22.12 or later.
+
+```sh
+npm create typehelm@latest
+```
+
+The wizard installs dependencies and checks your program if you choose to install.
+You can also [plan transactions](#plan-a-transaction) in your client before signing.
 The compiler still targets SBPF v0 by default. To use v3 locally or in Docker, pass `--sbpf v3`.
 Existing TypeSOL projects can keep their imports, `typesol.json` and CLI commands.
 
@@ -55,7 +61,7 @@ For an **existing TypeHelm project**, run these commands in the directory that c
 The CLI requires Node.js 22.12 or later.
 
 ```sh
-npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.55.0
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.56.0
 npx --no-install typehelm --version
 ```
 
@@ -90,7 +96,7 @@ lookup tables and fee limits. For swaps, see [Orca and Raydium routes](docs/clie
 To check the CLI version without adding it to a project, run
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.55.0 -- typehelm --version
+npm exec --yes --package=@typehelm/cli@0.56.0 -- typehelm --version
 ```
 
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
@@ -116,7 +122,14 @@ export function increment(authority: Signer, counter: Mut<Counter>, by: u64): vo
 
 ## Quick start
 
-For native builds and LiteSVM tests, install Agave 3.1.10 and platform-tools v1.52.
+Run `npm create typehelm@latest` and choose a counter, a SOL vault or an SPL token escrow.
+Accept the dependency install, enter the new folder and run `npm run build`. In a terminal, TypeHelm uses
+your existing compiler first. If it's missing, TypeHelm can install a verified SDK in your user cache or
+use local Docker. For LiteSVM tests, run `npx --no-install typehelm doctor --fix` and then `npm test`.
+On Windows, use WSL2 for LiteSVM. See [project creation](docs/cli.md#typehelm-create) for scripting options.
+See [automatic compiler setup](docs/cli.md#automatic-compiler-setup) for download sizes and offline options.
+
+**Manual setup**. To manage the SDK yourself, install Agave 3.1.10 and platform-tools v1.52.
 These commands cover macOS and Linux x86_64. On Windows use WSL2. For Linux arm64 see [Requirements](#requirements).
 
 ```sh
@@ -130,7 +143,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.55.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.56.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -164,7 +177,7 @@ To keep `typesol.json`, the `typesol` command and imports such as `"typesol/test
 Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.55.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.56.0
 npx --no-install typesol check
 ```
 
