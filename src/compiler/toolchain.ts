@@ -51,8 +51,38 @@ export class ToolchainMissing extends Error {
   }
 }
 
-/** Locate the Solana C SDK that ships with the Agave CLI's platform-tools. */
+export function managedSdk(sbpf: Sbpf, host: { platform: string; arch: string } = process): string {
+  const tools = sbpf === "v3" ? V3_TOOLCHAIN : TESTED_TOOLCHAIN;
+  return path.join(os.homedir(), ".cache", "typehelm", "sdk", [tools.agave, tools.platformTools, host.platform, host.arch].join("-"));
+}
+
+export function sdkOverride(sbpf: Sbpf): boolean {
+  return !!setting("SBF_SDK") || (sbpf === "v3" && !!setting("V3_LLVM"));
+}
+
+/** Existing local installations win. Only the CLI can download tools, never the compiler API. */
 export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch: string } = process): Toolchain {
+  try {
+    return installedToolchain(sbpf, host);
+  } catch (error) {
+    if (!(error instanceof ToolchainMissing) || sdkOverride(sbpf)) throw error;
+    const sdk = managedSdk(sbpf, host);
+    if (!existsSync(path.join(sdk, ".ready"))) throw error;
+    return managedToolchain(sdk, sbpf);
+  }
+}
+
+export function managedToolchain(sdk: string, sbpf: Sbpf): Toolchain {
+  try {
+    const tc = toolchainAt(sdk, sbpf);
+    if ([tc.lld, tc.linkerScript, path.join(sdk, "c/sbf.mk"), path.join(tc.libDir, "libc.a"), ...tc.includes].every((f) => existsSync(f))) return tc;
+  } catch (e) {
+    if (!(e instanceof ToolchainMissing) && (e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+  throw new ToolchainMissing("platform-tools", "the TypeHelm SDK cache is incomplete", "Run typehelm doctor --fix --sbpf " + sbpf);
+}
+
+function installedToolchain(sbpf: Sbpf, host: { platform: string; arch: string }): Toolchain {
   // Where the Agave installer puts it, or next to `cargo-build-sbf` on PATH (custom --data-dir, Homebrew, Docker…).
   const onPath = (process.env.PATH ?? "")
     .split(path.delimiter)
@@ -81,8 +111,13 @@ export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch:
           "the Agave CLI is not installed (no Solana SBF SDK under ~/.local/share/solana/install/active_release or next to cargo-build-sbf on PATH)",
           `Set TYPEHELM_SBF_SDK to a platform-tools-sdk/sbf directory, or install the Agave CLI and its platform-tools:${block(installLines("agave", host))}`,
         );
+  return toolchainAt(sdk, sbpf, host, setting("V3_LLVM"));
+}
+
+/** Check a staged SDK without changing global discovery or environment variables. */
+export function toolchainAt(sdk: string, sbpf: Sbpf, host: { platform: string; arch: string } = process, v3Llvm?: string): Toolchain {
   const bundled = path.join(sdk, "dependencies/platform-tools/llvm");
-  const llvm = sbpf === "v3" ? path.resolve(setting("V3_LLVM") || bundled) : bundled;
+  const llvm = sbpf === "v3" ? path.resolve(v3Llvm || bundled) : bundled;
   if (
     sbpf === "v3" &&
     !["bin/" + EXE("clang"), "bin/" + EXE("ld.lld"), "lib/clang", "sbpfv3/include", "lib/sbpfv3/libc.a"].every((file) => existsSync(path.join(llvm, file)))
@@ -106,7 +141,8 @@ export function findToolchain(sbpf: Sbpf = "v0", host: { platform: string; arch:
   // Newest clang resource directory (numeric order: "9" < "19").
   const clangInc = readdirSync(path.join(llvm, "lib/clang"))
     .sort((a, b) => Number.parseFloat(a) - Number.parseFloat(b))
-    .at(-1)!;
+    .at(-1);
+  if (!clangInc) throw new ToolchainMissing("platform-tools", "missing clang resource headers", "Run typehelm doctor --fix --sbpf " + sbpf);
   const target = sbpf === "v0" ? "sbpf" : `sbpf${sbpf}`;
   const rustlib = path.join(sdk, `dependencies/platform-tools/rust/lib/rustlib/${target}-solana-solana/lib`);
   const builtins = existsSync(rustlib) ? readdirSync(rustlib).find((f) => f.startsWith("libcompiler_builtins-") && f.endsWith(".rlib")) : undefined;

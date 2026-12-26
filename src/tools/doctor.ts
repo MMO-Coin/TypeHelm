@@ -12,6 +12,7 @@ import {
   INSTALL_TESTED_TOOLCHAIN,
   installLines,
   linuxArm64,
+  sdkOverride,
   shortClang,
   TESTED_TOOLCHAIN,
   type Sbpf,
@@ -37,7 +38,7 @@ export interface Check {
 }
 
 /** The platform-tools the compiler needs: found, or what to run. */
-export function toolchainCheck(sbpf: Sbpf = "v0"): Check {
+export function toolchainCheck(sbpf: Sbpf = "v0", suggestRepair = false): Check {
   try {
     const tc = findToolchain(sbpf);
     if (sbpf === "v3") toolchainInfo(tc);
@@ -51,8 +52,9 @@ export function toolchainCheck(sbpf: Sbpf = "v0"): Check {
     }
     return { ok: true, what: "platform-tools", detail: version || tc.sdk };
   } catch (e) {
-    if (sbpf === "v3" && e instanceof ToolchainMissing && e.kind === "sbpf-libraries") return { ok: false, what: "platform-tools", detail: e.message };
     if (!(e instanceof ToolchainMissing)) return { ok: false, what: "platform-tools", detail: (e as Error).message };
+    if (suggestRepair && !sdkOverride(sbpf)) return { ok: false, what: "platform-tools", detail: e.summary, fix: ["typehelm doctor --fix --sbpf " + sbpf] };
+    if (sbpf === "v3" && e.kind === "sbpf-libraries") return { ok: false, what: "platform-tools", detail: e.message };
     return { ok: false, what: "platform-tools", detail: e.summary, fix: installSteps(e.kind === "agave" ? "agave" : "platform-tools") };
   }
 }
@@ -99,7 +101,8 @@ export function testedToolchainCheck(sbpf: Sbpf = "v0"): Check | undefined {
 
 /** Docker for `build --docker` / `verify --docker`: optional, a row either way. */
 export function dockerCheck(status: DockerStatus = dockerStatus()): Check {
-  if (!status.ok) return { ok: false, optional: true, what: "docker", detail: `${status.reason}; needed only for --docker builds`, fix: [status.fix] };
+  if (!status.ok)
+    return { ok: false, optional: true, what: "docker", detail: `${status.reason}. Container builds and fallback are unavailable`, fix: [status.fix] };
   return {
     ok: true,
     what: "docker",
@@ -314,7 +317,7 @@ export async function doctorChecks(opts: { cwd: string; sbpf?: Sbpf; url?: strin
   });
   const ws = findWorkspace(opts.cwd);
   const sbpf = opts.sbpf ?? ws?.sbpf;
-  checks.push(toolchainCheck(sbpf));
+  checks.push(toolchainCheck(sbpf, true));
   const tested = testedToolchainCheck(sbpf);
   if (tested) checks.push(tested);
   let solanaVersion: string | undefined;
@@ -404,7 +407,7 @@ export function doctorSummary(checks: Check[]): string {
   const deploy = warned.filter((c) => ["Solana CLI", "keypair", "RPC", "balance"].includes(c.what));
   const notes: string[] = [];
   if (deploy.length) notes.push(`deploying still needs: ${list(deploy)}`);
-  if (warned.some((c) => c.what === "docker")) notes.push("Docker is only for --docker builds");
+  if (warned.some((c) => c.what === "docker")) notes.push("Docker is optional for native builds");
   if (warned.some((c) => c.what === "toolchain")) notes.push("the toolchain is not the tested one (builds work; their binaries are not covered by the tests)");
   if (!notes.length) return "Ready to build, test and deploy.";
   return `Ready to build and test. The ! rows: ${notes.join("; ")}.`;

@@ -109,6 +109,31 @@ describe("the build container's recipe", () => {
     expect(NATIVE).not.toMatch(/@typesol\/cli|npm pack|imports\.mjs/);
   });
 
+  it("rechecks the pinned image after a concurrent Docker export", () => {
+    const { compiler, deps } = nativeInputs();
+    const saved = process.env.PATH;
+    try {
+      for (const target of ["sbpf-default", "sbpf-v3"]) {
+        const labels = JSON.stringify({
+          "org.typehelm.target": target,
+          "org.typehelm.compiler.sha256": compiler.sha256,
+          "org.typehelm.deps.sha256": deps.sha256,
+          "org.typehelm.dockerfile.sha256": createHash("sha256").update(NATIVE).digest("hex"),
+        });
+        process.env.PATH = fakeDocker(`case "$1" in
+          version) echo "29.0.0 linux/amd64";;
+          image) test -f "$0.done" || exit 1; echo 'sha256:feed linux/amd64 ${labels}';;
+          build) : > "$0.done"; exit 1;;
+          *) exit 9;;
+        esac`);
+        if (target === "sbpf-default") expect(ensureTypeHelmImage().identity.image).toBe("sha256:feed");
+        else expect(() => ensureTypeHelmImage()).toThrow("unexpected TypeHelm labels: org.typehelm.target");
+      }
+    } finally {
+      process.env.PATH = saved;
+    }
+  });
+
   it("refuses a cached native image with a different target, compiler, recipe or lock", () => {
     const { compiler, deps } = nativeInputs();
     const labels = {
@@ -462,7 +487,7 @@ describe("--docker without a working Docker", () => {
       ok: false,
       optional: true,
       what: "docker",
-      detail: "docker is not installed (not on PATH); needed only for --docker builds",
+      detail: "docker is not installed (not on PATH). Container builds and fallback are unavailable",
     });
     expect(dockerCheck({ ok: true, version: "29.0.0", platform: "linux/arm64" }).detail).toBe(
       "29.0.0 (linux/arm64): --docker builds run in linux/amd64, emulated here",

@@ -283,7 +283,7 @@ describe("first minutes: doctor, init, deploy preflight", () => {
     const base = [row("Node.js", true), row("platform-tools", true), row("toolchain", true)];
     expect(doctorSummary([...base, row("Solana CLI", true), row("keypair", true), row("RPC", true)])).toBe("Ready to build, test and deploy.");
     expect(doctorSummary([...base, row("docker", false, true), row("keypair", false, true), row("RPC", false, true)])).toBe(
-      "Ready to build and test. The ! rows: deploying still needs: keypair, RPC; Docker is only for --docker builds.",
+      "Ready to build and test. The ! rows: deploying still needs: keypair, RPC; Docker is optional for native builds.",
     );
     expect(doctorSummary([...base.slice(0, 2), row("toolchain", false, true), row("Solana CLI", true), row("keypair", true), row("RPC", true)])).toBe(
       "Ready to build and test. The ! rows: the toolchain is not the tested one (builds work; their binaries are not covered by the tests).",

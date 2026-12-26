@@ -23,7 +23,7 @@ import {
   type Diagnostic,
   type Sbpf,
 } from "./compiler/index.js";
-import { setToolchainStrict, shortClang } from "./compiler/toolchain.js";
+import { setToolchainStrict, shortClang, ToolchainMissing } from "./compiler/toolchain.js";
 import { generateCpi, type Idl } from "./tools/cpigen.js";
 import { generatePort, type PortIdl } from "./tools/portgen.js";
 import { generateClient, writeClient, type ClientIdl } from "./tools/clientgen.js";
@@ -31,6 +31,9 @@ import { buildIdl } from "./compiler/idl.js";
 import { base58, decodeAddress, loadOrCreateKeypair, readKeypair } from "./keys.js";
 import { formatProfile, profileLogs } from "./tools/profile.js";
 import { TEMPLATE_NAMES, type TemplateName } from "./templates.js";
+import { createHelp, createOptions, createProject, createUsage, CreateUsageError } from "./create.js";
+import { installSdk, recoverBuild } from "./tools/setup.js";
+import { setting, settingName } from "./environment.js";
 import {
   addProgram,
   AGENT_FILES,
@@ -143,6 +146,12 @@ interface Command {
 }
 
 const COMMANDS: Record<string, Command> = {
+  create: {
+    usage: "typehelm create " + createUsage,
+    help: createHelp,
+    options: createOptions,
+    run: (v, args) => createProject(v, args, scaffold),
+  },
   new: {
     usage: "typehelm new <program> [--template counter|vault|escrow]",
     help: [
@@ -217,7 +226,7 @@ const COMMANDS: Record<string, Command> = {
   },
   build: {
     usage:
-      "typehelm build [<program>…] [--sbpf v0|v1|v2|v3] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker [--typesol-version <v>] [--release-record <file>]]\n  typehelm build <program.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on|off] [--toolchain-strict] [--docker …]",
+      "typehelm build [<program>…] [--sbpf v0|v1|v2|v3] [--profile] [--stack-auto on|off] [--toolchain-strict] [--auto|--no-setup] [--docker [--typesol-version <v>] [--release-record <file>]]\n  typehelm build <program.ts> [--out <dir>] [--program-id <keypair.json>] [--sbpf …] [--profile] [--stack-auto on|off] [--toolchain-strict] [--auto|--no-setup] [--docker …]",
     help: [
       `In a project (${CONFIG}): build every program, or the ones named, into <out>/<name>/ (.so, IDL .json, .client.ts, .c, .build.json).`,
       "Outside a project, or with a .ts file: build that file (its keypair is created next to the output if needed).",
@@ -225,6 +234,8 @@ const COMMANDS: Record<string, Command> = {
       "--profile            log a marker and the remaining compute units before every statement (for `typehelm profile`; not for release)",
       STACK_AUTO_HELP,
       TOOLCHAIN_STRICT,
+      "--auto              install a missing SDK or try local Docker when setup is unavailable (default in a terminal)",
+      "--no-setup          never download an SDK or fall back to Docker",
       DOCKER_HELP,
       "--quiet              no banner",
     ].join("\n  "),
@@ -235,6 +246,8 @@ const COMMANDS: Record<string, Command> = {
       out: { type: "string" },
       "program-id": { type: "string" },
       quiet: { type: "boolean" },
+      auto: { type: "boolean" },
+      "no-setup": { type: "boolean" },
       "toolchain-strict": { type: "boolean" },
       ...DOCKER_OPTIONS,
     },
@@ -377,15 +390,23 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   doctor: {
-    usage: "typehelm doctor [--sbpf v0|v1|v2|v3] [--url <rpc>] [--config <solana cli config>]",
+    usage: "typehelm doctor [--fix] [--sbpf v0|v1|v2|v3] [--url <rpc>] [--config <solana cli config>]",
     help: [
       "Check what building, testing and deploying need: Node.js, the platform-tools, the Solana CLI, its keypair, the RPC",
       "(and the keypair's balance there) and the project. Each problem comes with the command that fixes it. Exit code 1",
       "when building is impossible (Node.js or the platform-tools); a missing deploy piece is a warning.",
+      "--fix   install a missing compiler SDK in the user cache. Leaves the Solana CLI, wallets and RPC settings alone.",
     ].join("\n  "),
-    options: { url: { type: "string" }, config: { type: "string" }, sbpf: { type: "string" } },
-    async run(v) {
+    options: { url: { type: "string" }, config: { type: "string" }, sbpf: { type: "string" }, fix: { type: "boolean" } },
+    async run(v, args) {
       if (v.config !== undefined) solanaConfig(v.config as string); // a --config that does not exist is a usage error, as elsewhere
+      if (v.fix) {
+        if (args.length) throw new UsageError("doctor --fix takes no positional arguments");
+        const ws = findWorkspace(process.cwd());
+        const sbpf = sbpfOf(v) ?? ws?.sbpf ?? "v0";
+        const sdk = await installSdk(sbpf);
+        log("  Compiler SDK for " + sbpf + " found at " + sdk);
+      }
       const checks = await doctorChecks({ cwd: process.cwd(), sbpf: sbpfOf(v), url: v.url as string | undefined, config: v.config as string | undefined });
       log(`${formatChecks(checks)}\n\n  ${doctorSummary(checks)}`);
       return checks.some((c) => !c.ok && !c.optional) ? 1 : 0;
@@ -1071,15 +1092,35 @@ export async function main(argv: string[]): Promise<number> {
   }
   try {
     const { values, positionals } = parseArgs({ args: rest, options: command.options, allowPositionals: true, strict: true });
-    return await command.run(values as Record<string, string | boolean | undefined>, positionals);
+    const options = values as Record<string, string | boolean | undefined>;
+    if (cmd !== "build" || !autoSetup(options)) return await command.run(options, positionals);
+    // Try the normal build first. Direct v3 programs may need no external tools at all.
+    try {
+      return await command.run(options, positionals);
+    } catch (error) {
+      if (!(error instanceof ToolchainMissing)) throw error;
+      const ws = findWorkspace(process.cwd());
+      const file = positionals.length === 1 && positionals[0].endsWith(".ts") ? positionals[0] : undefined;
+      const target = sbpfOf(options) ?? (ws && (!file || programForEntry(ws, file)) ? ws.sbpf : "v0");
+      const backend = await recoverBuild(error, target, options["stack-auto"] !== "off");
+      return await command.run({ ...options, docker: backend === "docker" }, positionals);
+    }
   } catch (e) {
     const code = (e as { code?: string }).code;
-    if (e instanceof UsageError || (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS"))) {
+    if (e instanceof UsageError || e instanceof CreateUsageError || (typeof code === "string" && code.startsWith("ERR_PARSE_ARGS"))) {
       console.error(`${(e as Error).message}\n\nUsage: ${command.usage}\n\n  ${command.help}`);
       return 2;
     }
     throw e;
   }
+}
+
+function autoSetup(options: Record<string, unknown>): boolean {
+  if (options.auto && (options["no-setup"] || options.docker)) throw new UsageError("--auto cannot be combined with --no-setup or --docker");
+  if (options.docker || options["no-setup"]) return false;
+  const mode = options.auto ? "auto" : setting("SETUP");
+  if (mode !== undefined && mode !== "auto" && mode !== "off") throw new UsageError(settingName("SETUP") + " must be auto or off");
+  return mode === "auto" || (mode === undefined && !!process.stdin.isTTY && !!process.stderr.isTTY);
 }
 
 try {

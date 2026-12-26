@@ -469,6 +469,14 @@ function pinnedImage(
       ],
       { stdio: ["ignore", 2, 2] },
     );
+    // Two first builds can race to export the same tag. Recheck all pins before using the other build's image.
+    if (target && !r.error && r.status === 1) {
+      const concurrent = imageId(tag, labels);
+      if (concurrent) {
+        log(`  image     using concurrently built ${tag}`);
+        return concurrent;
+      }
+    }
     if (r.error || r.status !== 0)
       throw new DockerError(
         `docker build of ${tag} failed (${r.error?.message ?? `exit ${r.status}`}; its output is above). Nothing was built: --docker never falls back to the local toolchain.`,
