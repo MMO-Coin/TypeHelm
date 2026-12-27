@@ -32,6 +32,7 @@ describe("for AI coding agents", () => {
     expect(spawnSync("node", [CLI, "init", ".", "--name", "app"], { cwd: dir }).status).toBe(0);
     expect(readFileSync(path.join(dir, "AGENTS.md"), "utf8")).toMatch(/Integers are bigint[\s\S]*npx --no-install typehelm check/);
     expect(readFileSync(path.join(dir, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
+    expect(readFileSync(path.join(dir, ".codex/config.toml"), "utf8")).toContain('args = ["--no-install","typehelm","mcp"]');
     expect(readFileSync(path.join(dir, ".cursor/rules/typehelm.mdc"), "utf8")).toMatch(/^---\ndescription: TypeHelm[\s\S]*alwaysApply: true/);
     for (const f of [".mcp.json", ".cursor/mcp.json"])
       expect(JSON.parse(readFileSync(path.join(dir, f), "utf8"))).toEqual({
@@ -55,7 +56,7 @@ describe("for AI coding agents", () => {
   });
 
   it("init lists the agent files it writes, and --no-agent-files leaves them out", () => {
-    const agentFiles = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/typehelm.mdc", ".mcp.json", ".cursor/mcp.json"];
+    const agentFiles = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/typehelm.mdc", ".mcp.json", ".cursor/mcp.json", ".codex/config.toml"];
     const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "typehelm-ai-")));
     const withFiles = spawnSync("node", [CLI, "init", "a", "--name", "app"], { cwd: dir, encoding: "utf8" });
     expect(withFiles.status).toBe(0);

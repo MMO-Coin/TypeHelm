@@ -178,13 +178,13 @@ const COMMANDS: Record<string, Command> = {
   init: {
     usage: "typehelm init [<dir>] [--name <program>] [--template " + starterChoices + "] [--no-agent-files]",
     help: [
-      "Create a project: typehelm.json, programs/<name>.ts, tests/<name>.test.ts (LiteSVM), package.json, tsconfig.json, .gitignore, .vscode/settings.json (editor errors), AGENTS.md / CLAUDE.md / .cursor/rules (the rules for AI coding agents) and .mcp.json / .cursor/mcp.json (the TypeHelm MCP server).",
+      "Create a project: typehelm.json, programs/<name>.ts, tests/<name>.test.ts (LiteSVM), package.json, tsconfig.json, .gitignore, .vscode/settings.json (editor errors), AGENTS.md / CLAUDE.md / .cursor/rules (the rules for AI coding agents) and .mcp.json / .cursor/mcp.json / .codex/config.toml (the TypeHelm MCP server).",
       "Refuses to overwrite files. <name> must be snake_case (default: derived from <dir>).",
       "--template counter   a PDA counter per user (default)",
       "--template vault     a SOL vault at a PDA: deposit, withdraw above rent, close",
       "--template escrow    an SPL token escrow: make, take, refund, with the offer PDA signing for its vault",
       "Full-stack apps include a local LiteSVM server and a browser UI. Start with npm run dev.",
-      "--no-agent-files     leave out the files for AI coding agents (AGENTS.md, CLAUDE.md, .cursor/, .mcp.json)",
+      "--no-agent-files     leave out the files for AI coding agents (AGENTS.md, CLAUDE.md, .cursor/, .mcp.json, .codex/config.toml)",
     ].join("\n  "),
     options: { name: { type: "string" }, template: { type: "string" }, "no-agent-files": { type: "boolean" } },
     run(v, args) {
@@ -389,16 +389,26 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   mcp: {
-    usage: "typehelm mcp",
+    usage: "typehelm mcp [--project [--allow-tests]] [--config codex|claude|cursor]",
     help: [
-      "Serve the Model Context Protocol on stdio for AI coding agents: tools to check a program (errors with hints), read",
-      "its IDL, search the docs, and read the rules a TypeHelm program follows. `typehelm init` writes .mcp.json (Claude",
-      "Code) and .cursor/mcp.json (Cursor) that start it as `npx --no-install typehelm mcp`.",
+      "Serve check, idl, docs and rules over MCP on stdio.",
+      "--project       Enable project, generate, compile and debug in the current trusted directory.",
+      "--allow-tests   Enable test with --project. Vitest executes local code with your permissions.",
+      "--config        Print client configuration for these options without writing files or starting a server.",
     ].join("\n  "),
-    options: {},
-    async run() {
+    options: { project: { type: "boolean" }, "allow-tests": { type: "boolean" }, config: { type: "string" } },
+    async run(v, args) {
+      if (args.length) throw Error("Start typehelm mcp in the project directory.");
+      const project = !!v.project,
+        tests = !!v["allow-tests"];
+      if (tests && !project) throw Error("--allow-tests requires --project in a trusted directory.");
+      if (typeof v.config === "string") {
+        const { mcpConfig } = await import("./ai.js");
+        process.stdout.write(mcpConfig(v.config, project, tests));
+        return 0;
+      }
       const { serve } = await import("./tools/mcp.js");
-      await serve();
+      await serve({ project, tests });
       return 0;
     },
   },

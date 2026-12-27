@@ -30,13 +30,13 @@ The rules and the whole reference in one file: https://github.com/MMO-Coin/TypeH
 - [troubleshooting](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/troubleshooting.md): common problems
 - [mainnet](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/mainnet.md): deploying, verifying and publishing the IDL
 - [security-model](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/security-model.md): what a compiled program checks for you and what is left to you
-- [ai](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/ai.md): the agent rules, check --json hints and the MCP server
+- [ai](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/ai.md): Codex, Claude Code and Cursor setup, diagnostics and MCP tools
 - [stability](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/stability.md): what is stable, what is experimental, the road to 1.0
 
 ## Tools
 
 - `node dist/bin.js init ../my-app` from a built checkout: a project with a program, a LiteSVM test, AGENTS.md / CLAUDE.md and the MCP server configured
-- `npx --no-install typehelm check --json`: errors with hints; `npx --no-install typehelm mcp`: check, IDL and docs as MCP tools
+- `npx --no-install typehelm check --json`: errors with hints; `npx --no-install typehelm mcp`: check, IDL, docs and rules. Add `--project` to generate, compile and debug. Only enable `--allow-tests` in a trusted project.
 
 ## Optional
 

@@ -34,7 +34,7 @@ const DOCS: [string, string, string][] = [
   ["docs/troubleshooting.md", "troubleshooting", "common problems"],
   ["docs/mainnet.md", "mainnet", "deploying, verifying and publishing the IDL"],
   ["docs/security-model.md", "security-model", "what a compiled program checks for you and what is left to you"],
-  ["docs/ai.md", "ai", "the agent rules, check --json hints and the MCP server"],
+  ["docs/ai.md", "ai", "Codex, Claude Code and Cursor setup, diagnostics and MCP tools"],
   ["docs/stability.md", "stability", "what is stable, what is experimental, the road to 1.0"],
 ];
 
@@ -62,7 +62,7 @@ export function llms(): { index: string; full: string } {
     "## Tools",
     "",
     "- `node dist/bin.js init ../my-app` from a built checkout: a project with a program, a LiteSVM test, AGENTS.md / CLAUDE.md and the MCP server configured",
-    "- `npx --no-install typehelm check --json`: errors with hints; `npx --no-install typehelm mcp`: check, IDL and docs as MCP tools",
+    "- `npx --no-install typehelm check --json`: errors with hints; `npx --no-install typehelm mcp`: check, IDL, docs and rules. Add `--project` to generate, compile and debug. Only enable `--allow-tests` in a trusted project.",
     "",
     "## Optional",
     "",

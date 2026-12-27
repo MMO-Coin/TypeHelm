@@ -1,5 +1,12 @@
 # TypeHelm changelog
 
+## 0.59.0 - 2026-12-27
+
+- [Connect Codex, Claude Code or Cursor](docs/ai.md) to a local TypeHelm project. Run `typehelm mcp --config codex` to print the client settings. Use `claude` or `cursor` for the other clients.
+- Add `--project` to list programs, generate starters, check custom source before writing it, compile programs and decode Solana logs. A custom program starts with a LiteSVM load test. Add tests for its instructions.
+- In a trusted project, add `--allow-tests` alongside `--project` to run local Vitest tests. Test code runs with your permissions. Existing MCP configurations keep their original four tools.
+- Run `npm create typehelm@latest my-app -- --yes --agent-files` to include project settings for all three clients. The initializer now uses TypeHelm 0.59.0. Existing TypeSOL commands and imports still work.
+
 ## 0.58.0 - 2026-12-27
 
 - Start a [full-stack Solana app](docs/applications.md) with `npm create typehelm@latest my-shop -- --yes --template payment-gateway`. Choose from eight applications in the wizard or pass a template name to `typehelm create` or `typehelm init`.

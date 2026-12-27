@@ -1,6 +1,6 @@
 # Full-stack application starters
 
-Use Node.js 22.12 or newer on Linux, macOS or WSL2. The wizard in create-typehelm 0.2.0 uses TypeHelm CLI 0.58.0. Pick an app interactively or pass its exact name.
+Use Node.js 22.12 or newer on Linux, macOS or WSL2. The wizard in create-typehelm 0.3.0 uses TypeHelm CLI 0.59.0. Pick an app interactively or pass its exact name.
 
 ```sh
 npm create typehelm@latest my-app -- --yes --template staking

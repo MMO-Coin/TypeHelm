@@ -8,6 +8,8 @@ With Node.js 22.12 or newer, run the wizard in your terminal.
 npm create typehelm@latest
 ```
 
+Add `--agent-files` to include [project settings for Codex, Claude Code and Cursor](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/ai.md). Generation, compilation and test execution through MCP require explicit opt-in.
+
 For a script, pass the directory followed by `--` and the wizard options.
 
 ```sh

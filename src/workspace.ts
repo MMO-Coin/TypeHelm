@@ -11,7 +11,7 @@
  * Program keypairs live in `<out>/deploy/<name>-keypair.json` (created on first build; keep them, never commit them).
  * The address is recorded in typehelm.json on first build, so a lost or swapped keypair is caught before deploying.
  */
-import { agentsMd, CLAUDE_MD, cursorRule, MCP_JSON } from "./ai.js";
+import { agentsMd, CLAUDE_MD, cursorRule, MCP_JSON, mcpConfig } from "./ai.js";
 import { createHash } from "node:crypto";
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeSync } from "node:fs";
 import os from "node:os";
@@ -22,7 +22,7 @@ import { writeClient } from "./tools/clientgen.js";
 import { build, COMPILER_VERSION, SBPF_VERSIONS, type BuildManifest, type BuildResult, type Sbpf } from "./compiler/index.js";
 import { checkToolchain, findToolchain, RUNTIME_DIR, toolchainInfo } from "./compiler/toolchain.js";
 import { loadOrCreateKeypair } from "./keys.js";
-import { TEMPLATES, type TemplateName } from "./templates.js";
+import { TEMPLATES, type Template, type TemplateName } from "./templates.js";
 import { applications, type ApplicationName, type StarterName } from "./create.js";
 import { application } from "./applications.js";
 
@@ -388,7 +388,7 @@ export function deployArgs(soPath: string, keypair: string, opts: { url?: string
 }
 
 /** The files `scaffold` writes for AI coding agents (left out with `agentFiles: false`, `init --no-agent-files`). */
-export const AGENT_FILES = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/typehelm.mdc", ".mcp.json", ".cursor/mcp.json"] as const;
+export const AGENT_FILES = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/typehelm.mdc", ".mcp.json", ".cursor/mcp.json", ".codex/config.toml"] as const;
 
 /**
  * Create a project: typehelm.json, one program from a template, its LiteSVM test, configs (editor settings included)
@@ -468,6 +468,7 @@ export function scaffold(dir: string, name: string, template: StarterName = "cou
     ".cursor/rules/typehelm.mdc": cursorRule(),
     ".mcp.json": MCP_JSON,
     ".cursor/mcp.json": MCP_JSON,
+    ".codex/config.toml": mcpConfig("codex"),
     // VS Code loads tsconfig plugins (typehelm/ts-plugin) only with the workspace's TypeScript: offer to switch to it.
     ".vscode/settings.json":
       JSON.stringify({ "typescript.tsdk": "node_modules/typescript/lib", "typescript.enablePromptUseWorkspaceTsdk": true }, null, 2) + "\n",
@@ -552,9 +553,13 @@ function writeNewFile(file: string, text: string): void {
  * typehelm.json. Returns the files written and the template's extra devDependencies the package.json lacks.
  */
 export function addProgram(ws: Workspace, name: string, template: TemplateName = "counter"): { files: string[]; missing: string[] } {
+  return registerProgram(ws, name, TEMPLATES[template]);
+}
+
+/** Register checked source or a starter through the same exclusive file writes as the CLI. */
+export function registerProgram(ws: Workspace, name: string, t: Template) {
   if (!/^[a-z][a-z0-9_]*$/.test(name)) throw new Error(`program name "${name}" must be snake_case`);
   if (ws.programs[name]) throw new Error(`${path.basename(ws.file)} already has a program "${name}"`);
-  const t = TEMPLATES[template];
   const config = path.basename(ws.file);
   const imports = (text: string) =>
     config === LEGACY_CONFIG ? text.replaceAll('from "typehelm"', 'from "typesol"').replaceAll('from "typehelm/testing"', 'from "typesol/testing"') : text;

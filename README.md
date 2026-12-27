@@ -24,7 +24,7 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 ## Try it in your browser
 
-[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.58.0/TypeHelm.html) and open the HTML file in your browser.
+[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.59.0/TypeHelm.html) and open the HTML file in your browser.
 Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
 the project with its test. The offline playground keeps all changes local.
 
@@ -37,7 +37,7 @@ To compile your own edits, run `pnpm playground` after
 
 ## Install with npm
 
-[TypeHelm 0.58.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.58.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.58.0)
+[TypeHelm 0.59.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.59.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.59.0)
 
 Start a Solana program with Node.js 22.12 or later.
 
@@ -61,7 +61,7 @@ For an **existing TypeHelm project**, run these commands in the directory that c
 The CLI requires Node.js 22.12 or later.
 
 ```sh
-npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.58.0
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.59.0
 npx --no-install typehelm --version
 ```
 
@@ -126,7 +126,7 @@ lookup tables and fee limits. For swaps, see [Orca and Raydium routes](docs/clie
 To check the CLI version without adding it to a project, run
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.58.0 -- typehelm --version
+npm exec --yes --package=@typehelm/cli@0.59.0 -- typehelm --version
 ```
 
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
@@ -173,7 +173,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.58.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.59.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -188,6 +188,10 @@ Add `--no-agent-files` to skip the editor agent rules and MCP configuration.
 
 `npm test` builds the program and runs the tests locally. Look in `target/counter/` for the compiled
 `.so`, IDL, TypeScript client, generated C and build manifest. Back up the program keypair in `target/deploy/` privately.
+
+### Work with an AI coding agent
+
+[Connect Codex, Claude Code or Cursor](docs/ai.md) to check TypeScript and inspect the IDL. In a trusted project, run `npx --no-install typehelm mcp --config codex --project --allow-tests` to print the settings for generation, compilation, local tests and log debugging. Replace `codex` with `claude` or `cursor` for your client. Review tests before enabling them. They run with your permissions.
 
 ### Build the counter for SBPF v3
 
@@ -207,7 +211,7 @@ To keep `typesol.json`, the `typesol` command and imports such as `"typesol/test
 Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.58.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.59.0
 npx --no-install typesol check
 ```
 
@@ -273,7 +277,7 @@ and built-in.
 | `typehelm clone <address…>` | copy mainnet accounts and programs for the tests, loaded by `testProgram` |
 | `typehelm build` | compile every program in `typehelm.json`, or a single `.ts` file |
 | `typehelm check` | typecheck and subset-check without compiling (every program of the project, or one file); `--json` gives each error's hint as a field |
-| `typehelm mcp` | an MCP server for AI coding agents: check, IDL, docs search and the rules as tools ([docs/ai.md](docs/ai.md)) |
+| `typehelm mcp` | [Connect Codex, Claude Code or Cursor](docs/ai.md) to check source and inspect IDLs. Enable project tools to generate, compile, test and debug programs. |
 | `typehelm deploy` | `solana program deploy` with the right program keypair (`--dry-run` prints the commands) |
 | `typehelm idl publish` | upload the IDL to the Program Metadata program (canonical when the upgrade authority signs) |
 | `typehelm cpi <idl.json>` | generate typed CPI helpers for another program |
