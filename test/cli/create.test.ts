@@ -5,7 +5,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { projectOptions } from "../../src/create.js";
+import { applications, projectOptions } from "../../src/create.js";
 import { TEMPLATE_NAMES } from "../../src/templates.js";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -87,6 +87,39 @@ describe("interactive project creation", () => {
     await expect(answer(folder, "vault\n")).rejects.toThrow("Cancelled");
     await expect(answer(folder, "\x03")).rejects.toThrow("Cancelled");
     expect(existsSync(folder)).toBe(false);
+  });
+
+  it("offers applications after the original three choices", async () => {
+    const { options, text } = await answer(path.join(dir(), "locker"), "5\n\nn\nn\n\n");
+    expect(options?.template).toBe("staking");
+    for (const name of Object.keys(applications)) expect(text).toContain(name);
+  });
+
+  it.each(Object.keys(applications))("creates a complete %s app with a custom name", (name) => {
+    const cwd = dir();
+    const result = cli(cwd, ["create", "work", "--yes", "--no-install", "--template", name, "--name", "demo_app"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("npm run dev");
+    const app = path.join(cwd, "work");
+    const read = (f: string) => readFileSync(path.join(app, f), "utf8");
+    expect(JSON.parse(read("package.json")).scripts.predev).toContain("typehelm build");
+    expect(read("app/engine.ts")).toContain("../target/demo_app/demo_app.client.ts");
+    expect(read("app/server.ts")).toContain('testProgram("demo_app"');
+    expect(read("app/scenario.ts")).toContain("client.");
+    expect(read("tests/demo_app.test.ts")).toContain("scenario(t, user.address)");
+    expect(read("programs/demo_app.ts")).toContain('from "typehelm"');
+    for (const f of ["app/main.js", "app/index.html", "app/style.css", "README.md"]) expect(read(f)).not.toMatch(/__[A-Z]+__/);
+    expect(existsSync(path.join(app, ".mcp.json"))).toBe(false);
+    expect(existsSync(path.join(app, "target"))).toBe(false);
+  });
+
+  it("checks the new app paths for conflicts before writing any files", () => {
+    const cwd = dir();
+    mkdirSync(path.join(cwd, "app"));
+    writeFileSync(path.join(cwd, "app/main.js"), "keep");
+    expect(cli(cwd, ["init", ".", "--template", "dao"]).status).toBe(1);
+    expect(readFileSync(path.join(cwd, "app/main.js"), "utf8")).toBe("keep");
+    expect(readdirSync(cwd)).toEqual(["app"]);
   });
 
   it.each(TEMPLATE_NAMES)("reuses the original %s starter, config and tests", (template) => {

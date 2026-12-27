@@ -210,11 +210,12 @@ reference program byte for byte and loads the matching binary in LiteSVM.
 
 ### The npm tarball
 
-Run `pnpm test:package /path/to/typehelm-cli-0.57.0.tgz` on Linux or WSL with a trusted local archive.
+Run `pnpm test:package /path/to/typehelm-cli-0.58.0.tgz` on Linux or WSL with a trusted local archive.
 It installs the CLI in a temporary directory, creates counter, vault and escrow projects and runs their
 typechecks and LiteSVM tests. Each project also runs with `typesol.json`, the legacy imports and the
 `typesol` command. The test compares the binaries at the same program address and checks a clean
-`npm ci` reinstall of counter. It never deploys a program.
+`npm ci` reinstall of counter. It also installs all eight [applications](applications.md), typechecks their
+programs and clients and runs their generated tests. It never deploys a program.
 
 Run `pnpm release:preflight` for a local candidate. The [release guide](../CONTRIBUTING.md#preparing-a-typehelm-release)
 lists the required fixtures and the shorter package-only check. The preflight extracts the original sources from

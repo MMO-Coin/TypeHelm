@@ -31,6 +31,7 @@ import { buildIdl } from "./compiler/idl.js";
 import { base58, decodeAddress, loadOrCreateKeypair, readKeypair } from "./keys.js";
 import { formatProfile, profileLogs } from "./tools/profile.js";
 import { TEMPLATE_NAMES, type TemplateName } from "./templates.js";
+import { applications, starterChoices, type StarterName } from "./create.js";
 import { createHelp, createOptions, createProject, createUsage, CreateUsageError } from "./create.js";
 import { installSdk, recoverBuild } from "./tools/setup.js";
 import { jsonDiagnostics, showDiagnostics, spelling } from "./tools/diagnostics.js";
@@ -158,7 +159,7 @@ const COMMANDS: Record<string, Command> = {
     usage: "typehelm new <program> [--template counter|vault|escrow]",
     help: [
       "Add a program to this project: programs/<program>.ts, tests/<program>.test.ts and its entry in typehelm.json.",
-      "Refuses to overwrite files. <program> must be snake_case. Templates as for `typehelm init`.",
+      "Refuses to overwrite files. <program> must be snake_case. Use create or init for full-stack applications.",
     ].join("\n  "),
     options: { template: { type: "string" } },
     run(v, args) {
@@ -175,13 +176,14 @@ const COMMANDS: Record<string, Command> = {
     },
   },
   init: {
-    usage: "typehelm init [<dir>] [--name <program>] [--template counter|vault|escrow] [--no-agent-files]",
+    usage: "typehelm init [<dir>] [--name <program>] [--template " + starterChoices + "] [--no-agent-files]",
     help: [
       "Create a project: typehelm.json, programs/<name>.ts, tests/<name>.test.ts (LiteSVM), package.json, tsconfig.json, .gitignore, .vscode/settings.json (editor errors), AGENTS.md / CLAUDE.md / .cursor/rules (the rules for AI coding agents) and .mcp.json / .cursor/mcp.json (the TypeHelm MCP server).",
       "Refuses to overwrite files. <name> must be snake_case (default: derived from <dir>).",
       "--template counter   a PDA counter per user (default)",
       "--template vault     a SOL vault at a PDA: deposit, withdraw above rent, close",
       "--template escrow    an SPL token escrow: make, take, refund, with the offer PDA signing for its vault",
+      "Full-stack apps include a local LiteSVM server and a browser UI. Start with npm run dev.",
       "--no-agent-files     leave out the files for AI coding agents (AGENTS.md, CLAUDE.md, .cursor/, .mcp.json)",
     ].join("\n  "),
     options: { name: { type: "string" }, template: { type: "string" }, "no-agent-files": { type: "boolean" } },
@@ -190,8 +192,9 @@ const COMMANDS: Record<string, Command> = {
       if (v.name !== undefined && !/^[a-z][a-z0-9_]*$/.test(v.name as string))
         throw new UsageError(`--name "${v.name}" must be snake_case (a-z, 0-9, _; starting with a letter)`);
       const template = (v.template as string | undefined) ?? "counter";
-      if (!(TEMPLATE_NAMES as readonly string[]).includes(template))
-        throw new UsageError(`--template "${template}" is not one of ${TEMPLATE_NAMES.join(", ")}`);
+      const app = Object.hasOwn(applications, template);
+      if (!app && !(TEMPLATE_NAMES as readonly string[]).includes(template))
+        throw new UsageError(`--template "${template}" is not one of ${starterChoices.split("|").join(", ")}`);
       const root = path.resolve(args[0] ?? ".");
       const derived = path
         .basename(root)
@@ -201,7 +204,7 @@ const COMMANDS: Record<string, Command> = {
       const name = (v.name as string | undefined) ?? (/^[a-z]/.test(derived) ? derived : `p_${derived || "program"}`);
       const rel = path.relative(process.cwd(), root) || ".";
       const agentFiles = !v["no-agent-files"];
-      for (const f of scaffold(root, name, template as TemplateName, { agentFiles })) log(`  created ${path.join(rel, f)}`);
+      for (const f of scaffold(root, name, template as StarterName, { agentFiles })) log(`  created ${path.join(rel, f)}`);
       if (agentFiles) log(`  (${AGENT_FILES.join(", ")}: rules and the TypeHelm MCP server for AI coding agents; --no-agent-files leaves them out)`);
       const tools = toolchainCheck();
       if (!tools.ok) {
@@ -219,6 +222,7 @@ const COMMANDS: Record<string, Command> = {
           (rel === "." ? "" : `    cd ${shellQuote(rel)}\n`) +
           `    npm install\n` +
           `    npm test\n` +
+          (app ? "    npm run dev\n" : "") +
           `    npx --no-install typehelm doctor\n\n` +
           `  npm test builds ${name} and runs its test in LiteSVM, a Solana runtime in-process; doctor checks the toolchain, keypair and RPC before a deploy.` +
           (template === "counter" ? `\n\n  other starters: typehelm init <dir> --template vault (SOL at a PDA) or --template escrow (SPL token escrow)` : ""),

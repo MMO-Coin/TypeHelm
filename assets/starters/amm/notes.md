@@ -1,0 +1,1 @@
+Start with 1,000 tokens. Swap in either direction and check the reserve product. The pool applies 30 bps to each input, rounds down to whole units and requires a positive minimum output. One liquidity provider funds the pool and can withdraw it. Use a trusted classic SPL mint. This example has no liquidity shares or oracle.

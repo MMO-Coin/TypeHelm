@@ -1,0 +1,1 @@
+Advance five slots, claim the unlocked lamports, then advance another fifteen slots and claim the remainder. The grant uses elapsed slots, so its wall-clock duration can vary. The PDA stays open as the grant record.

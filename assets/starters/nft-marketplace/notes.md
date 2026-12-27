@@ -1,0 +1,1 @@
+Buy an escrowed one-of-one SPL token for 5,000,000 lamports. The listing requires zero decimals, supply one, and revoked mint and freeze authorities. It does not verify off-chain art, Metaplex metadata, royalties or collection membership. The seller can cancel an open listing using the client.

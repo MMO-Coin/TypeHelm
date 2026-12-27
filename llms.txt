@@ -24,6 +24,7 @@ The rules and the whole reference in one file: https://github.com/MMO-Coin/TypeH
 - [test-your-program](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/test-your-program.md): tests with typehelm/testing in LiteSVM
 - [migration](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/migration.md): moving an existing TypeSOL project to TypeHelm
 - [cli](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/cli.md): the typehelm commands
+- [applications](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/applications.md): full-stack starters and their local LiteSVM workflows
 - [client](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/client.md): the typed client every build writes
 - [migrate-from-anchor](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/migrate-from-anchor.md): each Anchor construct and its TypeHelm form
 - [troubleshooting](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/troubleshooting.md): common problems

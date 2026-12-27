@@ -9,8 +9,8 @@ error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, 
 
 | Command | What it does |
 | --- | --- |
-| `typehelm create [<dir>] [--template counter\|vault\|escrow] [--name <program>] [--yes] [--install\|--no-install] [--agent-files\|--no-agent-files]` | [Choose a starter](#typehelm-create), install its dependencies and check the program. |
-| `typehelm init [<dir>] [--name <program>] [--template counter\|vault\|escrow] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
+| `typehelm create [<dir>] [--template <starter>] [--name <program>] [--yes] [--install\|--no-install] [--agent-files\|--no-agent-files]` | [Choose a starter](#typehelm-create), install its dependencies and check the program. |
+| `typehelm init [<dir>] [--name <program>] [--template <starter>] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
 | `typehelm new <program> [--template counter\|vault\|escrow]` | In a project: add a program, `programs/<program>.ts` and `tests/<program>.test.ts` from the template, and its entry in `typehelm.json`. Refuses to overwrite files or reuse a name, and to write through a symbolic link inside the project (a linked `programs/` or `tests/`, or a link where a new file goes). |
 | `typehelm doctor [--fix] [--sbpf …] [--url <rpc>] [--config <cli config>]` | Check what building, testing and deploying need: Node.js, the platform-tools (and a `toolchain` row: the tested ones, or untested with both versions), the Solana CLI, Docker (optional for container builds and automatic fallback), its keypair, the RPC (`--url`, a cluster moniker, or the CLI config) and the keypair's balance there, and the project. Each problem is printed with the command that fixes it. The last line says what is ready (building and testing, or also deploying) and what the warnings concern. Exit code 1 when building is impossible (Node.js or the platform-tools missing); deploy pieces are warnings. |
 | `typehelm build [<program>…] [--sbpf v0\|v1\|v2\|v3] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--debug] [--auto\|--no-setup] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the compiler, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPEHELM_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
@@ -184,7 +184,7 @@ before picking a target.
 
 Run `npm create typehelm@latest` or `typehelm create` in a terminal to choose a folder, starter and program name. The wizard asks whether to include
 AI editor rules and MCP configuration, then whether to install dependencies. You can cancel before writing any files.
-Choose a new or empty directory. For a folder that already contains files, use [typehelm init](#typehelm-init).
+Choose a program starter or one of the [eight full-stack applications](applications.md). Choose a new or empty directory. For a folder that already contains files, use [typehelm init](#typehelm-init).
 
 Pass `--yes` or `-y` for scripts and terminals without interactive input. Without further options this creates
 a counter in `my-app`, derives the program name from the directory and leaves out AI editor files.
@@ -203,7 +203,7 @@ If installation fails, keep the generated files and retry from the project direc
 
 ## typehelm init
 
-`typehelm init [<dir>] [--name <program>] [--template counter|vault|escrow] [--no-agent-files]` creates a project:
+`typehelm init [<dir>] [--name <program>] [--template <starter>] [--no-agent-files]` creates a project:
 
 - `typehelm.json`, `programs/<name>.ts`, `tests/<name>.test.ts` (LiteSVM), `package.json`, `tsconfig.json`,
   `programs/tsconfig.json` (with the editor plugin), `.vscode/settings.json` (the workspace TypeScript, so the plugin
@@ -212,7 +212,7 @@ If installation fails, keep the generated files and retry from the project direc
   server configuration (`.mcp.json`, `.cursor/mcp.json`; see [ai.md](ai.md)). `--no-agent-files` leaves them out
   (`AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.mcp.json`); otherwise `init` lists them after the files it created.
 
-`<name>` must be snake_case; by default it is derived from `<dir>` (`my-app` → `my_app`). The template picks the
+`<name>` must be snake_case; by default it is derived from `<dir>` (`my-app` → `my_app`). [Application starters](applications.md) also include a local web app and README. The program-only template picks the
 program and its test: `counter` (default, a PDA counter per user), `vault` (SOL at a PDA: deposit, withdraw above
 rent, close) or `escrow` (SPL tokens: make, take, refund, the offer PDA signing for its vault). `init` refuses to
 overwrite files, and to write through a symbolic link inside `<dir>` (a linked `.cursor/`, say, whose files would

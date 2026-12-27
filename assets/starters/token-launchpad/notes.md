@@ -1,0 +1,1 @@
+Buy ten whole tokens for 100,000 lamports. Try lowering the maximum payment. Launch transfers mint authority to the sale PDA. The program enforces the cap, with no secondary market, metadata or listing service.

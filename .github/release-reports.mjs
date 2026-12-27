@@ -73,7 +73,10 @@ export function validateReports(files, version, commit, digest) {
   assert.deepEqual(r.comparison, {file: 'binary-diff.txt', sha256: hash(comparison)});
   assert.equal(r.failed, 0);
   assert.equal(r.skipped, 0);
-  assert.deepEqual(r.starters, ['counter', 'vault', 'escrow']);
+  const [major, minor] = version.split('.').map(Number);
+  const apps = major > 0 || minor >= 58
+    ? ['token-launchpad','staking','nft-marketplace','amm','vesting','dao','payment-gateway','gaming-rewards'] : [];
+  assert.deepEqual(r.starters, ['counter', 'vault', 'escrow', ...apps]);
   fields(r.groups, 'core showcase percolatorV16');
   let passed = 0, count = 0;
   for (const group of Object.values(r.groups)) {

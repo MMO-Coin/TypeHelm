@@ -167,7 +167,7 @@ async function preflight() {
       files: tests.length,
       failed: 0,
       skipped: 0,
-      starters: ["counter", "vault", "escrow"],
+      starters: ["counter", "vault", "escrow", ...Object.keys((await import("../dist/create.js")).applications)],
       golden: Object.keys(read(current).programs).length,
       legacy: { commit: baseline.sources.commit, programs: Object.keys(baseline.programs).length, platformTools: baseline.toolchain.platformTools },
     };

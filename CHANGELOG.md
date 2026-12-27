@@ -1,5 +1,12 @@
 # TypeHelm changelog
 
+## 0.58.0 - 2026-12-27
+
+- Start a [full-stack Solana app](docs/applications.md) with `npm create typehelm@latest my-shop -- --yes --template payment-gateway`. Choose from eight applications in the wizard or pass a template name to `typehelm create` or `typehelm init`.
+- Run `npm run dev` in a generated app to try it in your browser. Each action uses the generated TypeScript client and runs the compiled program in LiteSVM. Inspect the account changes, transaction logs and compute usage locally.
+- Use a disposable wallet by default or connect a compatible Wallet Standard localnet signer. No app sends transactions to a public cluster. The examples are unaudited.
+- Counter, vault and escrow keep their original menu positions. The `typesol` command, legacy imports and existing project files still work.
+
 ## 0.57.0 - 2026-12-26
 
 - Run `typehelm check --debug` for diagnostic codes, nearby source lines and suggested fixes. TypeHelm shows edits for misspelled names and integer literals without changing your files.

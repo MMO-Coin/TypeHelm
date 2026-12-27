@@ -51,7 +51,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.57.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.58.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -5296,7 +5296,7 @@ If your project already imports `typesol`, you can keep those imports and your e
 Replace the old compiler dependency with the npm alias below. Run the tests before committing the lockfile.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.57.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.58.0
 npx --no-install typesol check
 npm test
 ```
@@ -5304,7 +5304,7 @@ npm test
 To switch to the new names, remove the old compiler dependency and follow these steps.
 
 1. Rename `typesol.json` to `typehelm.json`. Keep the programs and addresses unchanged. The CLI rejects a directory containing both files.
-2. Run `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.57.0` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
+2. Run `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.58.0` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
 3. Change program imports to `"typehelm"` and test imports to `"typehelm/testing"`. Update the editor plugin to `"typehelm/ts-plugin"` if you use it.
 4. Run `npx --no-install typehelm check`, `npx --no-install typehelm build` and your project tests. Compare the binary and IDL to the versions you saved.
 
@@ -5342,8 +5342,8 @@ error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, 
 
 | Command | What it does |
 | --- | --- |
-| `typehelm create [<dir>] [--template counter\|vault\|escrow] [--name <program>] [--yes] [--install\|--no-install] [--agent-files\|--no-agent-files]` | [Choose a starter](#typehelm-create), install its dependencies and check the program. |
-| `typehelm init [<dir>] [--name <program>] [--template counter\|vault\|escrow] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
+| `typehelm create [<dir>] [--template <starter>] [--name <program>] [--yes] [--install\|--no-install] [--agent-files\|--no-agent-files]` | [Choose a starter](#typehelm-create), install its dependencies and check the program. |
+| `typehelm init [<dir>] [--name <program>] [--template <starter>] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
 | `typehelm new <program> [--template counter\|vault\|escrow]` | In a project: add a program, `programs/<program>.ts` and `tests/<program>.test.ts` from the template, and its entry in `typehelm.json`. Refuses to overwrite files or reuse a name, and to write through a symbolic link inside the project (a linked `programs/` or `tests/`, or a link where a new file goes). |
 | `typehelm doctor [--fix] [--sbpf …] [--url <rpc>] [--config <cli config>]` | Check what building, testing and deploying need: Node.js, the platform-tools (and a `toolchain` row: the tested ones, or untested with both versions), the Solana CLI, Docker (optional for container builds and automatic fallback), its keypair, the RPC (`--url`, a cluster moniker, or the CLI config) and the keypair's balance there, and the project. Each problem is printed with the command that fixes it. The last line says what is ready (building and testing, or also deploying) and what the warnings concern. Exit code 1 when building is impossible (Node.js or the platform-tools missing); deploy pieces are warnings. |
 | `typehelm build [<program>…] [--sbpf v0\|v1\|v2\|v3] [--profile] [--stack-auto on\|off] [--toolchain-strict] [--debug] [--auto\|--no-setup] [--docker [--typesol-version <v>] [--release-record <file>]] [--quiet]` | In a project: build every program (or those named) into `<out>/<name>/`: `<name>.so`, `<name>.json` (Anchor IDL), `<name>.client.ts` (TypeScript client, see [client.md](client.md)), `<name>.c`, `<name>.build.json` (the compiler, TypeScript, clang and platform-tools versions, the host, the SBPF version, each source's sha256 and the binary's). Each source's sha256 is that of the bytes the compiler read, and the build fails without a manifest when a source or the runtime changes while it runs (an editor saving a file mid-build), so a manifest never pairs a binary with sources that did not make it. A program that does not fit the stack is laid out another way when it can ([Memory](language-basics.md#memory-stack-and-heap)): each step is printed as a `note:` and recorded in `<name>.build.json` under `stack` (`actions`, in order: `scope`, `noinline` or `heap`, with what each was for, and `frames`, the frames of the functions that did not fit before and after); a program that fits has no `stack` field. `--stack-auto off` makes such a build fail instead, as `const STACK_AUTO = false` in the program does (with `--docker`, write the constant). With platform-tools other than the tested ones it warns once; `--toolchain-strict` (or `TYPEHELM_TOOLCHAIN=strict`) refuses them. The first build creates `<out>/deploy/<name>-keypair.json` and records the address in `typehelm.json`; later builds refuse a different keypair. First builds may run at once (several programs, or several processes): the keypair is created exclusively (a process that loses the race uses the winner's key) and `typehelm.json` is updated one process at a time and replaced whole, so each address is kept. Without the keypair (a fresh clone, CI) it builds at the recorded address and says so; only `deploy` needs the keypair. `--docker` builds in the pinned container instead ([below](#build---docker-and-verify---docker)). |
@@ -5517,7 +5517,7 @@ before picking a target.
 
 Run `npm create typehelm@latest` or `typehelm create` in a terminal to choose a folder, starter and program name. The wizard asks whether to include
 AI editor rules and MCP configuration, then whether to install dependencies. You can cancel before writing any files.
-Choose a new or empty directory. For a folder that already contains files, use [typehelm init](#typehelm-init).
+Choose a program starter or one of the [eight full-stack applications](applications.md). Choose a new or empty directory. For a folder that already contains files, use [typehelm init](#typehelm-init).
 
 Pass `--yes` or `-y` for scripts and terminals without interactive input. Without further options this creates
 a counter in `my-app`, derives the program name from the directory and leaves out AI editor files.
@@ -5536,7 +5536,7 @@ If installation fails, keep the generated files and retry from the project direc
 
 ## typehelm init
 
-`typehelm init [<dir>] [--name <program>] [--template counter|vault|escrow] [--no-agent-files]` creates a project:
+`typehelm init [<dir>] [--name <program>] [--template <starter>] [--no-agent-files]` creates a project:
 
 - `typehelm.json`, `programs/<name>.ts`, `tests/<name>.test.ts` (LiteSVM), `package.json`, `tsconfig.json`,
   `programs/tsconfig.json` (with the editor plugin), `.vscode/settings.json` (the workspace TypeScript, so the plugin
@@ -5545,7 +5545,7 @@ If installation fails, keep the generated files and retry from the project direc
   server configuration (`.mcp.json`, `.cursor/mcp.json`; see [ai.md](ai.md)). `--no-agent-files` leaves them out
   (`AGENTS.md`, `CLAUDE.md`, `.cursor/`, `.mcp.json`); otherwise `init` lists them after the files it created.
 
-`<name>` must be snake_case; by default it is derived from `<dir>` (`my-app` → `my_app`). The template picks the
+`<name>` must be snake_case; by default it is derived from `<dir>` (`my-app` → `my_app`). [Application starters](applications.md) also include a local web app and README. The program-only template picks the
 program and its test: `counter` (default, a PDA counter per user), `vault` (SOL at a PDA: deposit, withdraw above
 rent, close) or `escrow` (SPL tokens: make, take, refund, the offer PDA signing for its vault). `init` refuses to
 overwrite files, and to write through a symbolic link inside `<dir>` (a linked `.cursor/`, say, whose files would
@@ -5663,6 +5663,50 @@ plugin to an existing project:
 ```json
 { "compilerOptions": { "plugins": [{ "name": "typehelm/ts-plugin" }] } }
 ```
+
+<!-- docs/applications.md -->
+
+# Full-stack application starters
+
+Use Node.js 22.12 or newer on Linux, macOS or WSL2. The wizard in create-typehelm 0.2.0 uses TypeHelm CLI 0.58.0. Pick an app interactively or pass its exact name.
+
+```sh
+npm create typehelm@latest my-app -- --yes --template staking
+cd my-app
+npx --no-install typehelm doctor --fix
+npm run typecheck
+npm test
+npm run dev
+```
+
+Open http://127.0.0.1:4173. Stake the suggested amount, click **+5 slots** twice and redeem the position. The demo wallet pays the simulated fee. You can see the slot, account values and compute units in the browser. Reset to restore the initial state.
+
+## Choose a template
+
+| Template | Try this first | What the program checks |
+| --- | --- | --- |
+| `token-launchpad` | Buy ten whole tokens, then lower your spending limit. | A fixed SOL price, available supply and the buyer's token account |
+| `staking` | Stake, wait ten simulated slots and redeem. | The named staker, agreed deposit and unlock slot for a prefunded reward |
+| `nft-marketplace` | Buy a unique SPL token held in escrow. | Supply one, zero decimals, revoked mint and freeze authorities, price and delivery |
+| `amm` | Buy tokens with SOL, then sell some back. | The single LP's vault, a 30 bps fee and a minimum output in both directions |
+| `vesting` | Advance five slots, claim and try claiming again. | The beneficiary and the unclaimed fraction of a twenty-slot grant |
+| `dao` | Vote, advance twenty slots and finalize the proposal. | One ballot per member and a two-of-three majority |
+| `payment-gateway` | Pay invoice 42 twice. | Exact payment to the merchant and a persistent receipt that prevents reuse |
+| `gaming-rewards` | Redeem two badges for 200 XP. | Game-signed rounds in sequence and enough XP for each redemption |
+
+## Edit the app
+
+- Change the program in `programs/`. Restart `npm run dev` to rebuild the binary, IDL and typed client under `target/`. Back up the keypair in `target/deploy/` privately.
+- Edit `app/scenario.ts` to change the starting accounts, instruction builders or values shown in the browser. The tests use the same scenario. The local UI is plain HTML, CSS and JavaScript.
+- Use `typehelm init my-app --template amm` to write files without installing dependencies. Run `npm install` inside the project before setup. For a program without the web app, use the counter, vault or escrow starter. See the [CLI reference](cli.md#typehelm-create).
+
+## Wallets and limits
+
+The server binds to 127.0.0.1, hosts one in-memory ledger and serves only the UI files. Set `PORT` to change the port. Keep it local. Refreshing or connecting a wallet resets the session for all tabs. The server never asks for a wallet secret.
+
+The disposable wallet works without a browser extension. For an external signer, use a test account in a Wallet Standard wallet that advertises `solana:localnet` and v0 transaction signing. Check each request in your wallet. The server checks the returned message against the pending action and sends it to LiteSVM. Some wallets require a live simulator and may decline these requests.
+
+These examples are unaudited and use simulated balances. They include no live RPC, token listings, external art verification, validator delegation or treasury execution. Use a trusted classic SPL mint in token examples. Review authorities, token extensions, rent, economic assumptions and access controls before adapting any program for real assets.
 
 <!-- docs/client.md -->
 
@@ -6952,7 +6996,7 @@ tests with `Map.groupBy is not a function`; install a current Node.js (https://n
 ### The TypeHelm command is missing
 
 In a generated project, run `npm install` and then `npx --no-install typehelm --help`.
-Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.57.0`.
+Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.58.0`.
 For a local build, check that the `file:` dependency points at your built TypeHelm checkout.
 From the checkout itself, run `node dist/bin.js --help`.
 
@@ -7712,7 +7756,7 @@ For a candidate, run the [full local preflight](../CONTRIBUTING.md#preparing-a-t
 We compare generated C, IDLs and SBF for the TypeSOL 0.51.0 regression set and check the current golden builds.
 Any difference needs an explanation and a reviewed reference update. Keep release tags immutable.
 The host measurements below come from TypeSOL. The verification summary identifies the platform tested for each MMO candidate.
-The 0.57.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
+The 0.58.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
 security audit. Treat programs that handle funds as experimental and review them separately.
 
 | 0.57 development environment | Coverage |

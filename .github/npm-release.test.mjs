@@ -31,7 +31,7 @@ function fixture() {
     seed:1,dockerTests:1,testedToolchain:tools,v3:{programs:1,dockerMatched:1,toolchain:{...tools,platformTools:'v1.56'}},
     archive:{file:'typehelm-cli-'+version+'.tgz',sha256:h}, manifest:{file:'manifest.json',sha256:digest(manifest)},
     comparison:{file:'binary-diff.txt',sha256:digest(comparison)},groups:{core:group,showcase:group,percolatorV16:group},
-    passed:6,files:3,failed:0,skipped:0,starters:['counter','vault','escrow'],golden:1,
+    passed:6,files:3,failed:0,skipped:0,starters:['counter','vault','escrow','token-launchpad','staking','nft-marketplace','amm','vesting','dao','payment-gateway','gaming-rewards'],golden:1,
     legacy:{commit,programs:1,platformTools:'v1.52'}}));
   return [summary,manifest,comparison];
 }

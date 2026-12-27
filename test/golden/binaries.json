@@ -1,5 +1,5 @@
 {
- "compiler": "0.57.0",
+ "compiler": "0.58.0",
  "toolchain": {
   "clang": "clang version 20.1.7-rust-dev (https://github.com/anza-xyz/llvm-project.git 78496716176191b2dfb728e5e38501812e7467db)",
   "platformTools": "v1.52",

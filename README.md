@@ -24,7 +24,7 @@ The compiler and runtime have not had an independent audit. Start with local tes
 
 ## Try it in your browser
 
-[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.57.0/TypeHelm.html) and open the HTML file in your browser.
+[Download the offline playground](https://github.com/MMO-Coin/TypeHelm/releases/download/v0.58.0/TypeHelm.html) and open the HTML file in your browser.
 Replay a counter update or a one-time XP claim in LiteSVM. Compare account values, inspect the IDL and download
 the project with its test. The offline playground keeps all changes local.
 
@@ -37,7 +37,7 @@ To compile your own edits, run `pnpm playground` after
 
 ## Install with npm
 
-[TypeHelm 0.57.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.57.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.57.0)
+[TypeHelm 0.58.0 on npm](https://www.npmjs.com/package/@typehelm/cli/v/0.58.0) · [GitHub release and checksum](https://github.com/MMO-Coin/TypeHelm/releases/tag/v0.58.0)
 
 Start a Solana program with Node.js 22.12 or later.
 
@@ -61,12 +61,29 @@ For an **existing TypeHelm project**, run these commands in the directory that c
 The CLI requires Node.js 22.12 or later.
 
 ```sh
-npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.57.0
+npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.58.0
 npx --no-install typehelm --version
 ```
 
 The npm package is `@typehelm/cli`. The alias lets your code import from `"typehelm"` and `"typehelm/testing"`.
 For local program tests, install the optional peer dependency with `npm install -D litesvm@1.6.1`.
+
+## Run a full-stack app
+
+Choose an [application starter](docs/applications.md) to try a token launchpad, staking, an NFT marketplace,
+an AMM, vesting, a DAO, a payment gateway or gaming rewards. Each app runs a compiled Solana program in LiteSVM
+and uses its generated TypeScript client. Use Linux, macOS or WSL2.
+
+```sh
+npm create typehelm@latest my-shop -- --yes --template payment-gateway
+cd my-shop
+npx --no-install typehelm doctor --fix
+npm test
+npm run dev
+```
+
+Open http://127.0.0.1:4173 and pay the invoice with the demo wallet. Try paying again to see the program
+reject a duplicate. All balances are local. These examples have not been audited for use with real funds.
 
 ## Find a program error
 
@@ -109,7 +126,7 @@ lookup tables and fee limits. For swaps, see [Orca and Raydium routes](docs/clie
 To check the CLI version without adding it to a project, run
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.57.0 -- typehelm --version
+npm exec --yes --package=@typehelm/cli@0.58.0 -- typehelm --version
 ```
 
 For compiler development, build the source with Node.js 22.18 or later and pnpm. You can check a program and inspect the generated C before installing the Solana toolchain.
@@ -156,7 +173,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.57.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.58.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -190,7 +207,7 @@ To keep `typesol.json`, the `typesol` command and imports such as `"typesol/test
 Choose one compiler alias per project so the two installations do not compete for the same CLI commands.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.57.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.58.0
 npx --no-install typesol check
 ```
 

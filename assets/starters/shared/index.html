@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>__APP__ | TypeHelm</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/main.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong><span class="mark">T</span> TypeHelm</strong><span class="live">LiteSVM · Local</span><button id="reset">Reset demo</button>
+      </header>
+      <div class="intro">
+        <div>
+          <h1>__APP__</h1>
+          <p>__DESCRIPTION__</p>
+        </div>
+        <aside><small>Current slot</small><b id="slot">0</b><button id="advance">+5 slots</button></aside>
+      </div>
+      <section id="metrics" aria-label="Program state"></section>
+      <div class="workspace">
+        <article>
+          <h2>Actions</h2>
+          <div id="actions"></div>
+          <p id="notice" role="status">Starting the local ledger...</p>
+        </article>
+        <article>
+          <h2>Wallet</h2>
+          <small id="owner">Demo wallet</small><b id="balance"></b>
+          <div class="connect">
+            <select aria-label="Wallet" id="wallet">
+              <option value="" disabled selected>No localnet wallets found</option></select
+            ><button id="connect">Connect</button>
+          </div>
+          <p>Local test funds only. Connecting a wallet resets this ledger.</p>
+          <details>
+            <summary>Program and transaction log</summary>
+            <pre id="log"></pre>
+          </details>
+        </article>
+      </div>
+      <footer>__PROGRAM__ · Solana program in TypeScript</footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+The chair has voted for grant 1. Vote as the second member, advance twenty slots and finalize. Approval takes two of three votes. Each voter has one ballot PDA. This example records a decision and has no treasury execution authority.

@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { checkPackage, describeTarball, readTar } from "./release-check.ts";
+import { applications } from "../dist/create.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const version = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
@@ -89,6 +90,19 @@ try {
       assert.deepEqual(v3(dir, "typehelm"), v3(legacy, "typesol"), name + ": v3 binaries differ");
     }
     console.log(`${name}: TypeHelm and legacy TypeSOL projects built identical binaries`);
+  }
+  for (const template of Object.keys(applications)) {
+    const name = template.replaceAll("-", "_");
+    const dir = path.join(consumer, template);
+    run(consumer, "typehelm", "create", template, "--template", template, "--yes", "--no-install");
+    const starter = JSON.parse(read(dir, "package.json"));
+    if (!pkg.private) assert.equal(starter.devDependencies.typehelm, `npm:${pkg.name}@${version}`);
+    starter.devDependencies.typehelm = `file:${archive}`;
+    write(dir, "package.json", JSON.stringify(starter));
+    install(dir, "install");
+    exercise(dir, name, "typehelm");
+    run(dir, "tsc", "-p", "programs/tsconfig.json");
+    console.log(`${template}: built and tested the generated application`);
   }
   console.log(`Verified ${pkg.name}@${version} (${tarball.integrity})`);
 } finally {

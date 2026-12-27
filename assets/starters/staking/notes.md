@@ -1,0 +1,1 @@
+The sponsor funds a fixed 50,000 lamport reward. Stake exactly 1,000,000 lamports, advance ten slots and redeem. The sponsor recovers rent on close and may cancel an unused offer. This example implements a lockup, not delegation to a validator.

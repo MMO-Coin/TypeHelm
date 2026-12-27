@@ -6,12 +6,25 @@ import { createInterface } from "node:readline";
 import type { TemplateName } from "./templates.js";
 import type { scaffold } from "./workspace.js";
 
-const starters: Record<TemplateName, string> = {
+export const applications = {
+  "token-launchpad": ["Token launchpad", "Buy whole SPL tokens at a fixed price with a supply cap.", "#bbfb87"],
+  staking: ["Staking", "Lock a deposit for ten slots to collect a sponsored reward.", "#94ecd9"],
+  "nft-marketplace": ["NFT marketplace", "Buy a one-of-one SPL token held in escrow.", "#ffc395"],
+  amm: ["AMM", "Swap a classic SPL token for SOL in a constant-product pool.", "#93d7ff"],
+  vesting: ["Vesting", "Claim a grant as it unlocks over twenty slots.", "#bcb1ff"],
+  dao: ["DAO", "Vote on a grant in a three-member council.", "#fae180"],
+  "payment-gateway": ["Payment gateway", "Settle an invoice once and inspect its on-chain receipt.", "#96edb8"],
+  "gaming-rewards": ["Gaming rewards", "Spend game-issued XP on achievement badges.", "#ffabbf"],
+} as const;
+export type ApplicationName = keyof typeof applications;
+export type StarterName = TemplateName | ApplicationName;
+const starters = {
   counter: "Build a counter for each user",
   vault: "Deposit and withdraw SOL",
   escrow: "Make, take and refund an SPL token offer",
 };
-const templates = Object.keys(starters) as TemplateName[];
+const templates = [...Object.keys(starters), ...Object.keys(applications)] as StarterName[];
+export const starterChoices = templates.join("|");
 export const createOptions = {
   name: { type: "string" },
   template: { type: "string" },
@@ -21,7 +34,7 @@ export const createOptions = {
   "agent-files": { type: "boolean" },
   "no-agent-files": { type: "boolean" },
 } as const;
-export const createUsage = "[<dir>] [--template counter|vault|escrow] [--name <program>] [--yes] [--install|--no-install] [--agent-files|--no-agent-files]";
+export const createUsage = "[<dir>] [--template " + starterChoices + "] [--name <program>] [--yes] [--install|--no-install] [--agent-files|--no-agent-files]";
 export const createHelp = [
   "Create a project in a new or empty directory and check the starter after npm install.",
   "Choose a starter, program name, agent files and dependency installation in the terminal.",
@@ -57,9 +70,9 @@ function program(value: string) {
   return value;
 }
 
-function starter(value: string): TemplateName {
+function starter(value: string): StarterName {
   const match = templates.find((t) => t === value);
-  if (!match) throw new CreateUsageError("Choose counter, vault or escrow.");
+  if (!match) throw new CreateUsageError("Choose counter, vault or escrow, or an application: " + Object.keys(applications).join(", ") + ".");
   return match;
 }
 
@@ -105,7 +118,10 @@ export async function projectOptions(v: Options, args: string[], input = process
     const root = directory ?? (await ask("Project directory", "my-app", target));
     if (terminal && !template) {
       output.write("\nWhat are you building?\n");
-      templates.forEach((key, index) => output.write("  " + (index + 1) + "  " + key.padEnd(9) + starters[key] + "\n"));
+      templates.forEach((key, index) => {
+        const description = key in starters ? starters[key as TemplateName] : applications[key as ApplicationName][1];
+        output.write("  " + String(index + 1).padStart(2) + "  " + key.padEnd(19) + description + "\n");
+      });
     }
     const selected = template ?? (await ask("Starter (number or name)", "counter", (s) => starter(templates[Number(s) - 1] ?? s.toLowerCase())));
     const id = name ?? (await ask("Program name", defaultName(root), program));
@@ -152,6 +168,7 @@ export async function createProject(v: Options, args: string[], write: typeof sc
   console.log(canCopy ? '\nNext steps\n  cd "' + relative + '"' : "\nNext steps in " + root);
   if (!install) console.log("  npm install\n  npx --no-install typehelm check");
   console.log("  npx --no-install typehelm doctor --fix\n  npm test");
+  if (Object.hasOwn(applications, template)) console.log("  npm run dev");
   console.log("\nThe first setup may download the compiler SDK." + (process.platform === "win32" ? " Use WSL2 for LiteSVM tests." : ""));
   return 0;
 }

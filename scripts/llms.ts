@@ -28,6 +28,7 @@ const DOCS: [string, string, string][] = [
   ["docs/test-your-program.md", "test-your-program", "tests with typehelm/testing in LiteSVM"],
   ["docs/migration.md", "migration", "moving an existing TypeSOL project to TypeHelm"],
   ["docs/cli.md", "cli", "the typehelm commands"],
+  ["docs/applications.md", "applications", "full-stack starters and their local LiteSVM workflows"],
   ["docs/client.md", "client", "the typed client every build writes"],
   ["docs/migrate-from-anchor.md", "migrate-from-anchor", "each Anchor construct and its TypeHelm form"],
   ["docs/troubleshooting.md", "troubleshooting", "common problems"],

@@ -1,0 +1,1 @@
+The game signs three rounds worth 100 XP each. Redeem one to three badges as the player. The program rejects replayed rounds. XP and badges are account fields with no cash value. A production game must check the trusted game key and validate results off chain.

@@ -23,6 +23,8 @@ import { build, COMPILER_VERSION, SBPF_VERSIONS, type BuildManifest, type BuildR
 import { checkToolchain, findToolchain, RUNTIME_DIR, toolchainInfo } from "./compiler/toolchain.js";
 import { loadOrCreateKeypair } from "./keys.js";
 import { TEMPLATES, type TemplateName } from "./templates.js";
+import { applications, type ApplicationName, type StarterName } from "./create.js";
+import { application } from "./applications.js";
 
 export const CONFIG = "typehelm.json";
 const LEGACY_CONFIG = "typesol.json";
@@ -392,8 +394,10 @@ export const AGENT_FILES = ["AGENTS.md", "CLAUDE.md", ".cursor/rules/typehelm.md
  * Create a project: typehelm.json, one program from a template, its LiteSVM test, configs (editor settings included)
  * and, unless `agentFiles` is false, the AGENT_FILES. Refuses to overwrite files.
  */
-export function scaffold(dir: string, name: string, template: TemplateName = "counter", opts: { agentFiles?: boolean } = {}): string[] {
-  const t = TEMPLATES[template];
+export function scaffold(dir: string, name: string, template: StarterName = "counter", opts: { agentFiles?: boolean } = {}): string[] {
+  if (!Object.hasOwn(applications, template) && !Object.hasOwn(TEMPLATES, template)) throw new Error("Unknown starter");
+  const app = Object.hasOwn(applications, template) ? application(name, template as ApplicationName) : undefined;
+  const t = app ?? TEMPLATES[template as TemplateName];
   if (!/^[a-z][a-z0-9_]*$/.test(name)) throw new Error(`program name "${name}" must be snake_case`);
   if (existsSync(path.join(dir, LEGACY_CONFIG))) throw new Error(`refusing to overwrite: ${LEGACY_CONFIG}`);
   const packageRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -426,6 +430,7 @@ export function scaffold(dir: string, name: string, template: TemplateName = "co
         2,
       ) + "\n",
     [`tests/${name}.test.ts`]: t.test(name),
+    ...app?.files,
     "package.json":
       JSON.stringify(
         {
@@ -440,6 +445,7 @@ export function scaffold(dir: string, name: string, template: TemplateName = "co
             pretypecheck: "typehelm build --quiet",
             typecheck: "tsc -p tsconfig.json",
             deploy: "typehelm deploy",
+            ...(app ? { predev: "typehelm build --quiet", dev: "node --experimental-strip-types app/server.ts" } : {}),
           },
           engines: { node: ">=22.12" },
           devDependencies: {
@@ -479,8 +485,9 @@ export function scaffold(dir: string, name: string, template: TemplateName = "co
             noEmit: true,
             skipLibCheck: true,
             types: ["node"],
+            ...(app ? { allowImportingTsExtensions: true } : {}),
           },
-          include: ["tests/**/*.ts"],
+          include: app ? ["tests/**/*.ts", "app/**/*.ts"] : ["tests/**/*.ts"],
         },
         null,
         2,
