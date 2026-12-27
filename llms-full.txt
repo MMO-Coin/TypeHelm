@@ -5642,10 +5642,14 @@ it still builds and tests (`npm test` builds first) at the recorded address; dep
 
 ## Editor
 
-For VS Code, the [TypeHelm extension](https://github.com/MMO-Coin/TypeHelm/releases/tag/vscode-v0.1.0) checks unsaved programs, shows
+For VS Code, the [TypeHelm extension](https://github.com/MMO-Coin/TypeHelm/releases/tag/vscode-v0.2.0) checks unsaved programs, shows
 signatures from the installed SDK and offers quick fixes with Ctrl+. (Cmd+. on macOS). Open a trusted
 project folder and install its dependencies. TypeHelm 0.57.0 or later supplies spelling and bigint edits.
 The extension works alongside the TypeScript plugin. You can also use the plugin on its own.
+
+Version 0.2.0 adds **Build Project**, **Build and Run LiteSVM Tests** and **Go to Next Error**.
+Open a TypeScript file in a trusted project to use the toolbar. Install the toolchain and test dependencies first.
+The test command builds every configured program and runs the project's full Vitest suite.
 
 `typehelm init` projects load `typehelm/ts-plugin` from `programs/tsconfig.json`: besides TypeScript's errors, the editor
 underlines what the TypeHelm compiler refuses (an unsupported construct, a constraint that cannot hold…), for the text

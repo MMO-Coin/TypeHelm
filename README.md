@@ -70,9 +70,11 @@ For local program tests, install the optional peer dependency with `npm install 
 
 ## Find a program error
 
-In VS Code, [download the TypeHelm extension](https://github.com/MMO-Coin/TypeHelm/releases/download/vscode-v0.1.0/typehelm-0.1.0.vsix)
+In VS Code, [download the TypeHelm extension](https://github.com/MMO-Coin/TypeHelm/releases/download/vscode-v0.2.0/typehelm-0.2.0.vsix)
 and run **Extensions: Install from VSIX**. Open a trusted project and press Ctrl+. (Cmd+. on macOS)
 on a compiler error to see [available fixes](packages/vscode/README.md).
+Use the editor toolbar to build your project, run its Vitest suite (including LiteSVM tests)
+and jump to a failed assertion. On Windows, open the project in WSL for native LiteSVM.
 
 Run `npx --no-install typehelm check --debug` to see the source around each error and suggested edits.
 To inspect a failed transaction, save its log messages one per line and run

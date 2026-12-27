@@ -2,8 +2,8 @@
   "name": "typehelm",
   "displayName": "TypeHelm for Solana",
   "publisher": "MMO-Coin",
-  "version": "0.1.0",
-  "description": "Get TypeHelm compiler errors, quick fixes and completions while editing Solana programs in TypeScript.",
+  "version": "0.2.0",
+  "description": "Build TypeHelm programs, run LiteSVM tests and jump to errors in VS Code. Get completions and quick fixes for Solana programs in TypeScript.",
   "license": "MIT",
   "engines": {
     "vscode": "^1.101.0"
@@ -37,8 +37,42 @@
       {
         "command": "typehelm.check",
         "title": "TypeHelm: Check Active Program"
+      },
+      {
+        "command": "typehelm.build",
+        "title": "TypeHelm: Build Project",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "typehelm.test",
+        "title": "TypeHelm: Build and Run LiteSVM Tests",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "typehelm.nextError",
+        "title": "TypeHelm: Go to Next Error",
+        "icon": "$(error)"
       }
     ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "typehelm.build",
+          "when": "typehelm.projectActive && editorLangId == typescript && isWorkspaceTrusted",
+          "group": "navigation@60"
+        },
+        {
+          "command": "typehelm.test",
+          "when": "typehelm.projectActive && editorLangId == typescript && isWorkspaceTrusted",
+          "group": "navigation@61"
+        },
+        {
+          "command": "typehelm.nextError",
+          "when": "typehelm.hasErrors && typehelm.projectActive && editorLangId == typescript && isWorkspaceTrusted",
+          "group": "navigation@62"
+        }
+      ]
+    },
     "configuration": {
       "title": "TypeHelm",
       "properties": {
@@ -61,6 +95,8 @@
   },
   "files": [
     "extension.cjs",
+    "commands.cjs",
+    "runner.cjs",
     "project.cjs",
     "language.cjs",
     "dist/**",

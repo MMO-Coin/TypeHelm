@@ -58,6 +58,7 @@ function activate(context) {
     for (const doc of item.docs) md.appendText("\n\n" + doc);
     return md;
   }
+  const updateCommands = require("./commands.cjs").register(vscode, context, lookup, output, results);
   function clear(root) {
     const old = jobs.get(root);
     if (old) {
@@ -70,6 +71,7 @@ function activate(context) {
         results.delete(key);
         errors.delete(r.doc.uri);
       }
+    updateCommands();
   }
 
   // Keep actions for native TypeScript diagnostics, but don't draw the same underline twice.
@@ -127,6 +129,7 @@ function activate(context) {
       publish(result);
       count += rows.length;
     }
+    updateCommands();
     return count;
   }
 
@@ -169,6 +172,7 @@ function activate(context) {
     cache.clear();
     for (const root of [...jobs.keys()]) clear(root);
     for (const doc of ws.textDocuments) if (isSource(doc)) schedule(doc);
+    updateCommands();
   }
   const watcher = ws.createFileSystemWatcher("**/{typehelm.json,typesol.json,package.json,*.ts}");
   function disk(uri) {

@@ -58,7 +58,8 @@ function resolveCli(p, preferred) {
       if (!cli) continue;
       const [major, minor] = String(version).split(".").map(Number);
       const debug = name === "@typehelm/cli" && (major > 0 || minor >= 57);
-      return { cli, version, debug, alias, types: path.join(base, "lib", "typesol.d.ts") };
+      const noSetup = name === "@typehelm/cli" && (major > 0 || minor >= 56);
+      return { cli, version, debug, noSetup, alias, types: path.join(base, "lib", "typesol.d.ts") };
     }
     if (dir === p.folder || dir === path.dirname(dir)) break;
   }

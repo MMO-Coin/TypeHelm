@@ -1,6 +1,6 @@
 # TypeHelm for Solana
 
-Edit a Solana program in TypeScript and see what the TypeHelm compiler would reject before you build. The extension runs the CLI installed in your project. It never installs packages, builds a program or contacts an RPC.
+Check a Solana program as you type, build it and run its LiteSVM tests in VS Code. The extension uses the CLI installed in your project. Builds and tests start only when you ask.
 
 ## Try it
 
@@ -18,7 +18,19 @@ Use **TypeHelm: Check Active Program** to run a check immediately. The **TypeHel
 
 Use TypeHelm 0.57.0 or later for compiler suggestions. Earlier CLIs that support `check --json --files` can still report errors. The extension uses local package aliases in the workspace and requires a trusted file workspace with a desktop or remote Node extension host. Open the repository root when dependencies are hoisted. Web-only editors and global CLI installs are unsupported.
 
-## Build and test from this repository
+## Build a project and find a failing test
+
+Open a TypeScript file in the project. Use the editor toolbar or search for these commands in the Command Palette.
+
+* **TypeHelm: Build Project** (tools) checks every configured program and builds the project. A compiler error stops the build.
+* **TypeHelm: Build and Run LiteSVM Tests** (beaker) builds first, then runs the project's full Vitest suite. This includes any other tests the project defines. Review its code and configuration before you trust the workspace.
+* **TypeHelm: Go to Next Error** cycles through compiler and test errors in this project. For a failed assertion, the editor uses the stack location in the test file when available, then the test declaration. Open **Problems** to choose a specific error or **Output > TypeHelm** for the run log.
+
+Save edited project files when prompted. You can cancel from the progress notification. Editing source during a run cancels it. The first build can update your project configuration and create a program keypair in the output directory. Keep that keypair private. The extension has no deploy command.
+
+Install the build toolchain before you start. With TypeHelm 0.56.0 or later, the extension passes `--no-setup` to avoid automatic downloads. Tests also need Vitest and the project's LiteSVM dependencies. On Windows, use **WSL: Reopen Folder in WSL** and install the Linux dependencies there for native LiteSVM.
+
+## Build and test the extension
 
 Run `pnpm install --frozen-lockfile` and `pnpm build` at the repository root. Then run the following commands from `packages/vscode`.
 
