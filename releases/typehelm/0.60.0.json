@@ -1773,5 +1773,17 @@
   "node": "v24.24.0",
   "pnpm": "11.9.0",
   "npm": "11.21.3"
+ },
+ "published": {
+  "shasum": "b523d5a2c18b39588f948899ee7662ff809c84a9",
+  "integrity": "sha512-NoGHOKr1yKcV4pp4wN3T44J19/ZqTmy0gK6aO7Rxj0JxtyJvXMqkmtfLEJOM0WoI+5GeduYBXUGGWdwiW3bRkA==",
+  "tarSha256": "5eda66e30c7af659f9e56cfd25de15460e5bed5fc3913db238790d9bc6dc975c",
+  "sameTarball": true,
+  "files": {
+   "same": 351,
+   "differ": [],
+   "onlyHere": [],
+   "onlyPublished": []
+  }
  }
 }
