@@ -51,6 +51,8 @@ function project(dir: string, name: Name, source: string) {
     files[file] = read(path.join(dir, file));
   const pkg = JSON.parse(read(path.join(dir, "package.json")));
   pkg.devDependencies.typehelm = "npm:@typehelm/cli@" + published;
+  // The demos use owner/state and fixed amounts. Their LiteSVM checks live in tests/scenario.ts.
+  pkg.scripts.fuzz = "typehelm fuzz " + name;
   files["package.json"] = JSON.stringify(pkg, null, 2) + "\n";
   files["tests/scenario.ts"] = read("playground/scenario.ts").replace('"../dist/testing.js"', '"typehelm/testing"');
   files["tests/" + name + ".test.ts"] = [
@@ -66,7 +68,7 @@ function project(dir: string, name: Name, source: string) {
   files["README.md"] =
     "# TypeHelm playground\n\nUse Node.js 22.12+, Agave 3.1.10 and platform-tools v1.52. Run npm install, npm run typecheck and npm test.\nThe example runs locally in LiteSVM. It uses the published CLI " +
     published +
-    ".\n";
+    ". Run npm run fuzz to check instruction encoding and npm test to verify account changes.\n";
   // The demo uses a fixed address for reproducible IDLs. Downloads get their own on first build.
   const config = JSON.parse(files["typehelm.json"]);
   config.programs[name].address = "11111111111111111111111111111112";

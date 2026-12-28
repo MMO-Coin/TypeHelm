@@ -39,7 +39,9 @@ describe("browser playground", () => {
         );
         expect(strFromU8(files["programs/" + name + ".ts"])).toBe(run.source);
         expect(strFromU8(files["tests/scenario.ts"])).toContain('"typehelm/testing"');
-        expect(JSON.parse(strFromU8(files["package.json"])).devDependencies.typehelm).toBe("npm:@typehelm/cli@" + data.published);
+        const pkg = JSON.parse(strFromU8(files["package.json"]));
+        expect(pkg.devDependencies.typehelm).toBe("npm:@typehelm/cli@" + data.published);
+        expect(pkg.scripts.fuzz).toBe("typehelm fuzz " + name);
         expect(JSON.parse(strFromU8(files["typehelm.json"])).programs[name].address).toBeUndefined();
         expect(run.idl.instructions.map((i: { name: string }) => i.name)).toContain(name === "counter" ? "increment" : "claim");
       }
