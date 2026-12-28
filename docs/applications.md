@@ -1,6 +1,6 @@
 # Full-stack application starters
 
-Use Node.js 22.12 or newer on Linux, macOS or WSL2. The wizard in create-typehelm 0.3.0 uses TypeHelm CLI 0.59.0. Pick an app interactively or pass its exact name.
+Use Node.js 22.12 or newer on Linux, macOS or WSL2. The wizard in create-typehelm 0.4.0 uses TypeHelm CLI 0.60.0. Pick an app interactively or pass its exact name.
 
 ```sh
 npm create typehelm@latest my-app -- --yes --template staking
@@ -27,6 +27,10 @@ Open http://127.0.0.1:4173. Stake the suggested amount, click **+5 slots** twice
 | `gaming-rewards` | Redeem two badges for 200 XP. | Game-signed rounds in sequence and enough XP for each redemption |
 
 ## Edit the app
+
+In a new starter, run `npm run studio` to open [Dev Studio](cli.md#dev-studio) on port 4174 with the
+same scenario and its own local ledger. Use it to inspect account changes and compute use while editing the program.
+The original app on port 4173 keeps its own state.
 
 - Change the program in `programs/`. Restart `npm run dev` to rebuild the binary, IDL and typed client under `target/`. Back up the keypair in `target/deploy/` privately.
 - Edit `app/scenario.ts` to change the starting accounts, instruction builders or values shown in the browser. The tests use the same scenario. The local UI is plain HTML, CSS and JavaScript.

@@ -107,7 +107,7 @@ export type SeedInput = string | Address | KeyPairSigner | Uint8Array | bigint;
 
 type IdlType = string | { option: IdlType } | { vec: IdlType } | { array: [IdlType, number] } | { defined: { name: string } };
 type IdlSeed = { kind: "const"; value: number[] } | { kind: "arg"; path: string } | { kind: "account"; path: string };
-interface IdlAccountItem {
+export interface IdlAccountItem {
   name: string;
   writable?: boolean;
   signer?: boolean;
@@ -122,7 +122,7 @@ interface IdlAccountItem {
  * An instruction's accounts with groups flattened as the generated client does: `pool.vault` becomes `pool_vault`
  * (`poolVault` in `t.ix`), and a seed naming a field of the same group names its flattened account.
  */
-function flattenAccounts(items: IdlAccountItem[], prefix = ""): IdlAccountItem[] {
+export function flattenAccounts(items: IdlAccountItem[], prefix = ""): IdlAccountItem[] {
   const out: IdlAccountItem[] = [];
   for (const it of items) {
     if (it.accounts) {
@@ -147,6 +147,18 @@ interface ProgramIdl {
 const snake = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 const camel = (s: string) => s.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const isSigner = (v: unknown): v is KeyPairSigner => typeof v === "object" && v !== null && "address" in v && "signTransactions" in v;
+
+/** A trusted project's tests/<program>.property.ts may export a property of this type. Throw to fail the case. */
+export type FuzzProperty = (
+  t: TestProgram,
+  input: {
+    seed: number;
+    /** One-based case number. */
+    run: number;
+    /** Pick an integer in an inclusive range up to 256 bits wide. */
+    integer: (min: bigint, max: bigint) => bigint;
+  },
+) => Promise<void>;
 
 export interface TestProgram {
   svm: LiteSVM;

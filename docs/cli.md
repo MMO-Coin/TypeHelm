@@ -9,6 +9,9 @@ error. Exit codes: **0** success, **1** failure (compile errors, failed deploy, 
 
 | Command | What it does |
 | --- | --- |
+| `typehelm audit [<program.ts> \| <program>…] [--strict] [--json]` | [Review account declarations](#local-program-checks) and show source locations and suggested checks. |
+| `typehelm fuzz [<program.ts> \| <program>] [--runs <count>] [--seed <number>] [--starter <template> \| --property] [--json]` | [Generate test inputs](#local-program-checks) for the IDL and optionally run properties in LiteSVM. |
+| `typehelm dev [<program>] [--port <number>] [--test] [--app] [--auto]` | Start [Dev Studio](#dev-studio) to rebuild on save, run instructions in LiteSVM and compare compute use. |
 | `typehelm create [<dir>] [--template <starter>] [--name <program>] [--yes] [--install\|--no-install] [--agent-files\|--no-agent-files]` | [Choose a starter](#typehelm-create), install its dependencies and check the program. |
 | `typehelm init [<dir>] [--name <program>] [--template <starter>] [--no-agent-files]` | Create a project ([below](#typehelm-init)). |
 | `typehelm new <program> [--template counter\|vault\|escrow]` | In a project: add a program, `programs/<program>.ts` and `tests/<program>.test.ts` from the template, and its entry in `typehelm.json`. Refuses to overwrite files or reuse a name, and to write through a symbolic link inside the project (a linked `programs/` or `tests/`, or a link where a new file goes). |
@@ -37,6 +40,108 @@ when one fails (an RPC URL can carry an API key). A `--config` file that does no
 For v0 through v2, `build`, `deploy`, `verify` and `typehelm/testing` compare the active clang with the one the release is tested
 with (`TESTED_TOOLCHAIN` in `typehelm/compiler`: Agave 3.1.10, platform-tools v1.52): another one gets one warning per
 process on stderr. `TYPEHELM_TOOLCHAIN=strict` makes it an error everywhere, `warn` is the default.
+
+## Local program checks
+
+In a new starter, run these commands after installing dependencies.
+
+```sh
+npm run audit
+npm run fuzz -- --seed 42 --runs 32
+```
+
+For an existing project, use `npx --no-install typehelm audit` to review every program or pass a program name.
+You can also point either command at one source file, for example `typehelm audit programs/vault.ts`.
+The compiler resolves account groups and type aliases before the review. Each item includes a location and a suggested check.
+
+| Rule | What to review |
+| --- | --- |
+| THS001 | Writable accounts without a required signer. Decide whether anyone should be able to request the write. |
+| THS002 | Writable `AccountInfo` with no declared owner or fixed address. Check how the program verifies the account. |
+| THS003 | Caller-selected program address. Check which programs may receive a CPI. |
+| THS004 | Writable account marked `Dup`. Check what happens when two roles share an account. |
+| THS005 | Fallback handler. Review how it treats unmatched instruction data. |
+| THS006 | Raw SBPF v3 ABI. Check the fixed layout and client encoding. |
+
+These are review prompts. The analyzer checks declarations and does not follow control flow, prove authorization or verify program logic.
+Manual checks in a function body can explain a warning. By default, review items let the command succeed.
+Use `--strict` to exit with code 1 on any item. Use `--json` for the signer and writable account lists, review count and diagnostics.
+
+### Reproduce a fuzz run
+
+`typehelm fuzz vault --seed 42 --runs 32` generates typed inputs for each IDL instruction and checks that encoding,
+decoding and re-encoding preserve the values and bytes. This mode needs no SDK or LiteSVM and does not execute the program.
+An instruction without arguments runs once. Fallback handlers have no IDL entry. Unsupported types and oversized cases
+fail the run. A case can contain up to 4,096 values and 24 levels of nesting.
+
+Use a seed from 0 to 4294967295 (default 1) and 1 to 256 runs (default 16). Repeat the command with the same source,
+version, seed and run count to replay generated inputs. `--json` includes a SHA-256 fingerprint of the encoded cases.
+The seed controls test inputs. Wallet keys are fresh and project code may have its own randomness.
+
+### Check state in LiteSVM
+
+The generated `npm run fuzz` script adds `--starter` with the template name. It builds the program once and runs
+each case on a fresh local ledger. The eleven starters cover counter increments, vault balances, escrow settlement,
+token sales, staking locks, NFT purchases, swaps, vesting, voting, invoices and XP redemption.
+These checks exercise specific scenarios. They do not cover every instruction path or replace a security review.
+
+For your own program, add `tests/<program>.property.ts` and use `--property` instead of `--starter`.
+For example, save this as `tests/counter.property.ts` for a program named `counter`.
+
+```ts
+import { strictEqual } from "node:assert";
+import type { FuzzProperty } from "typehelm/testing";
+
+export const property: FuzzProperty = async (t, { integer }) => {
+  const authority = await t.wallet();
+  const counter = await t.pda("counter", authority);
+  const accounts = { authority, counter };
+  const by = integer(0n, 1_000_000n);
+  t.ok(await t.send(authority, t.ix("initialize", {}, accounts)));
+  t.ok(await t.send(authority, t.ix("increment", { by }, accounts)));
+  strictEqual((await t.account("Counter", counter))?.count, by);
+};
+```
+
+```sh
+node --experimental-strip-types ./node_modules/typehelm/dist/bin.js fuzz counter --property --seed 42 --runs 32
+```
+
+Only use these two simulation flags in trusted projects. They can import local TypeScript from `app/scenario.ts`
+or the property file with the permissions of your Node process. Keep stdout clear for JSON output.
+Throw on a failed assertion. The runner stops at the first failure and reports the case, seed and generated draws.
+It resets the ledger between cases. Keep module-level state out of your property.
+
+## Dev Studio
+
+From a project with LiteSVM installed, run `npx --no-install typehelm dev`. Give the program name if the workspace has several programs.
+Open http://127.0.0.1:4174 or choose a different port with `--port`. Use Linux, macOS or WSL2. Add `--auto` to allow the same SDK setup
+and Docker fallback as `typehelm build --auto`. The first build can create a program keypair under the output directory.
+
+Try the counter starter. Run **initialize** with the default signer and leave the PDA blank. Choose **increment**, enter 5 and run it twice.
+Open the counter in **Account changes** to see the decoded values. Switch to **Guest** and run it again to see the rejection and logs.
+Use whole numbers for integer fields, base58 for public keys and JSON for composite values. Quote large integers inside JSON.
+The simulator fills in fixed accounts, derives PDAs where the IDL supplies enough information and remembers accounts by name.
+Check the addresses before reusing them. Custom token accounts or external programs may need fixtures in `tests/accounts`.
+
+Studio watches the program and its recorded TypeScript imports. A save rebuilds the binary, IDL and client. An unchanged program address,
+instruction interface and account layouts let you keep the ledger. If a build fails, fix the error and save again. If the interface changes,
+reset the ledger to load it. Restart Studio after changing project settings, app scenarios or the interface used by an app client.
+Reset also clears local history. Browser tabs share one ledger. Ctrl+C stops the server.
+
+The profiler keeps the last 20 receipts. Each includes LiteSVM compute units, logs and accounts before and after the call.
+Compute deltas compare the previous matching action, inputs, accounts and success status. Ledger state can still differ between runs.
+Binary size is the compiled file size in bytes. Build time includes the CLI process. Use `typehelm profile` for statement-level measurements.
+
+Only use the following options in a trusted project. They execute project code with your permissions.
+
+- `--test` runs the installed Vitest runner against `tests/<program>.test.ts` after each successful build.
+- `--app` loads `app/scenario.ts` for prepared accounts and actions. Use `npm run studio` in new starters to set the right Node flags.
+  In the escrow starter, create an offer and then accept or refund it. In a full-stack app, `npm run dev` still opens the original app.
+  For an older app on Node 22.12, use `node --experimental-strip-types ./node_modules/typehelm/dist/bin.js dev --app`.
+
+Studio binds to loopback and uses disposable signers. Simulation does not submit transactions to a cluster.
+Keep the port private. Project tests and scenarios can make their own network calls.
 
 ## Compiler diagnostics
 

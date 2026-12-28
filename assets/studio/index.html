@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TypeHelm Dev Studio</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script type="module" src="/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <svg viewBox="-66 -60 132 120" width="33" height="30" aria-hidden="true">
+          <path fill="#64ebcd" d="M-63 -56H59L43 -30H10L-22 23H-53L-21 -30H-63Z" />
+          <path fill="#7e98ff" d="M26 -18H54L28 25H0Z" />
+          <path fill="#eef6ff" d="M-61 37H47L20 56H-39Z" />
+        </svg>
+        <strong>TypeHelm</strong><span>Dev Studio</span>
+        <span class="local">LiteSVM • Local only</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="bar title">
+        <h1 id="name">Connecting</h1>
+        <span id="status" role="status"></span><button id="reset" disabled>Reset ledger</button>
+      </div>
+      <div class="bar meta"><code id="program"></code><span id="build"></span><span id="tests"></span></div>
+      <pre id="problem" role="alert" hidden></pre>
+      <div class="metrics">
+        <article><small>Compute units</small><strong id="units">No run yet</strong><span id="difference">Run an instruction to measure CU.</span></article>
+        <article><small>Program size</small><strong id="size">Waiting</strong><span id="diffsize">Compiled binary</span></article>
+        <article><small>Build time</small><strong id="time">Waiting</strong><span id="hash"></span></article>
+        <article><small>Ledger slot</small><strong id="slot">0</strong><button id="advance" disabled>Advance 5 slots</button></article>
+      </div>
+      <div id="snapshot"></div>
+      <div class="columns">
+        <section>
+          <h2>Simulator</h2>
+          <form id="form">
+            <label>Instruction<select id="instruction"></select></label>
+            <div id="fields"></div>
+            <p id="error" role="alert"></p>
+            <button id="run" disabled>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1L13 7L2 13Z" fill="currentColor" /></svg>Run locally
+            </button>
+            <p class="note">Uses disposable signers. No RPC or real funds.</p>
+          </form>
+        </section>
+        <div class="stack">
+          <section>
+            <h2>Live profiler <span id="count"></span></h2>
+            <div id="history"></div>
+          </section>
+          <section>
+            <div class="bar tabs">
+              <button id="changes" aria-pressed="true">Account changes</button><button id="logs" aria-pressed="false">Execution logs</button>
+            </div>
+            <div id="detail"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

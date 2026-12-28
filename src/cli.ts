@@ -149,6 +149,83 @@ interface Command {
 }
 
 const COMMANDS: Record<string, Command> = {
+  audit: {
+    usage: "typehelm audit [<program.ts> | <program>…] [--strict] [--json]",
+    help: "Review account constraints and instruction entry points locally. --strict returns 1 for review items. This does not prove a program is secure.",
+    options: { strict: { type: "boolean" }, json: { type: "boolean" } },
+    run(v, args) {
+      return localReview(!!v.json, async () => {
+        const { auditProgram } = await import("./tools/audit.js");
+        const programs = reviewTargets("audit", args).map(({ entry }) => auditProgram(generate(entry).model));
+        const reviews = programs.flatMap((p) => p.reviews);
+        const ok = !v.strict || !reviews.length;
+        if (v.json) log(JSON.stringify({ ok, reviewCount: reviews.length, programs }));
+        else {
+          for (const p of programs) {
+            log(p.program + " • " + p.instructions.length + " instruction(s), " + p.reviews.length + " item(s) for review");
+            for (const r of p.reviews)
+              log(r.file + ":" + r.line + ":" + r.column + " " + r.rule + " " + r.instruction + (r.account ? "." + r.account : "") + "  " + r.message);
+          }
+          log("Review these declarations alongside the program logic. This check cannot establish safety.");
+        }
+        return ok ? 0 : 1;
+      });
+    },
+  },
+  fuzz: {
+    usage: "typehelm fuzz [<program.ts> | <program>] [--runs <count>] [--seed <number>] [--starter <template> | --property] [--json]",
+    help: "Check IDL round trips with generated values. --runs 1 to 256 (default 16), --seed 0 to 4294967295 (default 1). In trusted projects only, run LiteSVM properties with --starter (may load app/scenario.ts) or --property (loads tests/<program>.property.ts).",
+    options: { runs: { type: "string" }, seed: { type: "string" }, starter: { type: "string" }, property: { type: "boolean" }, json: { type: "boolean" } },
+    run(v, args) {
+      return localReview(!!v.json, async () => {
+        function integer(key: string, fallback: number, min: number, max: number) {
+          const value = String(v[key] ?? fallback);
+          if (!/^\d+$/.test(value) || Number(value) < min || Number(value) > max)
+            throw new UsageError("--" + key + " must be an integer from " + min + " to " + max);
+          return Number(value);
+        }
+        const options = { runs: integer("runs", 16, 1, 256), seed: integer("seed", 1, 0, 0xffffffff) };
+        const targets = reviewTargets("fuzz", args);
+        if (targets.length !== 1) throw new UsageError("Choose one program for fuzz testing.");
+        const { entry, workspace } = targets[0];
+        const starter = v.starter as StarterName | undefined;
+        if (v.property && (starter !== undefined || !workspace)) throw new UsageError("--property requires a workspace program without --starter");
+        if (starter !== undefined && (!workspace || !starterChoices.split("|").includes(starter)))
+          throw new UsageError("--starter requires a workspace program and one of " + starterChoices);
+        const { fuzzIdl } = await import("./tools/fuzz.js");
+        const { model } = generate(entry);
+        const abi = fuzzIdl(buildIdl(model, "11111111111111111111111111111111"), options);
+        const simulation =
+          (starter || v.property) && workspace
+            ? await (await import("./tools/starter-fuzz.js")).fuzzProgram(workspace.ws, workspace.name, starter, options)
+            : undefined;
+        if (v.json) log(JSON.stringify({ ok: true, program: model.name, ...options, abi, simulation }));
+        else {
+          log(model.name + " • seed " + options.seed + " • " + abi.cases + " IDL round trips passed across " + abi.instructions.length + " instruction(s)");
+          log(simulation ? simulation.property + " • " + simulation.cases + " LiteSVM cases passed" : "Encoding only. No program instructions were executed.");
+        }
+        return 0;
+      });
+    },
+  },
+  dev: {
+    usage: "typehelm dev [<program>] [--port <number>] [--test] [--app] [--auto]",
+    help: "Open Dev Studio on loopback. Watch one program, simulate in LiteSVM and measure compute. --test runs local Vitest tests after builds. --app loads app/scenario.ts. Only enable these flags in trusted projects. --auto enables compiler setup.",
+    options: { port: { type: "string" }, test: { type: "boolean" }, app: { type: "boolean" }, auto: { type: "boolean" } },
+    async run(v, args) {
+      const ws = needWorkspace("dev");
+      const choices = names(ws, args);
+      if (choices.length !== 1) throw new UsageError("Choose one program: " + Object.keys(ws.programs).join(", "));
+      const port = Number(v.port ?? 4174);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new UsageError("Choose a port from 1 to 65535.");
+      const { startStudio } = await import("./tools/studio.js");
+      const studio = await startStudio(ws, choices[0], { port, test: !!v.test, app: !!v.app, auto: !!v.auto });
+      log("TypeHelm Dev Studio  " + studio.url + "  |  " + choices[0] + "  |  local LiteSVM");
+      process.once("SIGINT", studio.close);
+      process.once("SIGTERM", studio.close);
+      return 0;
+    },
+  },
   create: {
     usage: "typehelm create " + createUsage,
     help: createHelp,
@@ -807,6 +884,24 @@ function log(s: string) {
   console.log(s);
 }
 
+function reviewTargets(command: string, args: string[]) {
+  if (args.some((a) => a.endsWith(".ts"))) return [{ entry: mustExist(one(args, "<program.ts>")), workspace: undefined }];
+  const ws = needWorkspace(command);
+  const selected = names(ws, args);
+  if (!selected.length) throw new UsageError("No programs configured.");
+  return selected.map((name) => ({ entry: programPaths(ws, name).entry, workspace: { ws, name } }));
+}
+
+async function localReview(json: boolean, run: () => Promise<number>) {
+  try {
+    return await run();
+  } catch (e) {
+    if (!json) throw e;
+    log(JSON.stringify({ ok: false, error: e instanceof Error ? e.message : String(e), diagnostics: e instanceof CompileError ? e.diagnostics : [] }));
+    return e instanceof UsageError ? 2 : 1;
+  }
+}
+
 /** `typehelm check`: diagnostics as text, or (--json) as JSON; CompileErrors from a single file are thrown. */
 function check(v: Record<string, string | boolean | undefined>, args: string[]): number {
   // In a project: the named programs, or all of them.
@@ -1144,8 +1239,8 @@ export async function main(argv: string[]): Promise<number> {
         const nearest = bad && spelling(bad, Object.keys(command.options ?? {}));
         if (nearest) message += "\nDid you mean --" + nearest + "?";
       }
-      if ((cmd === "check" || cmd === "debug") && rest.includes("--json")) {
-        log(JSON.stringify({ ...(cmd === "check" ? { ok: false, diagnostics: [] } : {}), error: message }));
+      if (["check", "debug", "audit", "fuzz"].includes(cmd) && rest.includes("--json")) {
+        log(JSON.stringify({ ...(cmd !== "debug" ? { ok: false, diagnostics: [] } : {}), error: message }));
         return 2;
       }
       console.error(`${message}\n\nUsage: ${command.usage}\n\n  ${command.help}`);

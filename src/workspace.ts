@@ -403,6 +403,8 @@ export function scaffold(dir: string, name: string, template: StarterName = "cou
   const packageRoot = fileURLToPath(new URL("../", import.meta.url));
   const localPath = path.relative(dir, packageRoot).split(path.sep).join("/") || ".";
   const checkout = existsSync(path.join(packageRoot, "src", "workspace.ts"));
+  const scenario = app || template === "escrow";
+  const studio = scenario ? `node --experimental-strip-types ./node_modules/typehelm/dist/bin.js dev ${name} --app` : `typehelm dev ${name}`;
   const pkg = JSON.parse(readFileSync(path.join(packageRoot, "package.json"), "utf8")) as { name: string; private?: boolean };
   const files: Record<string, string> = {
     // A private tarball has no registry version. Install a copy so typehelm/testing can resolve
@@ -431,6 +433,7 @@ export function scaffold(dir: string, name: string, template: StarterName = "cou
       ) + "\n",
     [`tests/${name}.test.ts`]: t.test(name),
     ...app?.files,
+    ...(template === "escrow" ? { "app/scenario.ts": readFileSync(path.join(packageRoot, "assets/studio/escrow.ts"), "utf8") } : {}),
     "package.json":
       JSON.stringify(
         {
@@ -445,7 +448,10 @@ export function scaffold(dir: string, name: string, template: StarterName = "cou
             pretypecheck: "typehelm build --quiet",
             typecheck: "tsc -p tsconfig.json",
             deploy: "typehelm deploy",
-            ...(app ? { predev: "typehelm build --quiet", dev: "node --experimental-strip-types app/server.ts" } : {}),
+            audit: "typehelm audit",
+            fuzz: `node --experimental-strip-types ./node_modules/typehelm/dist/bin.js fuzz ${name} --starter ${template}`,
+            studio,
+            ...(app ? { predev: "typehelm build --quiet", dev: "node --experimental-strip-types app/server.ts" } : { dev: studio }),
           },
           engines: { node: ">=22.12" },
           devDependencies: {
@@ -488,7 +494,7 @@ export function scaffold(dir: string, name: string, template: StarterName = "cou
             types: ["node"],
             ...(app ? { allowImportingTsExtensions: true } : {}),
           },
-          include: app ? ["tests/**/*.ts", "app/**/*.ts"] : ["tests/**/*.ts"],
+          include: scenario ? ["tests/**/*.ts", "app/**/*.ts"] : ["tests/**/*.ts"],
         },
         null,
         2,

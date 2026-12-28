@@ -35,6 +35,21 @@ function exercise(dir: string, name: string, command: "typehelm" | "typesol") {
   assert.equal(run(dir, command, "--version"), version);
   run(dir, command, "check");
   for (const script of ["typecheck", "test"]) execFileSync("npm", ["run", script], { cwd: dir, stdio: "inherit" });
+  const review = JSON.parse(run(dir, command, "audit", "--json"));
+  assert.equal(review.ok, true);
+  assert.equal(review.programs.length, 1);
+  const args = ["--runs", "8", "--seed", "42", "--json"];
+  const result = JSON.parse(
+    command === "typehelm"
+      ? execFileSync("npm", ["run", "--silent", "fuzz", "--", ...args], { cwd: dir, encoding: "utf8" })
+      : run(dir, command, "fuzz", ...args),
+  );
+  assert.equal(result.ok, true);
+  assert.ok(result.abi.cases > 0);
+  if (command === "typehelm") {
+    assert.equal(result.simulation.starter, name.replaceAll("_", "-"));
+    assert.equal(result.simulation.cases, 8);
+  }
   const out = path.join("target", name, name);
   const build = JSON.parse(read(dir, out + ".build.json"));
   assert.equal(build.compilerPackage, pkg.name);

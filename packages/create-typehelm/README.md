@@ -20,6 +20,8 @@ Use a new or empty directory. The wizard asks before writing files. With `--yes`
 
 The initializer checks the program after installing dependencies. In the new folder, run `npx --no-install typehelm doctor --fix` to prepare the compiler, then `npm test` to run the LiteSVM test. On Windows, use WSL2 for LiteSVM.
 
+Run `npm run studio` to inspect account changes and compute units as you edit the program. Use `npm run audit` to review account declarations and `npm run fuzz -- --seed 42 --runs 32` to repeat the starter's checks with generated inputs. See [local program checks](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/cli.md#local-program-checks) for coverage and limits.
+
 To try a full app, run `npm create typehelm@latest my-game -- --yes --template gaming-rewards`. In the project folder, prepare the compiler as above and run `npm run dev`. Redeem XP in a local LiteSVM ledger with the demo wallet. No public RPC is needed.
 
 See the [TypeHelm quick start](https://github.com/MMO-Coin/TypeHelm#quick-start) for toolchain setup.

@@ -1,5 +1,12 @@
 # TypeHelm changelog
 
+## 0.60.0 - 2026-12-28
+
+- Open [Dev Studio](docs/cli.md#dev-studio) with `npm run studio` in a new starter. Save an edit to rebuild the program, run instructions in LiteSVM and compare account changes and compute units. Studio keeps compatible state and asks you to reset when the layout changes.
+- Run [`typehelm audit`](docs/cli.md#local-program-checks) to review signer requirements, writable accounts, program addresses, duplicate accounts, fallback handlers and the raw ABI. Each prompt points to the source. These checks cannot establish that a program is secure.
+- Run `npm run fuzz -- --seed 42 --runs 32` in any of the eleven starters to check encoding and state changes. For existing projects, `typehelm fuzz` checks IDL round trips. Use [`--property`](docs/cli.md#check-state-in-litesvm) in a trusted project to run your own LiteSVM checks.
+- The initializer now installs TypeHelm 0.60.0. Existing TypeSOL commands, imports and project files still work.
+
 ## 0.59.0 - 2026-12-27
 
 - [Connect Codex, Claude Code or Cursor](docs/ai.md) to a local TypeHelm project. Run `typehelm mcp --config codex` to print the client settings. Use `claude` or `cursor` for the other clients.
