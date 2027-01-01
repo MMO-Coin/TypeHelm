@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://typehelm.invalid/history/v1/manifest-index.json",
+  "title": "TypeHelm paged coverage manifest",
+  "description": "Pin the exact index bytes independently. The manifest contains counts and block links. Each indexed slot has a complete list of identities stored in pages.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "manifestDigest", "manifest", "indexedSlots", "pageSize", "pageCount", "directoryRoot"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "manifestDigest": { "$ref": "#/$defs/digest" },
+    "manifest": {
+      "$ref": "manifest.json",
+      "properties": { "ranges": { "items": { "properties": { "blocks": { "items": { "properties": { "identities": false } } } } } } }
+    },
+    "indexedSlots": { "type": "array", "uniqueItems": true, "items": { "$ref": "manifest.json#/$defs/uint" } },
+    "pageSize": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+    "pageCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "directoryRoot": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/digest" }] }
+  },
+  "if": { "properties": { "pageCount": { "const": 0 } } },
+  "then": { "properties": { "directoryRoot": { "type": "null" }, "indexedSlots": { "maxItems": 0 } } },
+  "else": { "properties": { "directoryRoot": { "$ref": "#/$defs/digest" }, "indexedSlots": { "minItems": 1 } } },
+  "$defs": { "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+}

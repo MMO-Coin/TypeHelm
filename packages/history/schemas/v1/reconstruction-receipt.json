@@ -1,0 +1,412 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TypeHelm reconstruction receipt v1",
+  "description": "An unsigned observer claim. The decoder also enforces canonical bytes, integer bounds, count arithmetic, context and checksums. Verify against local pins and original frames.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "observerRef",
+    "evidenceRef",
+    "manifestRef",
+    "manifestDigest",
+    "catalogDigest",
+    "policy",
+    "summary",
+    "commitmentDigest",
+    "digest"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "observerRef": {
+      "$ref": "#/$defs/reference"
+    },
+    "evidenceRef": {
+      "$ref": "#/$defs/reference"
+    },
+    "manifestRef": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/reference"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "manifestDigest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/digest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "catalogDigest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/digest"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "policy": {
+      "$ref": "#/$defs/policy"
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
+    },
+    "commitmentDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "digest": {
+      "$ref": "#/$defs/digest"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "manifestRef": {
+          "type": "null"
+        },
+        "manifestDigest": {
+          "type": "null"
+        },
+        "catalogDigest": {
+          "type": "null"
+        }
+      }
+    },
+    {
+      "properties": {
+        "manifestRef": {
+          "$ref": "#/$defs/reference"
+        },
+        "manifestDigest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "reference": {
+      "type": "string",
+      "pattern": "^[!-~]{1,256}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "counter": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$"
+    },
+    "address": {
+      "type": "string",
+      "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["genesisHash", "programId", "commitment", "startSlot", "endSlotExclusive", "filterVersion", "orderingVersion"],
+      "properties": {
+        "genesisHash": {
+          "$ref": "#/$defs/address"
+        },
+        "programId": {
+          "$ref": "#/$defs/address"
+        },
+        "commitment": {
+          "const": "finalized"
+        },
+        "startSlot": {
+          "$ref": "#/$defs/counter"
+        },
+        "endSlotExclusive": {
+          "$ref": "#/$defs/counter",
+          "not": {
+            "const": "0"
+          }
+        },
+        "filterVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "orderingVersion": {
+          "const": 1
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "scope", "requireSignature", "requireInclusion", "requireExecutionEvidence", "requireIndependentEvidence"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "requireSignature": {
+          "type": "boolean"
+        },
+        "requireInclusion": {
+          "type": "boolean"
+        },
+        "requireExecutionEvidence": {
+          "type": "boolean"
+        },
+        "requireIndependentEvidence": {
+          "type": "boolean"
+        }
+      }
+    },
+    "root": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "algorithm", "treeId", "contextHash", "leafCount", "hash"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "algorithm": {
+          "const": "sha256"
+        },
+        "treeId": {
+          "$ref": "#/$defs/reference"
+        },
+        "contextHash": {
+          "$ref": "#/$defs/digest"
+        },
+        "leafCount": {
+          "$ref": "#/$defs/counter"
+        },
+        "hash": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "generation", "previousDigest", "digest", "operationId", "contextHash", "manifestDigest", "catalogDigest"],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "generation": {
+          "$ref": "#/$defs/counter",
+          "not": {
+            "const": "0"
+          }
+        },
+        "previousDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "operationId": {
+          "$ref": "#/$defs/digest"
+        },
+        "contextHash": {
+          "$ref": "#/$defs/digest"
+        },
+        "manifestDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "catalogDigest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "status",
+        "root",
+        "expectedRecords",
+        "retrievedRecords",
+        "readyRecords",
+        "missingRecords",
+        "remainingRecords",
+        "disputedRecords",
+        "checkpoint"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "status": {
+          "enum": ["verified", "reconstructed", "incomplete", "disputed"]
+        },
+        "root": {
+          "$ref": "#/$defs/root"
+        },
+        "expectedRecords": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/counter"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retrievedRecords": {
+          "$ref": "#/$defs/counter"
+        },
+        "readyRecords": {
+          "$ref": "#/$defs/counter"
+        },
+        "missingRecords": {
+          "$ref": "#/$defs/counter"
+        },
+        "remainingRecords": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/counter"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disputedRecords": {
+          "$ref": "#/$defs/counter"
+        },
+        "checkpoint": {
+          "$ref": "#/$defs/checkpoint"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "const": "verified"
+            },
+            "expectedRecords": {
+              "$ref": "#/$defs/counter"
+            },
+            "missingRecords": {
+              "const": "0"
+            },
+            "remainingRecords": {
+              "const": "0"
+            },
+            "disputedRecords": {
+              "const": "0"
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "disputed"
+            },
+            "expectedRecords": {
+              "$ref": "#/$defs/counter"
+            },
+            "remainingRecords": {
+              "$ref": "#/$defs/counter",
+              "not": {
+                "const": "0"
+              }
+            },
+            "disputedRecords": {
+              "$ref": "#/$defs/counter",
+              "not": {
+                "const": "0"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "incomplete"
+            },
+            "expectedRecords": {
+              "$ref": "#/$defs/counter"
+            },
+            "remainingRecords": {
+              "$ref": "#/$defs/counter",
+              "not": {
+                "const": "0"
+              }
+            },
+            "disputedRecords": {
+              "const": "0"
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "reconstructed"
+            },
+            "expectedRecords": {
+              "$ref": "#/$defs/counter"
+            },
+            "remainingRecords": {
+              "$ref": "#/$defs/counter"
+            },
+            "disputedRecords": {
+              "const": "0"
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "reconstructed"
+            },
+            "expectedRecords": {
+              "type": "null"
+            },
+            "remainingRecords": {
+              "type": "null"
+            },
+            "readyRecords": {
+              "const": "0"
+            },
+            "disputedRecords": {
+              "const": "0"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

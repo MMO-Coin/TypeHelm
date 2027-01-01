@@ -1,0 +1,100 @@
+[
+  {
+    "name": "wrong record magic",
+    "fixture": "legacy",
+    "offset": 0,
+    "patchHex": "00",
+    "code": "INVALID_RECORD"
+  },
+  {
+    "name": "zero record version",
+    "fixture": "legacy",
+    "offset": 4,
+    "patchHex": "00",
+    "code": "INVALID_RECORD"
+  },
+  {
+    "name": "oversized identity frame",
+    "fixture": "legacy",
+    "offset": 5,
+    "patchHex": "ffffffff",
+    "code": "INVALID_RECORD"
+  },
+  {
+    "name": "wrong identity magic",
+    "fixture": "legacy",
+    "offset": 9,
+    "patchHex": "00",
+    "code": "INVALID_IDENTITY"
+  },
+  {
+    "name": "zero identity version",
+    "fixture": "legacy",
+    "offset": 13,
+    "patchHex": "00",
+    "code": "INVALID_IDENTITY"
+  },
+  {
+    "name": "non-ASCII hash",
+    "fixture": "legacy",
+    "offset": 15,
+    "patchHex": "ff",
+    "code": "INVALID_IDENTITY"
+  },
+  {
+    "name": "bad transaction version tag",
+    "fixture": "legacy",
+    "offset": 125,
+    "patchHex": "02",
+    "code": "INVALID_IDENTITY"
+  },
+  {
+    "name": "uppercase scheme",
+    "fixture": "legacy",
+    "offset": 127,
+    "patchHex": "54",
+    "code": "INVALID_IDENTITY"
+  },
+  {
+    "name": "oversized identifier",
+    "fixture": "legacy",
+    "offset": 131,
+    "patchHex": "ffff",
+    "code": "LIMIT_EXCEEDED"
+  },
+  {
+    "name": "path exceeds 64 entries",
+    "fixture": "legacy",
+    "offset": 135,
+    "patchHex": "41",
+    "code": "INVALID_IDENTITY"
+  },
+  {
+    "name": "bad event tag",
+    "fixture": "legacy",
+    "offset": 136,
+    "patchHex": "02",
+    "code": "INVALID_IDENTITY"
+  },
+  {
+    "name": "oversized transaction",
+    "fixture": "legacy",
+    "offset": 137,
+    "patchHex": "ffffffff",
+    "code": "INVALID_RECORD"
+  },
+  {
+    "name": "unknown metadata tag",
+    "fixture": "legacy",
+    "offset": 144,
+    "patchHex": "02",
+    "code": "INVALID_RECORD"
+  },
+  {
+    "name": "oversized metadata",
+    "fixture": "v1-event",
+    "offset": 162,
+    "patchHex": "ffffffff",
+    "code": "INVALID_RECORD"
+  }
+]

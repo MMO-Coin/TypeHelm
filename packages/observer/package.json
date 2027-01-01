@@ -1,0 +1,36 @@
+{
+  "name": "@typehelm/observer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Read-only archive and historical transaction verification CLI",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "typehelm-observer": "dist/bin.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm --filter @typehelm/history build && tsc -p tsconfig.json",
+    "typecheck": "pnpm --filter @typehelm/history build && tsc -p tsconfig.test.json",
+    "lint": "prettier --check src test \"examples/*.ts\" *.json *.ts && pnpm typecheck",
+    "examples": "pnpm build && node --experimental-strip-types examples/run.ts",
+    "examples:p2": "pnpm build && node --experimental-strip-types examples/reconstruction.ts && node --experimental-strip-types examples/comparison.ts",
+    "test:p2": "pnpm build && vitest run test/p2-end-to-end.test.ts test/examples.test.ts",
+    "test": "pnpm build && vitest run"
+  },
+  "dependencies": {
+    "@typehelm/history": "workspace:*",
+    "jsonc-parser": "3.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "vitest": "5.0.5"
+  }
+}

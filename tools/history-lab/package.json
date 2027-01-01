@@ -1,0 +1,13 @@
+{
+  "name": "typehelm-history-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "bench": "node bench/roaring.mjs && node bench/compression.mjs"
+  },
+  "dependencies": {
+    "roaring": "2.8.0",
+    "roaring-wasm": "1.1.0"
+  }
+}

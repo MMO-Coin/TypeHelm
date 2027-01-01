@@ -1,0 +1,27 @@
+{
+  "utf8": "{\"schemaVersion\":1,\"manifestRef\":\"example:window-B\",\"previousManifestRef\":\"example:window-A\",\"scope\":{\"genesisHash\":\"11111111111111111111111111111111\",\"programId\":\"11111111111111111111111111111112\",\"commitment\":\"finalized\",\"startSlot\":\"72623859790382853\",\"endSlotExclusive\":\"72623859790382857\",\"filterVersion\":1,\"orderingVersion\":1},\"expectedRecords\":\"4\",\"ranges\":[{\"status\":\"missing\",\"startSlot\":\"72623859790382853\",\"endSlotExclusive\":\"72623859790382854\",\"evidenceRef\":\"example:expected\",\"blocks\":[{\"slot\":\"72623859790382853\",\"blockHash\":\"11111111111111111111111111111114\",\"parentSlot\":\"72623859790382852\",\"previousBlockhash\":\"11111111111111111111111111111115\",\"expectedRecords\":\"3\"}]},{\"status\":\"skipped\",\"startSlot\":\"72623859790382854\",\"endSlotExclusive\":\"72623859790382855\",\"evidenceRef\":\"example:skipped\"},{\"status\":\"verified-empty\",\"startSlot\":\"72623859790382855\",\"endSlotExclusive\":\"72623859790382856\",\"evidenceRef\":\"example:empty\",\"blocks\":[{\"slot\":\"72623859790382855\",\"blockHash\":\"11111111111111111111111111111116\",\"parentSlot\":\"72623859790382853\",\"previousBlockhash\":\"11111111111111111111111111111114\",\"expectedRecords\":\"0\"}]},{\"status\":\"available\",\"startSlot\":\"72623859790382856\",\"endSlotExclusive\":\"72623859790382857\",\"evidenceRef\":\"example:available\",\"blocks\":[{\"slot\":\"72623859790382856\",\"blockHash\":\"11111111111111111111111111111113\",\"parentSlot\":\"72623859790382855\",\"previousBlockhash\":\"11111111111111111111111111111116\",\"expectedRecords\":\"1\",\"identities\":[\"5448494401203131313131313131313131313131313131313131313131313131313131313131203131313131313131313131313131313131313131313131313131313131313132080706050403020120313131313131313131313131313131313131313131313131313131313131313344332211000474657374020000ff0000\"]}]}]}",
+  "manifestSha256": "6e51057c84334c529970c462009f33533c9049a89c80b242c54f2f9960e06982",
+  "manifestDigest": "eaff1cc2b540676a3da3af2a29c4474b28758fe98e10a969a2e3297b6bf6023d",
+  "root": {
+    "schemaVersion": 1,
+    "algorithm": "sha256",
+    "treeId": "portable-v1",
+    "contextHash": "ff1e3b921bcd3a51731678493af21ae7f8ef4b01d05d7a10cfdbe89b1547524a",
+    "leafCount": "1",
+    "hash": "5b7f7ff769ae7356a0bcc48dae059ba148fe66093a47cb95a06e4a1c1e6124cf"
+  },
+  "grouped": [
+    {
+      "count": 62,
+      "digest": "2cfad106c3b1cebe8f69818e9276f00cd7c147b0c32410bd13df3ef0dcfb122b"
+    },
+    {
+      "count": 63,
+      "digest": "b8dd9d4309d62a414086fc7e35ecd0b7ad80223190c61478888f2d3bd8c2b907"
+    },
+    {
+      "count": 64,
+      "digest": "17d7ec4e063d539e0c49e94886c298a13d991cf0e6a8fa50617bc3e9b5af3cd9"
+    }
+  ]
+}

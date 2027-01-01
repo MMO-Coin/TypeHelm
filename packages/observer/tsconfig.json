@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "dist", "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true, "declaration": false },
+  "include": ["src"]
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "scope": {
+    "genesisHash": "11111111111111111111111111111112",
+    "programId": "11111111111111111111111111111113",
+    "commitment": "finalized",
+    "startSlot": "10",
+    "endSlotExclusive": "11",
+    "filterVersion": 1,
+    "orderingVersion": 1
+  },
+  "root": {
+    "schemaVersion": 1,
+    "algorithm": "sha256",
+    "treeId": "signed-demo",
+    "contextHash": "e83d2014df3a27db5704fc90442c9dd9575ee7b1f8764bf749075eaaf22ecead",
+    "leafCount": "3",
+    "hash": "082d0c912fa1695d8f0f2b9cde99e9d250c7e7fb3eec71c2a5c5a775881779de"
+  },
+  "manifestSha256": "7430ba66976305bccb74443e3bb9b0c59e3678a0a8b47d1bea418ba149d3fbe4",
+  "compression": "prefix-rle",
+  "limits": {
+    "maxBatchRecords": 2
+  }
+}

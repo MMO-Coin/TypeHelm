@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://typehelm.invalid/history/v1/archive-catalog.json",
+  "title": "TypeHelm archive catalog",
+  "description": "Keep the SHA-256 of the exact catalog bytes separately. Parts share one tree context. Each part starts at local leaf zero. The global tree uses consecutive ordinals across all parts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "scope", "manifest", "manifestDigest", "expectedRoot", "parts"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "scope": { "$ref": "manifest.json#/properties/scope" },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path", "sha256"],
+      "properties": { "kind": { "enum": ["inline", "paged"] }, "path": { "type": "string" }, "sha256": { "$ref": "#/$defs/digest" } },
+      "oneOf": [
+        { "properties": { "kind": { "const": "inline" }, "path": { "const": "manifest.json" } } },
+        { "properties": { "kind": { "const": "paged" }, "path": { "const": "indexes/index.json" } } }
+      ]
+    },
+    "manifestDigest": { "$ref": "#/$defs/digest" },
+    "expectedRoot": {
+      "type": "object",
+      "required": ["schemaVersion", "algorithm", "treeId", "hash", "leafCount", "contextHash"],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "algorithm": { "const": "sha256" },
+        "treeId": { "$ref": "manifest.json#/$defs/ref" },
+        "hash": { "$ref": "#/$defs/digest" },
+        "contextHash": { "$ref": "#/$defs/digest" },
+        "leafCount": { "$ref": "manifest.json#/$defs/uint" }
+      }
+    },
+    "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "firstOrdinal",
+        "endOrdinalExclusive",
+        "firstPosition",
+        "endPositionExclusive",
+        "recordCount",
+        "byteLength",
+        "decodedByteLength",
+        "compression",
+        "digest"
+      ],
+      "properties": {
+        "path": { "type": "string", "pattern": "^archives/part-[0-9]{6,16}[.]thar$" },
+        "firstOrdinal": { "$ref": "manifest.json#/$defs/uint" },
+        "endOrdinalExclusive": { "$ref": "manifest.json#/$defs/uint" },
+        "firstPosition": { "anyOf": [{ "type": "null" }, { "$ref": "manifest.json#/$defs/uint" }] },
+        "endPositionExclusive": { "anyOf": [{ "type": "null" }, { "$ref": "manifest.json#/$defs/uint" }] },
+        "recordCount": { "$ref": "manifest.json#/$defs/uint" },
+        "byteLength": { "$ref": "manifest.json#/$defs/uint" },
+        "decodedByteLength": { "$ref": "manifest.json#/$defs/uint" },
+        "compression": { "enum": ["none", "prefix-rle"] },
+        "digest": { "$ref": "#/$defs/digest", "description": "The THMR v1 root hash stored in the part footer." }
+      },
+      "if": { "properties": { "recordCount": { "const": "0" } } },
+      "then": { "properties": { "firstPosition": { "type": "null" }, "endPositionExclusive": { "type": "null" } } },
+      "else": { "properties": { "firstPosition": { "type": "string" }, "endPositionExclusive": { "type": "string" } } }
+    }
+  }
+}

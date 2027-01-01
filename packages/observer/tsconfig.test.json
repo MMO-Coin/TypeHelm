@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "types": ["node"], "noEmit": true, "allowImportingTsExtensions": true, "resolveJsonModule": true },
+  "include": ["src", "test", "examples", "vitest.config.ts"]
+}

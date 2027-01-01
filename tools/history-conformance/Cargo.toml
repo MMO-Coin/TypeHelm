@@ -1,0 +1,11 @@
+[package]
+name = "history-conformance"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+sha2 = "0.10.9"
+serde_json = {version = "1.0.154", features = ["preserve_order"]}
+bs58 = "0.5.1"
+ed25519-dalek = "1.0.1"

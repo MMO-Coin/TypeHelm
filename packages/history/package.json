@@ -1,0 +1,65 @@
+{
+  "name": "@typehelm/history",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Read-only contracts and resource limits for historical verification",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./coverage": {
+      "types": "./dist/coverage.d.ts",
+      "default": "./dist/coverage.js"
+    },
+    "./recovery": {
+      "types": "./dist/recoveryApi.d.ts",
+      "default": "./dist/recoveryApi.js"
+    },
+    "./reconstruction": {
+      "types": "./dist/reconstructionApi.d.ts",
+      "default": "./dist/reconstructionApi.js"
+    },
+    "./node": {
+      "types": "./dist/adapters/filesystem.d.ts",
+      "default": "./dist/adapters/filesystem.js"
+    }
+  },
+  "files": [
+    "dist",
+    "schemas/v1/manifest.json",
+    "schemas/v1/checkpoint.json",
+    "schemas/v1/manifest-index.json",
+    "schemas/v1/manifest-page.json",
+    "schemas/v1/archive-catalog.json",
+    "schemas/v1/import-checkpoint.json",
+    "schemas/v1/reconstruction-receipt.json"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "lint": "prettier --check src test bench schemas *.json *.ts && pnpm typecheck",
+    "bench:signed": "node --max-old-space-size=64 --max-semi-space-size=4 bench/signed.mjs",
+    "bench:coverage": "node --max-old-space-size=64 --max-semi-space-size=4 bench/coverage.mjs",
+    "bench:preflight": "pnpm build && node bench/preflight.mjs",
+    "bench:recovery": "node --max-old-space-size=64 --max-semi-space-size=4 bench/recovery.mjs",
+    "bench:reconstruction": "pnpm --filter @typehelm/observer build && node bench/reconstruction.mjs",
+    "bench": "pnpm build && pnpm bench:signed && pnpm bench:coverage && pnpm bench:recovery",
+    "test": "pnpm build && vitest run",
+    "test:integration": "pnpm build && vitest run test/p1-integration.test.ts test/p1-scale.test.ts",
+    "test:p2": "pnpm build && vitest run test/p2-integration.test.ts test/p2-scale.test.ts",
+    "test:package": "pnpm build && vitest run test/package.test.ts test/boundary.test.ts test/exports.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "vitest": "5.0.5"
+  }
+}

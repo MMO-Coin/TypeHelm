@@ -1,0 +1,11 @@
+# Keep local qualification runs and exported measurements out of source control.
+/.qualification/
+/P3-RESULTS.json
+/*.thar
+/*.csv
+/*.sqlite
+/*.sqlite-*
+/*.sqlite.chunks/
+/*.db
+/*.db-*
+/*.db.chunks/

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://typehelm.invalid/history/v1/checkpoint.json",
+  "title": "TypeHelm partition coverage checkpoint",
+  "description": "Length and SHA-256 cover the canonical ASCII payload. The reader also checks bounds, identity indexes, lineage, cursor fields and verification context.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "length", "digest", "payload"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "length": { "type": "integer", "minimum": 1 },
+    "digest": { "$ref": "#/$defs/digest" },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generation", "previousDigest", "cursor", "entries"],
+      "properties": {
+        "generation": { "$ref": "#/$defs/positive" },
+        "previousDigest": { "$ref": "#/$defs/optionalDigest" },
+        "cursor": { "$ref": "#/$defs/cursor" },
+        "entries": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+      }
+    }
+  },
+  "$defs": {
+    "uint": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,19})$" },
+    "positive": { "type": "string", "pattern": "^[1-9][0-9]{0,19}$" },
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "optionalDigest": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/digest" }] },
+    "optionalUint": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/uint" }] },
+    "label": { "type": "string", "pattern": "^[!-~]{1,256}$" },
+    "entry": {
+      "description": "Position, revision, frame digest, verified, disputed, blocked, execution, parent slot, previous block hash and transaction list digest.",
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "prefixItems": [
+        { "$ref": "#/$defs/uint" },
+        { "$ref": "#/$defs/positive" },
+        { "$ref": "#/$defs/digest" },
+        { "type": "boolean" },
+        { "type": "boolean" },
+        { "type": "boolean" },
+        { "enum": ["unknown", "failed", "successful"] },
+        { "$ref": "#/$defs/optionalUint" },
+        { "anyOf": [{ "type": "null" }, { "$ref": "manifest.json#/$defs/hash" }] },
+        { "$ref": "#/$defs/optionalDigest" }
+      ]
+    },
+    "batch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "startPosition", "endPositionExclusive", "pendingPositions"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 65535 },
+        "startPosition": { "$ref": "#/$defs/uint" },
+        "endPositionExclusive": { "$ref": "#/$defs/uint" },
+        "pendingPositions": { "type": "array", "minItems": 1, "maxItems": 65536, "items": { "$ref": "#/$defs/uint" } }
+      }
+    },
+    "cursor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "scope",
+        "manifestRef",
+        "manifestDigest",
+        "policyVersion",
+        "evidenceRef",
+        "partitionCount",
+        "partitionId",
+        "partitionStart",
+        "partitionEndExclusive",
+        "segmentIndex",
+        "batchSize",
+        "batch",
+        "nextPosition",
+        "verifiedPrefix",
+        "highestObservedPosition",
+        "complete",
+        "generation",
+        "extensions",
+        "operationId"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "scope": { "$ref": "manifest.json#/properties/scope" },
+        "manifestRef": { "$ref": "#/$defs/label" },
+        "manifestDigest": { "$ref": "#/$defs/digest" },
+        "policyVersion": { "const": 1 },
+        "evidenceRef": { "$ref": "#/$defs/label" },
+        "partitionCount": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "partitionId": { "type": "integer", "minimum": 0, "maximum": 9999 },
+        "partitionStart": { "$ref": "#/$defs/uint" },
+        "partitionEndExclusive": { "$ref": "#/$defs/uint" },
+        "segmentIndex": { "$ref": "#/$defs/optionalUint" },
+        "batchSize": { "type": "integer", "minimum": 1 },
+        "batch": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/batch" }] },
+        "nextPosition": { "$ref": "#/$defs/uint" },
+        "verifiedPrefix": { "$ref": "#/$defs/uint" },
+        "highestObservedPosition": { "$ref": "#/$defs/optionalUint" },
+        "complete": { "type": "boolean" },
+        "generation": { "$ref": "#/$defs/uint" },
+        "extensions": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["schemaVersion"],
+              "properties": {
+                "schemaVersion": { "const": 1 },
+                "merkleFrontierRef": { "$ref": "#/$defs/label" },
+                "archiveFrameRef": { "$ref": "#/$defs/label" }
+              }
+            }
+          ]
+        },
+        "operationId": { "$ref": "#/$defs/digest" }
+      }
+    }
+  }
+}

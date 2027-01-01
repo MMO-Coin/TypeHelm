@@ -57,6 +57,18 @@ jobs:
           done
           "$sdk/dependencies/platform-tools/llvm/bin/clang" --version | head -1
       - run: pnpm install --frozen-lockfile
+      - name: Check the standalone history package and its offline consumer
+        run: |
+          pnpm history:lint
+          pnpm history:test
+      - name: Check the standalone observer CLI
+        run: |
+          pnpm observer:lint
+          pnpm observer:test
+      - name: Replay the v3 observer and check Rust compatibility
+        run: |
+          pnpm history:examples:p3
+          pnpm history:conformance
       - run: pnpm build
       - run: pnpm lint # scripts/ typecheck against dist/
       - run: node scripts/language-builtins.ts --check # docs/language-builtins.md is generated from lib/typesol.d.ts

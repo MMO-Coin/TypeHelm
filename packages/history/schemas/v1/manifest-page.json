@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://typehelm.invalid/history/v1/manifest-page.json",
+  "title": "TypeHelm identity page or directory",
+  "description": "A directory lists child SHA-256 hashes in ordinal order. A page contains ordered THID bytes from a single block. firstPosition is null after a range with an unknown count.",
+  "oneOf": [
+    { "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": { "$ref": "manifest-index.json#/$defs/digest" } },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "manifestRef", "scopeHash", "ordinal", "slot", "blockHash", "blockOffset", "firstPosition", "count", "identities"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "manifestRef": { "$ref": "manifest.json#/$defs/ref" },
+        "scopeHash": { "$ref": "manifest-index.json#/$defs/digest" },
+        "ordinal": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "slot": { "$ref": "manifest.json#/$defs/uint" },
+        "blockHash": { "$ref": "manifest.json#/$defs/hash" },
+        "blockOffset": { "$ref": "manifest.json#/$defs/uint" },
+        "firstPosition": { "anyOf": [{ "type": "null" }, { "$ref": "manifest.json#/$defs/uint" }] },
+        "count": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "identities": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^([0-9a-f]{2})+$", "maxLength": 132042 } }
+      }
+    }
+  ]
+}

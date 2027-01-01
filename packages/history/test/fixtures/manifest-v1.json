@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "manifestRef": "example:window-B",
+  "previousManifestRef": "example:window-A",
+  "scope": {
+    "genesisHash": "11111111111111111111111111111111",
+    "programId": "11111111111111111111111111111112",
+    "commitment": "finalized",
+    "startSlot": "72623859790382853",
+    "endSlotExclusive": "72623859790382857",
+    "filterVersion": 1,
+    "orderingVersion": 1
+  },
+  "expectedRecords": "4",
+  "ranges": [
+    {
+      "status": "missing",
+      "startSlot": "72623859790382853",
+      "endSlotExclusive": "72623859790382854",
+      "evidenceRef": "example:expected",
+      "blocks": [
+        {
+          "slot": "72623859790382853",
+          "blockHash": "11111111111111111111111111111114",
+          "parentSlot": "72623859790382852",
+          "previousBlockhash": "11111111111111111111111111111115",
+          "expectedRecords": "3"
+        }
+      ]
+    },
+    {
+      "status": "skipped",
+      "startSlot": "72623859790382854",
+      "endSlotExclusive": "72623859790382855",
+      "evidenceRef": "example:skipped"
+    },
+    {
+      "status": "verified-empty",
+      "startSlot": "72623859790382855",
+      "endSlotExclusive": "72623859790382856",
+      "evidenceRef": "example:empty",
+      "blocks": [
+        {
+          "slot": "72623859790382855",
+          "blockHash": "11111111111111111111111111111116",
+          "parentSlot": "72623859790382853",
+          "previousBlockhash": "11111111111111111111111111111114",
+          "expectedRecords": "0"
+        }
+      ]
+    },
+    {
+      "status": "available",
+      "startSlot": "72623859790382856",
+      "endSlotExclusive": "72623859790382857",
+      "evidenceRef": "example:available",
+      "blocks": [
+        {
+          "slot": "72623859790382856",
+          "blockHash": "11111111111111111111111111111113",
+          "parentSlot": "72623859790382855",
+          "previousBlockhash": "11111111111111111111111111111116",
+          "expectedRecords": "1",
+          "identities": [
+            "5448494401203131313131313131313131313131313131313131313131313131313131313131203131313131313131313131313131313131313131313131313131313131313132080706050403020120313131313131313131313131313131313131313131313131313131313131313344332211000474657374020000ff0000"
+          ]
+        }
+      ]
+    }
+  ]
+}

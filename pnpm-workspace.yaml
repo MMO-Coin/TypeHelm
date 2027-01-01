@@ -1,3 +1,7 @@
+packages:
+  - packages/history
+  - packages/observer
+
 # bufferutil / utf-8-validate are optional native speedups of `ws` (pulled in by @solana/kit's subscriptions);
 # TypeHelm does not need them, so their install scripts stay disabled.
 allowBuilds:

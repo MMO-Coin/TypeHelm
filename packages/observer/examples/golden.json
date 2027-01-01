@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "scope": {
+    "genesisHash": "11111111111111111111111111111111",
+    "programId": "11111111111111111111111111111112",
+    "commitment": "finalized",
+    "startSlot": "0",
+    "endSlotExclusive": "18446744073709551616",
+    "filterVersion": 1,
+    "orderingVersion": 1
+  },
+  "root": {
+    "schemaVersion": 1,
+    "algorithm": "sha256",
+    "treeId": "golden",
+    "contextHash": "fec93fe3b4cdd17f31cc4e2ac4219573738e5e9f5ef39cb7ca973b8252df0bb8",
+    "hash": "56ec8d1ac7c906c91997f8fb2b35c9fb1c892ba66dfe309489e500234e2cd2ef",
+    "leafCount": "1"
+  }
+}
