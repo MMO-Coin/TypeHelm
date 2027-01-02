@@ -27,7 +27,7 @@ import {
 } from "@typehelm/cli/execution";
 import { openSqliteKeeperStore } from "@typehelm/cli/execution/node";
 import { decodeTransaction } from "@typehelm/cli/transactions";
-import { adaptVersion, build, layout, pins, snapshot } from "./qualify-mmo.ts";
+import { adaptVersion, build, layout, candidateVersion, pins, snapshot } from "./qualify-mmo.ts";
 import { createMmoAdapter, type ShadowJob } from "./mmo-adapter.ts";
 import { shadowInstructions, compareShadow, digest, type ShadowRow } from "./mmo-shadow.ts";
 import { preparePublicApp, sdkRoot } from "./mmo-public.ts";
@@ -416,7 +416,7 @@ export async function withShadowBuilds<T>(
     }
     const before = build(a, baseline, pins.baseline, undefined, includeReference);
     for (const dir of [b, c]) preparePublicApp(dir, before);
-    const after = build(b, sdkRoot, pins.candidate, a, includeReference);
+    const after = build(b, sdkRoot, candidateVersion, a, includeReference);
     const names = new Map(Array.from(before, ([name, row]) => [row.idl.address, name]));
     assert.equal(names.size, includeReference ? 9 : 8);
     const layoutChanges: string[] = [];
@@ -445,7 +445,7 @@ async function qualify(source: string, baseline: string) {
       schema: 1,
       input,
       baseline: pins.baseline,
-      candidate: pins.candidate,
+      candidate: candidateVersion,
       programs,
       layoutChanges,
       version: 0,

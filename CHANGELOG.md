@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.61.0 - 2027-01-02
+
+- When a legacy Docker compiler maps TypeHelm imports, the CLI now generates the client from the resulting IDL with the installed TypeHelm generator. Native TypeSOL projects keep their original clients.
+- SQLite lease stores now wait up to five seconds for a writer by default. Set `busyTimeoutMs` to choose a shorter wait, including zero for immediate failure.
+
 - Added [MMO migration and recovery](docs/adoption-migration.md) examples for the transaction, execution, Node and wallet SDK entry points.
 - Added [local archive qualification](docs/adoption-qualification.md) for isolated instructions, reviewed operations, protected bundles, economic settlement and rollback.
 

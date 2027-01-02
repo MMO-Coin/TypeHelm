@@ -33,7 +33,7 @@ export async function benchmarkConcurrency(rounds = 50, workersCount = 2) {
   const dir = mkdtempSync(join(tmpdir(), "typehelm-workers-"));
   const path = join(dir, "lease.db");
   const workers: Worker[] = [];
-  const busyTimeoutMs = workersCount > 2 ? 5000 : 250;
+  const busyTimeoutMs = 5000;
   const signal = AbortSignal.timeout(120000);
   const receive = (worker: Worker) => once(worker, "message", { signal }).then(([value]) => value);
   try {

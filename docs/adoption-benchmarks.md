@@ -18,7 +18,7 @@ The original suite checks 16 journal states, three interrupted write patterns, s
 
 The expanded suite repeats the entire fault sequence with one additional change to the reviewed request. It changes the authority, generation, beneficiary, fee payer or fee ceiling. The journal must reject the changed intent before writing. The original record must remain readable and follow its original restart policy. This adds 51,840 schedules. The runner requires all 30 groups to pass and checks the original suite separately. These are deterministic storage and authorization tests. They do not send 62,208 transactions.
 
-The contention test starts independent Node workers with separate SQLite connections. In each of 20 rounds, exactly one worker may hold the lease until every contender has replied. The harness uses a 250 ms busy timeout with two workers and 5 seconds with 8, 16 or 32. The longer wait is local to the benchmark. Record lock timeouts separately from ownership conflicts.
+The contention test starts independent Node workers with separate SQLite connections. In each of 20 rounds, exactly one worker may hold the lease until every contender has replied. The harness gives each worker up to five seconds to acquire the SQLite write lock, including in the two-worker case. Record lock timeouts separately from ownership conflicts.
 
 ## Browser recovery
 

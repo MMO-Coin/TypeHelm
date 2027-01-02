@@ -21,7 +21,7 @@ On Linux or WSL, prepare a trusted, disposable copy of the MMO source with its l
 
 ```sh
 export MMO_COPY=/absolute/path/to/disposable/mmo
-node --input-type=module -e 'import {build} from "./scripts/qualify-mmo.ts"; build(process.env.MMO_COPY, process.cwd(), "0.60.0", undefined, true)'
+node --input-type=module -e 'import {build} from "./scripts/qualify-mmo.ts"; build(process.env.MMO_COPY, process.cwd(), "0.61.0", undefined, true)'
 node scripts/qualify-mmo-adoption.ts --mmo-root "$MMO_COPY"
 node scripts/qualify-mmo-rollback.ts --mmo-root "$MMO_COPY"
 ```

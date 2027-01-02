@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "compiler": "0.60.0",
-  "sdk": "0.60.0",
+  "compiler": "0.61.0",
+  "sdk": "0.61.0",
   "authorityGeneration": "9007199254740993",
   "programSources": "7da91e77cb4301e327bf3c3f33637d447a780c9bb45d7e02a99f5d9b27c10ba3",
   "layouts": {

@@ -8,6 +8,7 @@ for (const count of workers) {
     async () => {
       const rounds = process.env.TYPEHELM_ADOPTION_SWEEP === "1" ? 20 : 2;
       const result = await benchmarkConcurrency(rounds, count);
+      expect(result.busyTimeoutMs).toBe(5000);
       expect(result.contentions).toBe(rounds);
       expect(result.roundMs.samples).toBe(rounds);
     },

@@ -1,3 +1,5 @@
+import { Worker } from "node:worker_threads";
+import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import { describe, it, expect, vi } from "vitest";
 import { createOperationJournal } from "../../src/execution/deduplication.js";
@@ -86,6 +88,36 @@ describe("execution ownership", () => {
     time.mockReturnValue(2000);
     expect(db.acquire(operationId, "b")!.lease.generation).toBe(2);
   });
+  it("waits through a slow writer and samples the lease clock after the commit", async () => {
+    const { path, track } = leaseFile();
+    const store = track(await openSqliteLeaseStore(path, { create: true }));
+    const writer = new Worker(
+      `
+      const { parentPort, workerData } = require("node:worker_threads");
+      const db = new (require("node:sqlite").DatabaseSync)(workerData);
+      db.exec("BEGIN IMMEDIATE");
+      parentPort.postMessage("locked");
+      setTimeout(() => {
+        const beforeCommit = Date.now();
+        db.exec("COMMIT");
+        db.close();
+        parentPort.postMessage(beforeCommit);
+      }, 450);
+    `,
+      { eval: true, workerData: path },
+    );
+    try {
+      await once(writer, "message");
+      const released = once(writer, "message");
+      const owner = store.acquire(operationId, "contender", 1000)!;
+      expect(owner.lease.acquiredAt).toBeGreaterThanOrEqual((await released)[0]);
+      expect(owner.lease.generation).toBe(1);
+      owner.release();
+    } finally {
+      await writer.terminate();
+    }
+  });
+
   it("stops the heartbeat on database contention and never reuses a lost handle", async () => {
     const { open, track, path } = leaseFile();
     const db = await open(true);

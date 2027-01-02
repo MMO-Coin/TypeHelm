@@ -715,6 +715,9 @@ export function fee(a:u64):u64 {return mulDivCeil(a,35n,10000n);}`,
       expect(manifest.compilerPackage).toBe("@typehelm/cli");
       expect(manifest.typehelmImports).toBeUndefined();
     }
+    const client = readFileSync(path.join(dir, "target/counter.client.ts"), "utf8");
+    expect(client).toContain("clientTransactionOptions");
+    expect(client).toContain("maxSupportedTransactionVersion");
     expect(readFileSync(helper, "utf8")).toBe(text);
     expect(JSON.parse(readFileSync(path.join(dir, "target/counter.json"), "utf8")).metadata.description).toBe("Built with TypeHelm");
   });

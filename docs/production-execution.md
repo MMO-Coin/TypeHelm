@@ -91,7 +91,7 @@ The database keeps standalone execution rows and business operations in separate
 
 Each conditional write compares the entire previous value in one SQLite statement. A binding includes the checked journal row, so the reservation and attempt commit together. Pruning a bound row preserves its operation ID. On a lost write acknowledgement, reopen the store and look up the operation before proceeding. Recovery still requires the original inputs and the receipt and effect checks described above.
 
-The adapter uses write-ahead logging and full synchronous commits. Keep the database and its sidecar files together on local storage. Use SQLite-aware backups or close all connections before copying. The driver runs synchronously, including lock waits. `busyTimeoutMs` defaults to 250 and accepts integers from 0 through 5000. A lock timeout reports `JOURNAL_UNAVAILABLE`. An incompatible file or a damaged row reports `JOURNAL_CORRUPTED`. Neither error authorizes a resend.
+The adapter uses write-ahead logging and full synchronous commits. Keep the database and its sidecar files together on local storage. Use SQLite-aware backups or close all connections before copying. The driver runs synchronously, including lock waits. `busyTimeoutMs` accepts integers from 0 through 5000. Lease stores default to 5000 ms and journal stores default to 250 ms. Set it to zero to fail immediately on lock contention. A lock timeout reports `JOURNAL_UNAVAILABLE`. An incompatible file or a damaged row reports `JOURNAL_CORRUPTED`. Neither error authorizes a resend.
 
 Run `pnpm build` and then `pnpm test:execution-sqlite` with the local SBF toolchain. The tests reopen the archived rows, race two Node processes and interrupt proof execution after a signed packet lands.
 

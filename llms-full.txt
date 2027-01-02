@@ -52,7 +52,7 @@ cargo-build-sbf --install-only --force-tools-install --tools-version v1.52
 Create a counter project in a new directory.
 
 ```sh
-npm exec --yes --package=@typehelm/cli@0.60.0 -- typehelm init my-app --name counter
+npm exec --yes --package=@typehelm/cli@0.61.0 -- typehelm init my-app --name counter
 cd my-app
 npm install
 npx --no-install typehelm check
@@ -5310,7 +5310,7 @@ If your project already imports `typesol`, you can keep those imports and your e
 Replace the old compiler dependency with the npm alias below. Run the tests before committing the lockfile.
 
 ```sh
-npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.60.0
+npm install --save-dev --save-exact typesol@npm:@typehelm/cli@0.61.0
 npx --no-install typesol check
 npm test
 ```
@@ -5318,7 +5318,7 @@ npm test
 To switch to the new names, remove the old compiler dependency and follow these steps.
 
 1. Rename `typesol.json` to `typehelm.json`. Keep the programs and addresses unchanged. The CLI rejects a directory containing both files.
-2. Run `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.60.0` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
+2. Run `npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@0.61.0` or install the built checkout with `npm install -D typehelm@file:../TypeHelm`. Update any scripts and editor settings that refer to the old package.
 3. Change program imports to `"typehelm"` and test imports to `"typehelm/testing"`. Update the editor plugin to `"typehelm/ts-plugin"` if you use it.
 4. Run `npx --no-install typehelm check`, `npx --no-install typehelm build` and your project tests. Compare the binary and IDL to the versions you saved.
 
@@ -7372,7 +7372,7 @@ The database keeps standalone execution rows and business operations in separate
 
 Each conditional write compares the entire previous value in one SQLite statement. A binding includes the checked journal row, so the reservation and attempt commit together. Pruning a bound row preserves its operation ID. On a lost write acknowledgement, reopen the store and look up the operation before proceeding. Recovery still requires the original inputs and the receipt and effect checks described above.
 
-The adapter uses write-ahead logging and full synchronous commits. Keep the database and its sidecar files together on local storage. Use SQLite-aware backups or close all connections before copying. The driver runs synchronously, including lock waits. `busyTimeoutMs` defaults to 250 and accepts integers from 0 through 5000. A lock timeout reports `JOURNAL_UNAVAILABLE`. An incompatible file or a damaged row reports `JOURNAL_CORRUPTED`. Neither error authorizes a resend.
+The adapter uses write-ahead logging and full synchronous commits. Keep the database and its sidecar files together on local storage. Use SQLite-aware backups or close all connections before copying. The driver runs synchronously, including lock waits. `busyTimeoutMs` accepts integers from 0 through 5000. Lease stores default to 5000 ms and journal stores default to 250 ms. Set it to zero to fail immediately on lock contention. A lock timeout reports `JOURNAL_UNAVAILABLE`. An incompatible file or a damaged row reports `JOURNAL_CORRUPTED`. Neither error authorizes a resend.
 
 Run `pnpm build` and then `pnpm test:execution-sqlite` with the local SBF toolchain. The tests reopen the archived rows, race two Node processes and interrupt proof execution after a signed packet lands.
 
@@ -8142,7 +8142,7 @@ The original suite checks 16 journal states, three interrupted write patterns, s
 
 The expanded suite repeats the entire fault sequence with one additional change to the reviewed request. It changes the authority, generation, beneficiary, fee payer or fee ceiling. The journal must reject the changed intent before writing. The original record must remain readable and follow its original restart policy. This adds 51,840 schedules. The runner requires all 30 groups to pass and checks the original suite separately. These are deterministic storage and authorization tests. They do not send 62,208 transactions.
 
-The contention test starts independent Node workers with separate SQLite connections. In each of 20 rounds, exactly one worker may hold the lease until every contender has replied. The harness uses a 250 ms busy timeout with two workers and 5 seconds with 8, 16 or 32. The longer wait is local to the benchmark. Record lock timeouts separately from ownership conflicts.
+The contention test starts independent Node workers with separate SQLite connections. In each of 20 rounds, exactly one worker may hold the lease until every contender has replied. The harness gives each worker up to five seconds to acquire the SQLite write lock, including in the two-worker case. Record lock timeouts separately from ownership conflicts.
 
 ## Browser recovery
 
@@ -8908,7 +8908,7 @@ On Linux or WSL, prepare a trusted, disposable copy of the MMO source with its l
 
 ```sh
 export MMO_COPY=/absolute/path/to/disposable/mmo
-node --input-type=module -e 'import {build} from "./scripts/qualify-mmo.ts"; build(process.env.MMO_COPY, process.cwd(), "0.60.0", undefined, true)'
+node --input-type=module -e 'import {build} from "./scripts/qualify-mmo.ts"; build(process.env.MMO_COPY, process.cwd(), "0.61.0", undefined, true)'
 node scripts/qualify-mmo-adoption.ts --mmo-root "$MMO_COPY"
 node scripts/qualify-mmo-rollback.ts --mmo-root "$MMO_COPY"
 ```
@@ -9442,7 +9442,7 @@ tests with `Map.groupBy is not a function`; install a current Node.js (https://n
 ### The TypeHelm command is missing
 
 In a generated project, run `npm install` and then `npx --no-install typehelm --help`.
-Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.60.0`.
+Check the `typehelm` dependency in `package.json`. npm starters use an alias such as `npm:@typehelm/cli@0.61.0`.
 For a local build, check that the `file:` dependency points at your built TypeHelm checkout.
 From the checkout itself, run `node dist/bin.js --help`.
 
@@ -10254,7 +10254,7 @@ For a candidate, run the [full local preflight](../CONTRIBUTING.md#preparing-a-t
 We compare generated C, IDLs and SBF for the TypeSOL 0.51.0 regression set and check the current golden builds.
 Any difference needs an explanation and a reviewed reference update. Keep release tags immutable.
 The host measurements below come from TypeSOL. The verification summary identifies the platform tested for each MMO candidate.
-The 0.60.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
+The 0.61.0 CLI uses the stable npm channel. The compiler and runtime still need an independent
 security audit. Treat programs that handle funds as experimental and review them separately.
 
 | 0.57 development environment | Coverage |

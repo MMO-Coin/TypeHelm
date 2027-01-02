@@ -28,6 +28,11 @@ describe("P3.16 adoption baseline", () => {
     delete declarations["./execution/wallet"].WalletExecutionOptions;
     expect(() => checkSurface("declarations", declarations)).toThrow("WalletExecutionOptions");
   }, 30000);
+  it("keeps the original archive immutable while checking the active release", () => {
+    expect(checkAdoptionFiles().package.version).toBe("0.60.0");
+    expect(() => checkAdoptionPackage({ ...pkg, version: "0.60.0" })).toThrow("Changed package field: version");
+    checkAdoptionPackage(pkg);
+  });
   it("rejects route redirects, new private routes and dependency drift", () => {
     for (const key of ["./execution", "./execution/node", "./execution/wallet", "./execution/*"]) {
       expect(() => checkAdoptionPackage({ ...pkg, exports: { ...pkg.exports, [key]: pkg.exports["./client"] } })).toThrow("package routes");

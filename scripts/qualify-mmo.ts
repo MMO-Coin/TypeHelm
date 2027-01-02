@@ -13,6 +13,8 @@ const linked = new Set(["core", "launch", "vault", "match"]);
 const output = (name: string) => ".scratch/" + (name === "amm" ? "sbf" : name);
 const digest = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
+// The layout baseline records the compiler that produced it. Each rehearsal pins its own candidate.
+export const candidateVersion: string = read(join(root, "test/fixtures/adoption/migration-scenarios.json")).compiler;
 export const pins = read(join(root, "test/fixtures/execution/mmo-layouts.json"));
 
 interface Idl {
@@ -61,7 +63,7 @@ export function adaptVersion(file: string, code: string) {
   const pattern = /assert\.equal\((?:manifest\.compiler|build\.compiler|read\(resolve\(root, 'package.json'\)\)\.version), '0\.55\.0'\)/g;
   const matches = code.match(pattern);
   assert.equal(matches?.length, file === "lite.mjs" ? 2 : 3, "Review MMO compiler guards in " + file);
-  return code.replace(pattern, (s) => s.replace("0.55.0", "0.60.0"));
+  return code.replace(pattern, (s) => s.replace("0.55.0", candidateVersion));
 }
 
 function run(cwd: string, compiler: string, args: string[], scratch?: string) {
@@ -233,7 +235,7 @@ export function qualify(mmoRoot: string, baselineRoot: string) {
       writeFileSync(path, adaptVersion(file, readFileSync(path, "utf8")));
     }
     const a = build(before, baseline, pins.baseline);
-    const b = build(after, root, pins.candidate, before);
+    const b = build(after, root, candidateVersion, before);
     const names = new Map(Array.from(a, ([name, { idl }]) => [idl.address, name]));
     assert.equal(names.size, programs.length);
     const artifacts: Record<string, { binary: string; idl: string }> = {};
@@ -251,7 +253,7 @@ export function qualify(mmoRoot: string, baselineRoot: string) {
     const candidate = replay(after, root);
     assert.deepEqual(candidate.tests, reference.tests, "Offline workload list changed");
     assert.deepEqual(candidate.traces, reference.traces, "Integer or error traces changed");
-    return { input, baseline: pins.baseline, candidate: pins.candidate, artifacts, offlineTests: reference.tests.length, traces: reference.traces };
+    return { input, baseline: pins.baseline, candidate: candidateVersion, artifacts, offlineTests: reference.tests.length, traces: reference.traces };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

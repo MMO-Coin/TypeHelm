@@ -48,7 +48,12 @@ export function checkArchive(bytes: Uint8Array) {
 }
 
 export function checkAdoptionPackage(pkg: Record<string, unknown>) {
-  for (const [key, value] of Object.entries(baseline.package)) assert.deepEqual(pkg[key], value, "Changed package field: " + key);
+  const { version: archiveVersion, ...contract } = baseline.package;
+  assert.equal(archiveVersion, "0.60.0");
+  const candidate = fixture<{ sdk: string; compiler: string }>("migration-scenarios");
+  assert.equal(candidate.sdk, candidate.compiler);
+  assert.equal(pkg.version, candidate.sdk, "Changed package field: version");
+  for (const [key, value] of Object.entries(contract)) assert.deepEqual(pkg[key], value, "Changed package field: " + key);
   assert.equal(Object.keys(api.entries).length, baseline.archive.entries);
   assert.deepEqual(pkg.exports, api.entries, "Changed P3.16 package routes");
   for (const target of Object.values(api.entries)) {

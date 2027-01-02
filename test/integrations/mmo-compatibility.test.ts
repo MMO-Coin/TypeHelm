@@ -124,7 +124,7 @@ describe("MMO compatibility gate", () => {
     const second = "assert.equal(read(resolve(root, 'package.json')).version, '0.55.0')";
     const other = "assert.equal(result, '0.55.0')";
     expect(adaptVersion("lite.mjs", [first, second, other].join("\n"))).toBe(
-      [first.replace("0.55.0", "0.60.0"), second.replace("0.55.0", "0.60.0"), other].join("\n"),
+      [first.replace("0.55.0", "0.61.0"), second.replace("0.55.0", "0.61.0"), other].join("\n"),
     );
     expect(() => adaptVersion("lite.mjs", first)).toThrow(/guards/);
   });

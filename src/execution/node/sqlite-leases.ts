@@ -25,7 +25,9 @@ function increment(n: number, delta = 1) {
  * No clock or ownership token supplied by the worker is used for admission. */
 export async function openSqliteLeaseStore(path: string, options: SqliteExecutionOptions & { upgrade?: boolean } = {}): Promise<ExecutionLeaseStore> {
   if ((options.upgrade !== undefined && typeof options.upgrade !== "boolean") || (options.upgrade && options.create)) unavailable();
-  const db = database(path, options, options.upgrade ? "upgrade" : "lease");
+  // FULL WAL commits can hold the writer lock past the journal's short timeout.
+  // Wait only inside SQLite, before reading the generation and sampling the clock.
+  const db = database(path, { ...options, busyTimeoutMs: options.busyTimeoutMs ?? 5000 }, options.upgrade ? "upgrade" : "lease");
   let closed = false;
 
   // Take the lock before sampling time. A worker waiting on another writer

@@ -63,6 +63,18 @@ describe("release check", () => {
     }
   });
 
+  it("keeps the candidate version in sync with the CLI lock, Docker and MMO rehearsal", () => {
+    const json = (file: string) => JSON.parse(readFileSync(path.join(ROOT, file), "utf8"));
+    const { version } = json("package.json");
+    expect(version).not.toBe("0.60.0");
+    for (const lock of [json("docker/typehelm.lock.json"), json("docker/deps/typehelm/" + version + ".lock.json")]) {
+      expect(lock.version).toBe(version);
+      expect(lock.packages[""].version).toBe(version);
+    }
+    expect(json("test/fixtures/adoption/migration-scenarios.json")).toMatchObject({ sdk: version, compiler: version });
+    expect(readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8").match(/^## (\d+\.\d+\.\d+\S*) /m)?.[1]).toBe(version);
+  });
+
   it("prepares the candidate without confusing it with a TypeSOL release", () => {
     const text = readFileSync(path.join(ROOT, "package.json"), "utf8");
     const pkg = JSON.parse(text);

@@ -16,7 +16,12 @@ function suspendHeartbeat(now: number) {
   vi.useFakeTimers({ now, toFake: ["Date", "setInterval", "clearInterval"] });
 }
 
-it.each([0, 1] as const)("reconciles a lost v%i acknowledgement under a new owner without approving or sending again", async (version) => {
+it.each([
+  [0, false],
+  [1, false],
+  [0, true],
+  [1, true],
+] as const)("reconciles a lost v%i acknowledgement without repeat approval or send (ack lost before takeover=%s)", async (version, lostBeforeTakeover) => {
   const { open } = leaseFile();
   const a = await open(true),
     b = await open();
@@ -24,18 +29,24 @@ it.each([0, 1] as const)("reconciles a lost v%i acknowledgement under a new owne
   suspendHeartbeat(100);
   const owner = (await reserve(a, refund, [other], "wallet", policy))!;
   const send = methods.sendTransaction.getMockImplementation()!;
-  const takeover: { owner?: Awaited<ReturnType<typeof reserve>> } = {};
+  // A transport deadline may settle the old owner's call before the keeper's
+  // asynchronous journal lookup finishes. Observe both completions independently.
+  let takeover: ReturnType<typeof reserve> | undefined;
+  const acquire = () => reserve(b, refund, [other], "keeper", policy);
   methods.sendTransaction.mockImplementation((wire) => ({
     send: async () => {
       const signature = await send(wire).send();
       vi.setSystemTime(200);
-      takeover.owner = await reserve(b, refund, [other], "keeper", policy);
+      if (lostBeforeTakeover) throw new Error("Acknowledgement lost after acceptance");
+      takeover = acquire();
+      await takeover;
       return signature;
     },
   }));
   await expect(executeReservedTransaction(owner, options, approve)).rejects.toMatchObject(lost);
   expect(owner.signal.aborted).toBe(true);
-  const worker = takeover.owner;
+  expect(methods.sendTransaction).toHaveBeenCalledOnce();
+  const worker = await (lostBeforeTakeover ? acquire() : takeover);
   if (!worker) throw Error("Expected the keeper to take over the expired group");
   expect(worker.action).toBe("reconcile");
   control.hide = true;

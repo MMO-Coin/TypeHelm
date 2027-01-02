@@ -36,7 +36,7 @@ import { estimateTransactionSize, decodeTransaction, withInstructionPolicy } fro
 import { sdkRoot } from "./mmo-public.ts";
 import { createMmoAdapter, type ShadowJob } from "./mmo-adapter.ts";
 import { pattern, selected, checkMatrix } from "./mmo-workloads.ts";
-import { replay, pins } from "./qualify-mmo.ts";
+import { candidateVersion, replay, pins } from "./qualify-mmo.ts";
 import { privateInputs, withShadowBuilds } from "./qualify-mmo-execution.ts";
 
 const genesisHash = "11111111111111111111111111111111";
@@ -498,7 +498,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         programs,
         layoutChanges,
         baseline: pins.baseline,
-        candidate: pins.candidate,
+        candidate: candidateVersion,
         tests: reference.tests.length,
         ammVectors: rows + codeRange,
         expectedErrors: codeRange,

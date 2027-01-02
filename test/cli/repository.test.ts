@@ -23,7 +23,7 @@ describe("repository records", () => {
     expect(r.status).toBe(0);
     // Every component row that names files has a count, and the counts are the files' line counts.
     const docs = auditDocs();
-    expect(docs["docs/audit.md"]).toBe(read("docs/audit.md"));
+    for (const [file, generated] of Object.entries(docs)) expect(read(file), file).toBe(generated);
     const runtime = read("runtime/typesol_rt.h").split("\n").length - 1;
     expect(read("docs/audit.md")).toContain(`| \`runtime/typesol_rt.h\` | ${runtime.toLocaleString("en-US")} |`);
     for (const row of read("docs/audit.md").match(/^\| [12] \|.*$/gm) ?? []) expect(row.split(" | ")[3], row).toMatch(/^[\d,]+$/);

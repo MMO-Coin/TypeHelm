@@ -1,3 +1,4 @@
+import { writeClient } from "./clientgen.js";
 import { setting, settingName } from "../environment.js";
 // Native builds use this package's compiler. Historical builds use the recorded upstream TypeSOL release.
 // Both images are built locally from pinned inputs. Only the base images are pulled.
@@ -630,6 +631,12 @@ export function containerBuild(image: BuildImage, root: string, jobs: ContainerJ
     if (image.identity.typehelm && manifest.sbpf !== job.sbpf) throw new DockerError("The container returned a different SBPF target.");
     if (image.identity.typehelm && (manifest.compilerPackage !== "@typehelm/cli" || manifest.compiler !== image.identity.typehelm.version))
       throw new DockerError("The build manifest does not match the TypeHelm compiler in this image.");
+    // The pinned upstream compiler predates the TypeHelm transaction runtime.
+    // Only mapped TypeHelm sources need a current client. Keep native TypeSOL output intact.
+    if (image.identity.typesol && manifest.typehelmImports) {
+      const idl = JSON.parse(readFileSync(path.join(job.outDir, b.name + ".json"), "utf8"));
+      writeClient(idl, path.join(job.outDir, b.name + ".client.ts"));
+    }
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
     return { name: b.name, soPath: path.join(job.outDir, `${b.name}.so`), manifestPath, manifest };
   });

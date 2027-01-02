@@ -51,7 +51,7 @@ export function checkInstallation(root?: string) {
   const pkg = JSON.parse(readFileSync(join(sdkRoot, "package.json"), "utf8"));
   assert.equal(pkg.name, "@typehelm/cli");
   assert.equal(pkg.version, scenarios.sdk);
-  assert.equal(scenarios.compiler, pins.candidate);
+  assert.equal(scenarios.compiler, pkg.version);
   const hashes = [
     pkg.version,
     ...["package.json", pkg.bin.typehelm, "dist/execution.js", "dist/execution/node.js", "dist/transactions.js"].map((f) => fingerprint(join(sdkRoot, f))),

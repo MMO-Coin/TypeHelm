@@ -11,7 +11,7 @@ and expected outcomes. Application authors remain responsible for reviewing thei
 
 ## Scope
 
-In order of priority. Line counts at 0.54.0 (December 2026).
+In order of priority. Line counts at 0.61.0 (January 2027).
 
 | Priority | Component | Files | Lines | Why |
 | --- | --- | --- | ---: | --- |
@@ -19,7 +19,7 @@ In order of priority. Line counts at 0.54.0 (December 2026).
 | 1 | Compiler builtins | `runtime/typesol_builtins.c` | 531 | On the C path since 0.45.0, the functions clang calls for 128-bit multiplication, division and shifts and signed 64-bit division (`__multi3`, `__udivti3`, `__divti3`, `__divdi3`, …), in place of platform-tools' compiler-builtins |
 | 1 | Instruction prologue and constraints | `src/compiler/emit/function.ts` | 956 | Which checks each account parameter gets, and their order |
 | 1 | Account data, Vecs and assignment | `src/compiler/emit/alias.ts`, `storage.ts`, `statements.ts`, `base.ts` | 4,504 | Reads and writes of account data, growable Vec layout and resizing, references and aliasing, closure and helper expansion |
-| 1 | Calls and CPIs | `src/compiler/emit/calls.ts`, `cpi-core.ts`, `cpi.ts`, `create.ts`, `token.ts` | 5,916 | Built-ins, remaining accounts, `invoke` / `invokeInstruction` and their account flags, signer seeds, token CPIs, account creation |
+| 1 | Calls and CPIs | `src/compiler/emit/calls.ts`, `cpi-core.ts`, `cpi.ts`, `create.ts`, `token.ts` | 5,926 | Built-ins, remaining accounts, `invoke` / `invokeInstruction` and their account flags, signer seeds, token CPIs, account creation |
 | 1 | Raw views and the red-black tree | `src/compiler/emit/views.ts`, `rbtree.ts` | 655 | Accounts read without a discriminator at run-time offsets (`loadRaw`, `loadRawAt`, `rawArrayAt`, `BigVec`), their bounds, and the red-black tree's node indexes (`rbTreeAt`) |
 | 1 | Metaplex CPIs | `src/compiler/emit/metaplex.ts` | 1,465 | Token Metadata, Core and Bubblegum instruction layouts and their account lists |
 | 1 | Expressions | `src/compiler/emit/expressions.ts`, `math.ts`, `shared.ts`, `borsh.ts` | 2,540 | Checked arithmetic, v3 range proofs and fixed-point rounding, casts, Borsh encoding of arguments and `@layout borsh` accounts |
@@ -29,10 +29,10 @@ In order of priority. Line counts at 0.54.0 (December 2026).
 | 1 | Direct fixed-point arithmetic | `src/compiler/sbpf/ratio.ts`, `power.ts` | 788 | High-word carries, bounded ratios, quotient correction, decimal scaling, power loops, rounding and division errors |
 | 1 | Direct register promotion | `src/compiler/sbpf/promote.ts`, `operations.ts` | 740 | Check live registers at branches and calls, and keep addressable buffers in memory |
 | 2 | Front end | `src/compiler/analyze.ts`, `model.ts` | 3,793 | What the language accepts; constraints and account types as parsed from the source |
-| 2 | Interface | `src/compiler/idl.ts`, `src/tools/clientgen.ts` | 2,463 | The IDL and the generated client must describe the program exactly (a mismatch can make clients sign the wrong thing) |
+| 2 | Interface | `src/compiler/idl.ts`, `src/tools/clientgen.ts` | 2,514 | The IDL and the generated client must describe the program exactly (a mismatch can make clients sign the wrong thing) |
 | 3 | Build and tooling | `src/compiler/toolchain.ts`, `src/compiler/stack.ts`, `src/cli.ts`, `src/workspace.ts`, `src/tools/` | | Build flags, the stack limits and the layout of a program that does not fit them, deploy and verification commands |
 
-The language surface is `lib/typesol.d.ts` (2,693 lines): every type and built-in a program can use, with its
+The language surface is `lib/typesol.d.ts` (2,703 lines): every type and built-in a program can use, with its
 documented behavior. [docs/language.md](language.md) is the reference; [docs/architecture.md](architecture.md) maps
 the code, [docs/runtime.md](runtime.md) the runtime's conventions.
 
