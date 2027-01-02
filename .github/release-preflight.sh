@@ -65,6 +65,7 @@ import {readFileSync} from 'node:fs';
 import {fixtureSources} from '../automation/.github/release-reports.mjs';
 process.stdout.write(fixtureSources(readFileSync('test/programs/SOURCES.md','utf8')));
 NODE
+  node ../automation/.github/release-fixture.mjs "$stage/test/programs/meteora_damm_v1.so"
   fetch_script="$stage/scripts/fetch-programs.sh"
 fi
 for attempt in 1 2 3; do

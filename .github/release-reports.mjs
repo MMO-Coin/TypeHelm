@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {lstatSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gzipSync, gunzipSync} from 'node:zlib';
+import {originalV1} from './release-fixture.mjs';
 
 export const reportNames = ['verification.json', 'manifest.json', 'binary-diff.txt'];
 const sizeLimit = 256 * 1024;
@@ -15,9 +16,8 @@ const fixture = /^[a-zA-Z0-9_./-]+$/;
 // Mainnet ELF dumps verified on 2027-01-02. These fetched test programs
 // changed after the sources in the npm release were recorded.
 export const damm = [
-  {file:'meteora_damm_v1.so', id:'Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB', slot:485053726,
-   old:'ea4e658199aba1f7d02d9db0e8ade226f99e618f96ffd66f4b7901dbafb97f58',
-   hash:'14f791cb90dfe1d1328fe645a8f0c2edd38abb70d2570635eadf1f0d0fc80ac0'},
+  {file:'meteora_damm_v1.so', id:'Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB', slot:468782174,
+   old:originalV1, hash:originalV1},
   {file:'meteora_damm_v2.so', id:'cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG', slot:484841442,
    old:'ca7a32627e284798de74eab2c8c3fe5c904c02b282f93a3314d5ad5bc92e5a67',
    hash:'d4fc8fcaab6d71d1515be7350324d5b767ccc3a68d16fd272809503b79e3c72f'}
@@ -191,6 +191,10 @@ export function releaseFiles(bytes, reports, version, commit, digest, markdown, 
     ...reportNames.map((key, i) => [key, reports[i]])
   ]);
   const body = [
+    ...(updated ? ['> [!WARNING]\n> **Meteora DAMM v1 compatibility**\n' +
+      '> The migration tests passed with the original DAMM v1 program from slot ' + damm[0].slot + '. ' +
+      'When we tested TypeHelm 0.61.0 with the newer mainnet program from slot 485053726, [six migration tests failed](https://github.com/MMO-Coin/TypeHelm/actions/runs/53286525257/job/165021194784) with error 6066. ' +
+      'Check your migration against the deployed program before using it on mainnet.'] : []),
     changes,
     '## Installation',
     '    npm install --save-dev --save-exact typehelm@npm:@typehelm/cli@' + version + '\n    npx --no-install typehelm --version',

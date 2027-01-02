@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {check, newer, publish, source, verifyArchive} from './npm-release.mjs';
 import {changelog, damm, fixtureSources, packReports, validateReports} from './release-reports.mjs';
+import {addWrites, verifiedProgram} from './release-fixture.mjs';
 
 const version = JSON.parse(readFileSync('package.json')).version;
 const commit = 'a'.repeat(40);
@@ -84,6 +85,24 @@ test('reject stale, damaged, incomplete and failed reports', () => {
   assert.throws(() => check([summary, manifest]));
   assert.throws(() => check([summary, manifest, Buffer.from('different')]));
   assert.throws(() => check([summary, Buffer.from('{}'), diff]));
+});
+
+test('original fixture rejects missing, conflicting, corrupt or unrelated writes', () => {
+  const accounts = ['FW5EXDLKNafCAqpThFxDwyjdKNeKxZsopBmm4VURjRDL','BPFLoaderUpgradeab1e11111111111111111111111'];
+  // Synthetic loader instruction with a three-byte payload at offset zero.
+  const ix = {programIdIndex:1,accounts:[0],data:'BcrMA6SqZZvyxjJG51nugiKbU'};
+  const tx = {meta:{err:null},transaction:{message:{accountKeys:accounts,instructions:[ix]}}};
+  const writes = new Map();
+  addWrites(writes,[{...tx,meta:{err:'failed'}},
+    {...tx,transaction:{message:{accountKeys:['other',accounts[1]],instructions:[ix]}}}]);
+  assert.equal(writes.size,0);
+  addWrites(writes,[tx,tx]);
+  assert.deepEqual(writes.get(0),Buffer.from('abcdef','hex'));
+  assert.throws(()=>verifiedProgram(writes),/differs/);
+  writes.set(8,Buffer.from('a'));
+  assert.throws(()=>verifiedProgram(writes),/Missing/);
+  writes.set(0,Buffer.from('bad'));
+  assert.throws(()=>addWrites(writes,[tx]));
 });
 
 test('pin only the two reviewed mainnet fixtures and require both in the manifest', () => {
@@ -168,7 +187,9 @@ for (const tagged of [false,true]) test('mock release with pre-existing tag: '+t
       draft = {...JSON.parse(options.body), id: 12, assets: [], author: {login: 'github-actions[bot]'}};
       assert.equal(draft.target_commitish,commit);
       assert.ok(draft.draft);
-      assert.ok(draft.body.includes('485053726 and 484841442'));
+      assert.ok(draft.body.includes('468782174 and 484841442'));
+      assert.ok(draft.body.startsWith('> [!WARNING]'));
+      assert.match(draft.body,/485053726.*six migration tests failed.*6066/);
       assert.ok(draft.body.includes('## '+version+' - ') && draft.body.includes('All 6 tests passed'));
       return json(draft);
     }

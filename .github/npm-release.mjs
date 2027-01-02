@@ -142,7 +142,7 @@ export function source(version = env.VERSION, commit = env.COMMIT, head = env.GI
   git('merge-base','--is-ancestor',commit,head);
   const allowed = new Set(['releases/typehelm/'+version+'.json','.github/npm-release.mjs',
     '.github/npm-release.test.mjs','.github/workflows/npm-release.yml','.github/release-preflight.sh',
-    '.github/release-reports.mjs']);
+    '.github/release-reports.mjs','.github/release-fixture.mjs']);
   for (const file of git('diff','--no-renames','--name-only','-z',commit,head,'--').split('\0').filter(Boolean))
     assert.ok(allowed.has(file),'Unexpected change since release tag: '+file);
 }
