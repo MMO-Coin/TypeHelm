@@ -1,6 +1,7 @@
 // Only the publish job receives a write token. It never installs dependencies,
 // executes the candidate, or extracts the archive downloaded from npm.
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {appendFileSync, readFileSync, readdirSync} from 'node:fs';
 import {fromDirectory, packReports, releaseFiles, unpackReports} from './release-reports.mjs';
@@ -119,11 +120,31 @@ export async function check() {
     output('historical', 'true');
   } else {
     checkSource(version, '.');
+    const ref = await github('/git/ref/tags/' + tag, 'GET', undefined, true);
+    if (ref) commit = (await github('/commits/' + tag)).sha;
   }
   assert.match(commit, sha);
   output('version', version);
   output('commit', commit);
   console.log('Checking ' + tag + ' at ' + commit);
+}
+
+// The post-publish record lives in releases/, which npm packs. Rebuild the
+// tagged tree before that record was added. Only allow known metadata drift.
+export function source(version = env.VERSION, commit = env.COMMIT, head = env.GITHUB_SHA, dir = 'candidate') {
+  assert.match(version, stable);
+  assert.match(commit, sha);
+  assert.match(head, sha);
+  const git = (...args) => execFileSync('git', args, {cwd:dir,encoding:'utf8'});
+  assert.equal(git('rev-parse','HEAD').trim(),commit);
+  if (head === commit) return;
+  assert.equal(git('rev-parse','refs/tags/v'+version+'^{commit}').trim(),commit);
+  git('merge-base','--is-ancestor',commit,head);
+  const allowed = new Set(['releases/typehelm/'+version+'.json','.github/npm-release.mjs',
+    '.github/npm-release.test.mjs','.github/workflows/npm-release.yml','.github/release-preflight.sh',
+    '.github/release-reports.mjs']);
+  for (const file of git('diff','--no-renames','--name-only','-z',commit,head,'--').split('\0').filter(Boolean))
+    assert.ok(allowed.has(file),'Unexpected change since release tag: '+file);
 }
 
 async function compare() {
@@ -167,14 +188,15 @@ async function assemble() {
 }
 
 async function guard(version, commit) {
-  assert.equal((await github('/git/ref/heads/main')).object.sha, commit, 'main advanced');
+  assert.equal((await github('/git/ref/heads/main')).object.sha, env.GITHUB_SHA, 'main advanced');
   assert.ok(newer(version, (await github('/releases/latest')).tag_name), 'Already released or rolled back');
   const ref = await github('/git/ref/tags/v' + version, 'GET', undefined, true);
   if (ref) assert.equal((await github('/commits/v' + version)).sha, commit, 'Tag points elsewhere');
+  else assert.equal(commit,env.GITHUB_SHA,'Verified tag disappeared');
 }
 
 export async function publish() {
-  const {VERSION: v, GITHUB_SHA: commit, DIGEST: digest} = env;
+  const {VERSION: v, COMMIT: commit, DIGEST: digest} = env;
   assert.equal(env.GITHUB_REPOSITORY, repo);
   assert.equal(env.GITHUB_REF, 'refs/heads/main');
   assert.match(commit, sha);
@@ -220,6 +242,6 @@ export async function publish() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const command = process.argv[2];
-  assert.ok(['check', 'compare', 'assemble', 'publish'].includes(command));
-  await ({check, compare, assemble, publish})[command]();
+  assert.ok(['check', 'source', 'compare', 'assemble', 'publish'].includes(command));
+  await ({check, source, compare, assemble, publish})[command]();
 }

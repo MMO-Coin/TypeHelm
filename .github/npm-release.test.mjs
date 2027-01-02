@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {check, newer, publish, verifyArchive} from './npm-release.mjs';
+import {readFileSync, mkdtempSync, rmSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {check, newer, publish, source, verifyArchive} from './npm-release.mjs';
 import {changelog, packReports, validateReports} from './release-reports.mjs';
 
 const version = JSON.parse(readFileSync('package.json')).version;
@@ -90,12 +93,45 @@ test('select one changelog section and pin relative links', () => {
   assert.throws(() => changelog(notes+'\n'+notes,'1.2.3'));
 });
 
-test('dry run with simulated GitHub and npm servers', async t => {
+test('accept a tagged ancestor with only the new release record and automation edits', t => {
+  const dir = mkdtempSync(join(tmpdir(),'release-source-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const git = (...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',input:''}).trim();
+  git('init','-q');
+  const tree=git('mktree');
+  const commitTree=(tree,...args)=>git('-c','user.name=Test','-c','user.email=test@example.invalid',
+    '-c','commit.gpgsign=false','commit-tree',tree,...args,'-m','fixture');
+  const tag=commitTree(tree);
+  git('update-ref','HEAD',tag);
+  git('update-ref','refs/tags/v'+version,tag);
+  source(version,tag,tag,dir);
+  const blob=git('hash-object','-w','--stdin');
+  function add(file) {
+    git('update-index','--add','--cacheinfo','100644',blob,file);
+    return git('write-tree');
+  }
+  add('.github/npm-release.mjs');
+  const metadata=add('releases/typehelm/'+version+'.json');
+  const head=commitTree(metadata,'-p',tag);
+  source(version,tag,head,dir);
+  assert.throws(()=>source(version,tag,commitTree(metadata),dir));
+  assert.throws(()=>source(version,tag,commitTree(add('src/index.ts'),'-p',tag),dir),/Unexpected change/);
+  git('update-ref','refs/tags/v'+version,head);
+  assert.throws(()=>source(version,tag,head,dir));
+});
+
+for (const tagged of [false,true]) test('mock release with pre-existing tag: '+tagged, async t => {
   t.mock.method(console, 'log', () => {});
   const env = {...process.env};
-  t.after(() => { process.env = env; });
+  const dir = mkdtempSync(join(tmpdir(),'release-check-'));
+  t.after(() => {
+    rmSync(dir,{recursive:true,force:true});
+    for (const key of Object.keys(process.env)) if (!(key in env)) delete process.env[key];
+    Object.assign(process.env,env);
+  });
+  const head=tagged?'c'.repeat(40):commit;
   Object.assign(process.env, {GH_TOKEN: 'test', GITHUB_REPOSITORY: 'MMO-Coin/TypeHelm',
-    GITHUB_REF: 'refs/heads/main', GITHUB_SHA: commit, VERSION: version, DIGEST: digest(tgz), REPORTS:packReports(fixture())});
+    GITHUB_REF: 'refs/heads/main', GITHUB_SHA: head, COMMIT:commit, VERSION: version, DIGEST: digest(tgz), REPORTS:packReports(fixture())});
   let tag = null, draft, uploads = 0, published = false, interrupted = true;
   const json = obj => Response.json(obj);
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -106,7 +142,7 @@ test('dry run with simulated GitHub and npm servers', async t => {
     }
     assert.equal(options.headers.Authorization, 'Bearer test');
     const path = pathname.replace('/repos/MMO-Coin/TypeHelm', '');
-    if (path === '/git/ref/heads/main') return json({object: {sha: commit}});
+    if (path === '/git/ref/heads/main') return json({object: {sha: head}});
     if (path === '/releases/latest') return json({tag_name: 'v0.0.0'});
     if (path.startsWith('/git/ref/tags/')) return tag ? json({}) : new Response('', {status: 404});
     if (path.startsWith('/commits/')) return json({sha: tag});
@@ -114,6 +150,7 @@ test('dry run with simulated GitHub and npm servers', async t => {
     if (path === '/releases' && options.method === 'POST') {
       assert.ok(!draft);
       draft = {...JSON.parse(options.body), id: 12, assets: [], author: {login: 'github-actions[bot]'}};
+      assert.equal(draft.target_commitish,commit);
       assert.ok(draft.draft);
       assert.ok(draft.body.includes('## '+version+' - ') && draft.body.includes('All 6 tests passed'));
       return json(draft);
@@ -137,10 +174,19 @@ test('dry run with simulated GitHub and npm servers', async t => {
     }
     throw Error('Unexpected request ' + path);
   });
+  process.env.GITHUB_OUTPUT = join(dir,'probe');
+  process.env.FRESH_VERSION = '';
+  tag = tagged ? commit : null;
+  await check();
+  assert.equal(readFileSync(process.env.GITHUB_OUTPUT,'utf8'),'version='+version+'\ncommit='+commit+'\n');
   tag = 'b'.repeat(40);
   await assert.rejects(publish, /Tag points elsewhere/);
   assert.equal(draft, undefined);
   tag = null;
+  if (tagged) {
+    await assert.rejects(publish,/Verified tag disappeared/);
+    tag=commit;
+  }
   await assert.rejects(publish, /simulated upload interruption/);
   assert.ok(!published);
   interrupted = false;

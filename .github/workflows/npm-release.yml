@@ -63,6 +63,12 @@ jobs:
           ref: ${{ needs.check.outputs.commit }}
           fetch-depth: 0
           path: candidate
+      - name: Verify the release source against main
+        if: needs.check.outputs.historical != 'true'
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+        run: node automation/.github/npm-release.mjs source
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
@@ -119,7 +125,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' && github.event.repository.private == false &&
       !inputs.rehearsal && inputs.fresh_version == '' && needs.check.outputs.historical != 'true' &&
-      needs.check.outputs.commit == github.sha && needs.verify.outputs.digest != '' && needs.verify.outputs.reports != ''
+      needs.check.outputs.commit != '' && needs.verify.outputs.digest != '' && needs.verify.outputs.reports != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -135,6 +141,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
           DIGEST: ${{ needs.verify.outputs.digest }}
           REPORTS: ${{ needs.verify.outputs.reports }}
         run: node .github/npm-release.mjs publish

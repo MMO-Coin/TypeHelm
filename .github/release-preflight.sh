@@ -7,8 +7,9 @@ set -euo pipefail
 if [[ -n "${FRESH_VERSION:-}" ]]; then
   [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$FRESH_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
   [[ "$(git rev-parse "refs/tags/v$FRESH_VERSION^{commit}")" == "$COMMIT" ]]
-else
-  [[ "$COMMIT" == "$GITHUB_SHA" ]]
+elif [[ "$COMMIT" != "$GITHUB_SHA" ]]; then
+  [[ "$(git rev-parse "refs/tags/v$(node -p "require('./package.json').version")^{commit}")" == "$COMMIT" ]]
+  git merge-base --is-ancestor "$COMMIT" "$GITHUB_SHA"
 fi
 [[ -z "${GH_TOKEN:-}" && -z "${GITHUB_TOKEN:-}" ]]
 export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
