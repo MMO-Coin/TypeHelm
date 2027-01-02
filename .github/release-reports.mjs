@@ -12,6 +12,31 @@ const hex = /^[a-f0-9]{64}$/;
 const fields = (obj, keys) => assert.deepEqual(Object.keys(obj).sort(), keys.split(' ').sort());
 const fixture = /^[a-zA-Z0-9_./-]+$/;
 
+// Mainnet ELF dumps verified on 2027-01-02. These fetched test programs
+// changed after the sources in the npm release were recorded.
+export const damm = [
+  {file:'meteora_damm_v1.so', id:'Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB', slot:485053726,
+   old:'ea4e658199aba1f7d02d9db0e8ade226f99e618f96ffd66f4b7901dbafb97f58',
+   hash:'14f791cb90dfe1d1328fe645a8f0c2edd38abb70d2570635eadf1f0d0fc80ac0'},
+  {file:'meteora_damm_v2.so', id:'cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG', slot:484841442,
+   old:'ca7a32627e284798de74eab2c8c3fe5c904c02b282f93a3314d5ad5bc92e5a67',
+   hash:'d4fc8fcaab6d71d1515be7350324d5b767ccc3a68d16fd272809503b79e3c72f'}
+];
+
+export function fixtureSources(text) {
+  const lines = text.split('\n');
+  for (const pin of damm) {
+    const rows = lines.filter(line => line.startsWith('| `'+pin.file+'` | '));
+    assert.equal(rows.length,1);
+    const row = rows[0];
+    assert.equal(row.split('`')[3], pin.id);
+    assert.ok(row.endsWith('| no (fetch) | `'+pin.old+'` |') ||
+              row.endsWith('| no (fetch) | `'+pin.hash+'` |'), 'Review the upstream pin for '+pin.file);
+    lines[lines.indexOf(row)] = row.replace(pin.old,pin.hash);
+  }
+  return lines.join('\n');
+}
+
 export function changelog(markdown, version) {
   const sections = markdown.replaceAll('\r\n', '\n').split(/^## /m).slice(1);
   const hits = sections.filter(section => section.startsWith(version + ' - '));
@@ -121,6 +146,9 @@ export function validateReports(files, version, commit, digest) {
   positive(m.corpus.files);
   assert.match(m.corpus.sha256, hex);
   positive(Object.keys(m.references).length);
+  if (version === '0.61.0') {
+    for (const pin of damm) assert.equal(m.references['test/programs/'+pin.file],pin.hash,pin.file);
+  }
   for (const [name, h] of Object.entries(m.references)) {
     assert.match(name, /^test\/programs\/[a-zA-Z0-9_-]+\.so$/);
     assert.match(h, hex);
@@ -155,6 +183,8 @@ export function releaseFiles(bytes, reports, version, commit, digest, markdown, 
   const r = validateReports(reports, version, commit, digest);
   const changes = changelog(markdown, version);
   const name = r.archive.file;
+  const refs = JSON.parse(reports[1]).references;
+  const updated = damm.every(pin => refs['test/programs/'+pin.file] === pin.hash);
   const files = new Map([
     [name, bytes], [name + '.sha256', Buffer.from(digest + '  ' + name + '\n')],
     ['TypeHelm.html', html], ['CHANGELOG.md', Buffer.from(changes + '\n')],
@@ -168,6 +198,8 @@ export function releaseFiles(bytes, reports, version, commit, digest, markdown, 
     'All ' + r.passed.toLocaleString('en-US') + ' tests passed across ' + r.files + ' files on Linux x64. None were skipped. ' +
       'All ' + r.v3.dockerMatched + ' SBPF v3 builds matched Docker and loaded in LiteSVM. ' +
       'The TypeSOL 0.51.0 comparison matched all ' + r.legacy.programs + ' programs.',
+    ...(updated ? ['Tests used the Meteora DAMM v1 and v2 programs from mainnet slots ' +
+      damm[0].slot + ' and ' + damm[1].slot + ', respectively. See manifest.json for both SHA-256 hashes.'] : []),
     'The npm archive matches the package rebuilt from commit ' + commit + '. ' +
       'Download TypeHelm.html to try the examples offline.',
     '[View on npm](https://www.npmjs.com/package/@typehelm/cli/v/' + version + ') · ' +

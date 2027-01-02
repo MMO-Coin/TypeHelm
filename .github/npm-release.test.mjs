@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {check, newer, publish, source, verifyArchive} from './npm-release.mjs';
-import {changelog, packReports, validateReports} from './release-reports.mjs';
+import {changelog, damm, fixtureSources, packReports, validateReports} from './release-reports.mjs';
 
 const version = JSON.parse(readFileSync('package.json')).version;
 const commit = 'a'.repeat(40);
@@ -18,14 +18,15 @@ const meta = {name: '@typehelm/cli', version, dist: {
 }};
 
 // Synthetic reports stay in this mocked test process.
-function fixture() {
+function fixture(pins = damm) {
   const h = digest(tgz);
   const tools = {agave:'3.1.10',platformTools:'v1.52',clang:'clang version fixture'};
   const manifest = Buffer.from(JSON.stringify({compiler:version, sources:{root:'repo', commit},
     toolchain:{clang:tools.clang,platformTools:tools.platformTools,host:'linux-x64',node:'v24.24.0',
       typescript:'6.0.3',runtime:h,builtins:h},
     corpus:{roots:['test','showcase/test'],files:3,sha256:h},
-    references:{'test/programs/test.so':h},programs:{'examples/a.ts':{so:h,c:h,idl:h,bytes:1}}}));
+    references:{'test/programs/test.so':h,...Object.fromEntries(pins.map(p=>['test/programs/'+p.file,p.hash]))},
+    programs:{'examples/a.ts':{so:h,c:h,idl:h,bytes:1}}}));
   const comparison = Buffer.from(['TypeSOL 0.51.0 to TypeHelm ' + version + ' (' + commit + ')',
     'Sources: ' + commit,'reference: test/golden/typesol-0.51.0.json (linux-x64); this host: linux-x64',
     '  same      examples/a.ts (1 bytes)',"no difference: every program builds to the reference's bytes"].join('\n'));
@@ -83,6 +84,21 @@ test('reject stale, damaged, incomplete and failed reports', () => {
   assert.throws(() => check([summary, manifest]));
   assert.throws(() => check([summary, manifest, Buffer.from('different')]));
   assert.throws(() => check([summary, Buffer.from('{}'), diff]));
+});
+
+test('pin only the two reviewed mainnet fixtures and require both in the manifest', () => {
+  const rows = damm.map(p=>'| `'+p.file+'` | `'+p.id+'` | fixture | license | no (fetch) | `'+p.old+'` |');
+  const original = rows.join('\n')+'\nother\n';
+  const revised = fixtureSources(original);
+  assert.equal(fixtureSources(revised),revised);
+  assert.ok(revised.endsWith('\nother\n'));
+  for (const p of damm) {
+    assert.ok(revised.includes(p.hash));
+    assert.throws(()=>fixtureSources(original.replace(p.old,'0'.repeat(64))));
+    assert.throws(()=>fixtureSources(original.replace(p.id,'wrong')));
+    if (version==='0.61.0') assert.throws(()=>validateReports(fixture(damm.filter(x=>x!==p)),version,commit,digest(tgz)));
+  }
+  assert.throws(()=>fixtureSources(original+rows[0]));
 });
 
 test('select one changelog section and pin relative links', () => {
@@ -152,6 +168,7 @@ for (const tagged of [false,true]) test('mock release with pre-existing tag: '+t
       draft = {...JSON.parse(options.body), id: 12, assets: [], author: {login: 'github-actions[bot]'}};
       assert.equal(draft.target_commitish,commit);
       assert.ok(draft.draft);
+      assert.ok(draft.body.includes('485053726 and 484841442'));
       assert.ok(draft.body.includes('## '+version+' - ') && draft.body.includes('All 6 tests passed'));
       return json(draft);
     }

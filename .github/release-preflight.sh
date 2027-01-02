@@ -52,11 +52,32 @@ export TYPEHELM_V3_LLVM="$tools/llvm"
 unlink "$tools/download"
 
 echo "Checking recorded program hashes and building the test fixtures"
+fetch_script=scripts/fetch-programs.sh
+if [[ -z "${FRESH_VERSION:-}" || "$FRESH_VERSION" == 0.61.0 ]]; then
+  # Use the tagged downloader with an isolated list of reviewed pins. Never
+  # modify the candidate's tracked files or distribute the downloaded binaries.
+  stage="$(mktemp -d "$RUNNER_TEMP/fixtures.XXXXXXXX")"
+  mkdir -p "$stage/scripts" "$stage/test/programs"
+  cp scripts/fetch-programs.sh "$stage/scripts/"
+  cp test/programs/*.so "$stage/test/programs/"
+  node --input-type=module > "$stage/test/programs/SOURCES.md" <<'NODE'
+import {readFileSync} from 'node:fs';
+import {fixtureSources} from '../automation/.github/release-reports.mjs';
+process.stdout.write(fixtureSources(readFileSync('test/programs/SOURCES.md','utf8')));
+NODE
+  fetch_script="$stage/scripts/fetch-programs.sh"
+fi
 for attempt in 1 2 3; do
-  if bash scripts/fetch-programs.sh devnet; then break; else status=$?; fi
+  if bash "$fetch_script" devnet; then break; else status=$?; fi
   if [[ $status == 3 || $attempt == 3 ]]; then exit "$status"; fi
   sleep 20
 done
+if [[ "$fetch_script" != scripts/fetch-programs.sh ]]; then
+  for file in "$stage"/test/programs/*.so; do
+    dest="test/programs/${file##*/}"
+    if [[ -e "$dest" ]]; then cmp "$file" "$dest"; else cp "$file" "$dest"; fi
+  done
+fi
 (cd test/anchor-twins && cargo-build-sbf --tools-version v1.52 -- --locked)
 bash scripts/percolator-v16-reference/build.sh
 bash scripts/percolator-v16-reference/probe.sh
