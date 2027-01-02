@@ -57,6 +57,61 @@ ledgerbook.eventsOf(await rpc.getTransaction(signature, { encoding: "json", maxS
 Signer accounts take a `TransactionSigner`, which kit uses to sign; an `Address` works too when you sign separately.
 Kit's own transaction functions work with the instructions as well; `sendInstructions` is that pipeline in one call.
 
+## Choose a transaction version
+
+Existing calls use v0. To opt in, regenerate your client and pass the result of
+`clientTransactionOptions` from `@typehelm/cli/transactions` as the final argument to
+`sendInstructions`, `simulate` or a view. For `watchEvents`, pass it as `transactions`
+alongside `rpc`. Generated files still import only Kit.
+
+The [worked example](transaction-architecture.md#selecting-a-transaction-version) shows a v1 send
+and history lookup. Check [provider and wallet requirements](transaction-v1.md) first. For a
+sponsor who needs to review the exact message, use [separate preparation and signing](transaction-planning.md).
+The swap, Jito and lookup table planners below keep their existing v0 behavior.
+
+## Run a reviewed proof
+
+Use the [execution SDK](execution-architecture.md#coordinate-a-proof) with the same Kit endpoint and authenticated proof request. Install the optional hash peer before importing this entry point.
+
+```ts
+import { createExecutionCoordinator, type ProofCoordinatorOptions } from "@typehelm/cli/execution";
+
+export async function firstReview(options: ProofCoordinatorOptions) {
+  const coordinator = await createExecutionCoordinator(options);
+  const review = await coordinator.prepareNextExecutionStep();
+  return { coordinator, review };
+}
+```
+
+Save the execution ID before approval. Display the fee payer, signers, exact message, fees and expiry. Pass the original review to the same coordinator after approval. See [restart handling](execution-recovery.md) if the application closes.
+
+## Prepare a proof claim
+
+Install the [proof SDK and its hashing peer](proof-architecture.md). This example takes
+a claim checked against the deployed evidence verifier and a pinned cluster. It stops
+at review so the caller can inspect the fees, signer set and lifetime.
+
+```ts
+import { planProofExecution, type ProofExecutionRequest } from "@typehelm/cli/proofs";
+import { prepareTransaction, type TransactionPreparationRpc } from "@typehelm/cli/transactions";
+
+export async function prepareClaim(rpc: TransactionPreparationRpc, input: ProofExecutionRequest) {
+  const result = await planProofExecution({ ...input, mode: "prepare" });
+  if (result.status === "blocked") return result;
+  const { request, preparation, validUntilSlot } = result.selected;
+  if (!preparation) throw new Error("Expected simulation settings");
+  const plan = await prepareTransaction(rpc, request, preparation);
+  if (validUntilSlot !== undefined && plan.verificationSlot >= validUntilSlot)
+    throw new Error("Refresh expired proof evidence");
+  return { status: "prepared" as const, plan };
+}
+```
+
+Use the same prepared object for [signing and confirmation](transaction-planning.md).
+For a separate payer, let the sponsor call [`prepareNext`](proof-formats.md#sponsored-claims).
+After confirmation, use [`readProofTransaction`](proof-formats.md#historical-claim-decoding)
+with the signature, cluster, verifier and program address. Check execution status before counting claims.
+
 ## What the client contains
 
 | | |

@@ -1,5 +1,23 @@
 # TypeHelm changelog
 
+## Unreleased
+
+- Added [MMO migration and recovery](docs/adoption-migration.md) examples for the transaction, execution, Node and wallet SDK entry points.
+- Added [local archive qualification](docs/adoption-qualification.md) for isolated instructions, reviewed operations, protected bundles, economic settlement and rollback.
+
+- Added transaction coordination, protected delivery, historical checks and [execution diagnostics](docs/execution-operations.md).
+- Added [Node and wallet entry points](docs/execution-migration.md) for SQLite, keeper leases, browser recovery and wallet review.
+
+- Added [`@typehelm/cli/execution`](docs/execution-architecture.md) for v0 and v1 proof coordination, journal recovery, fee limits, checkpoint cleanup and historical session reconstruction. It uses the optional `@noble/hashes` peer.
+- Added [execution benchmarks](docs/execution-benchmarks.md) and local tests for interrupted sends, duplicate claims and rent refunds.
+
+- Added [`@typehelm/cli/proofs`](docs/proof-architecture.md) for F1 and F2 encoding, binary metadata, authenticated checkpoints, resumable verification, sponsorship and historical claim decoding. Install the optional `@noble/hashes` peer to use it.
+- Added [proof qualification](docs/proof-benchmarks.md) for local v0 and v1 transactions, including packet limits, replay and rent refunds.
+- Generated clients still default to v0. Use [transaction options](docs/transaction-v1.md) to select v1 or request a planned v0 send.
+- [Plan and review transactions](docs/transaction-planning.md) with exact wire sizes, simulated resource limits, fee caps and separate sponsor signatures. Read signed legacy, v0 and v1 history.
+- Added [local qualification checks](docs/transaction-compatibility.md#qualification-results) for sponsored sends, CPI events, blockhash expiry and a single-transaction F1 proof.
+- Fixed a confirmation error when the signature status slot runs ahead of the confirmed or finalized bank.
+
 ## 0.60.0 - 2026-12-28
 
 - Open [Dev Studio](docs/cli.md#dev-studio) with `npm run studio` in a new starter. Save an edit to rebuild the program, run instructions in LiteSVM and compare account changes and compute units. Studio keeps compatible state and asks you to reset when the layout changes.

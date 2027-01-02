@@ -601,10 +601,13 @@ export abstract class CallEmitter extends ExpressionEmitter {
         if (args.length !== 3) this.fail(node, "merkleVerify(leaf, proof, root) takes three arguments");
         let leaf = this.expect(this.expr(args[0], HASH), HASH, args[0]);
         const proof = ts.isIdentifier(args[1]) ? this.lookup(args[1].text) : undefined;
-        if (proof?.type.kind !== "vecArg" || !sameType(proof.type.elem, HASH)) this.fail(args[1], "the proof must be a Vec<Hash> instruction argument");
+        if (proof?.type.kind !== "vecArg" || proof.type.optional || (!sameType(proof.type.elem, HASH) && !sameType(proof.type.elem, U8)))
+          this.fail(args[1], "the proof must be a read-only Vec<Hash> or InstructionBytes view");
         const mark = this.lines.length;
         const root = this.expect(this.expr(args[2], HASH), HASH, args[2]);
         leaf = this.settle(leaf, mark);
+        if (sameType(proof.type.elem, U8))
+          return { c: `(${proof.c}.len % 32 == 0 && ts_merkle_verify(${leaf.c}, ${proof.c}.ptr, ${proof.c}.len / 32, ${root.c}))`, type: BOOL };
         return { c: `ts_merkle_verify(${leaf.c}, ${proof.c}.ptr, ${proof.c}.len, ${root.c})`, type: BOOL };
       }
       case "verifyEd25519": {
@@ -1040,6 +1043,10 @@ export abstract class CallEmitter extends ExpressionEmitter {
       if (this.isVecArgView(callee.expression)) {
         if (method === "slice") return this.vecArgView(node);
         const l = this.vecArgView(callee.expression)!;
+        if (method === "isUtf8" && !l.type.optional && sameType(l.type.elem, U8)) {
+          if (args.length) this.fail(node, "isUtf8() takes no arguments");
+          return { c: `ts_utf8_valid(${l.c}.ptr, ${l.c}.len)`, type: BOOL };
+        }
         {
           // Bytes (instruction data, a Vec<u8> argument): little-endian reads at a byte offset, bounds-checked (5104).
           const le: Record<string, [string, number, Value["type"]]> = {
@@ -1049,6 +1056,7 @@ export abstract class CallEmitter extends ExpressionEmitter {
             readU64: ["uint64_t", 8, U64],
             readU128: ["__uint128_t", 16, { kind: "int", name: "u128" }],
             readPubkey: ["SolPubkey", 32, PUBKEY],
+            readHash: ["SolPubkey", 32, HASH],
           };
           if (le[method] && l.type.elem.kind === "int" && l.type.elem.name === "u8") {
             if (args.length !== 1) this.fail(node, `${method}(offset) takes the byte offset`);
@@ -1524,7 +1532,7 @@ export abstract class CallEmitter extends ExpressionEmitter {
     return { value: undefined };
   }
 
-  /** sha256(...) / keccak256(...) over strings, Pubkeys, Hashes, integers (LE) and booleans. */
+  /** Hash byte views without the Borsh count. Only u8 views have one byte per element. */
   protected hashCall(node: ts.CallExpression, fn: "sha256" | "keccak256"): Value {
     if (node.arguments.length === 0 || node.arguments.length > 16) this.fail(node, `${fn}(...parts) takes 1..16 parts`);
     const parts: string[] = [];
@@ -1541,12 +1549,14 @@ export abstract class CallEmitter extends ExpressionEmitter {
         const t = this.tmp("hs");
         this.line(`TS_Str ${t} = ${typed.c};`);
         parts.push(`{(uint8_t *)${t}.ptr, ${t}.len}`);
+      } else if (typed.type.kind === "vecArg" && !typed.type.optional && sameType(typed.type.elem, U8)) {
+        parts.push(`{(uint8_t *)${typed.c}.ptr, ${typed.c}.len}`);
       } else if (typed.type.kind === "pubkey") parts.push(`{(uint8_t *)(${typed.c}), 32}`);
       else if (isScalar(typed.type)) {
         const t = this.tmp("hv");
         this.line(`${scalarStorageC(typed.type)} ${t} = (${scalarStorageC(typed.type)})(${typed.c});`);
         parts.push(`{(uint8_t *)&${t}, ${scalarSize(typed.type)}}`);
-      } else this.fail(a, `${fn} accepts strings, Pubkeys, Hashes, integers and booleans`);
+      } else this.fail(a, `${fn} accepts strings, Pubkeys, Hashes, integers, booleans and read-only u8 views`);
     }
     const arr = this.tmp("hp");
     const out = this.tmp("h");

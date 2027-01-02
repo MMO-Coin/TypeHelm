@@ -1,0 +1,51 @@
+{
+  "profile": "Synthetic F2 market evidence. Same metadata and siblings as proof-f1.json. IDs are decimal strings for lossless fixture loading.",
+  "marketId": "578437695752307201",
+  "checkpointSequence": "1157159078456920585",
+  "policyVersion": 336794129,
+  "vectors": [
+    {
+      "depth": 1,
+      "metadataBytes": 32,
+      "proofBytes": 92,
+      "sha256": "4165da8c8a5e0a99d78ffcc33797a2baee7f733cea19e38b847abfd8a90689aa"
+    },
+    {
+      "depth": 9,
+      "metadataBytes": 32,
+      "proofBytes": 348,
+      "sha256": "757094b60854c495b5db67003604c1354f682d8f15b712a6e083e5e24d2dcfb7"
+    },
+    {
+      "depth": 14,
+      "metadataBytes": 32,
+      "proofBytes": 508,
+      "sha256": "f0816f0b8b42616aca2a31b021e5c34699caa9891f3a6bef22cf1d79f51d3d98"
+    },
+    {
+      "depth": 23,
+      "metadataBytes": 32,
+      "proofBytes": 796,
+      "sha256": "71c010a03467bde65ffcdd48c02fa7997e880d6eeae3d5eb7902fda53e6ab42a",
+      "proofBase64": "AQIDBAUGBwgJCgsMDQ4PEBESExQgAAAAbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW0XAAAAnuO9aBLpjpCb59WXCnXKB6bBd5QCf6sGTabe04th3Yp55q2y26HnWTldhms0iL0k0vYMhcbJem4k2/nDDHJCp26na1GWHuHrIL5e0tQkvaViYemIrSi+SFY2RLyZMnNF1aXb+J7x/U0a2bQUv2SDwwZGFZ/nc1/d3RN1tcKhMWJL9qDLiRFs0hZghsv3bA8etgotAUINw4+n42dik2tHJH/F+iZu1CgqkK6E8gGCIYvl4Mkbgwv06hBOw2eDkyfCJjw5ObP+/oUvlddWQ51/ni9m6EVAfYPfFGFLxCa1DR5hzcVSSpKfR+kGXNHGXRl1hZfET5St4S2E4vTx9l/bgPn3Essga4I3bN2+rRCx36ZmlHUHR5VM+20xcOPG+UdbgM+5UyzvIB6S6bQhUtsHgxiYUs/mnuhj/2/ROP3qAj8525jOz4CbDAWtJirz0Y+axkryPyEEyC6SkHj9dExUXzuljZZltpx6QyedUog+9zCL7602STKrndd2Vl6HJGf8c6B+SJHZG961fYgDFjfm5gwSdMOb6oAGdubwJkZeat/GQotoXWeOvWufSKhEy8cIs3iEwOGq+jXUOT2JQe/zAEQK1L/eDfB/pk9GrzhBbbsZwuTI51nrpWxlBABeK1THrjP9wiqlVcgcenpVAG5UxwWB8jbzkQy1RlmCKVc5o1f4kcAS7ljcarhAd36Y6gLrOBkdYy9qDDvxcUvCQ3Q4OLjTp2zO/BFlF4mIPZ2lYyoQl0vxpTtitO2GyJp9dJqIG7GyiYqggmCexK5a4ZlN8ACd+rNoNCSlo9+tyY1Z2BPssJNJT1rIvskzf6k3x0QGgG1j8JW7sQRlgIMpQoNzK3mEqMx6EfA+wQTPKj+rAmskuNqx7G2eOmss8xT4+YxeXKA6oLZ8IHdvHSGrm9Z7e3KaBralxQ4dFzGmSpEZfrWqJKb0flhjJ7+6K6Jd6wLoovdxbH7LnOk1IleylHcjSA=="
+    },
+    {
+      "depth": 32,
+      "metadataBytes": 32,
+      "proofBytes": 1084,
+      "sha256": "4c3c22c53b0062c6e04aa292ac6bb9618e1c87c496321dfe791eb14d2edc61e4"
+    },
+    {
+      "depth": 64,
+      "metadataBytes": 32,
+      "proofBytes": 2108,
+      "sha256": "1bb3d8d37e0b621a028303cea0deb914a2c38605375748107c59e913c6be0298"
+    },
+    {
+      "depth": 64,
+      "metadataBytes": 4096,
+      "proofBytes": 6172,
+      "sha256": "c1d14a2eac97c6ac925badcb8d2d68fd2cc16a151f6672776b60a08c6df96644"
+    }
+  ]
+}

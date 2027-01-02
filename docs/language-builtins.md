@@ -356,9 +356,9 @@ Explained in [Sysvars, hashes, signatures and oracles: Hashing](language-chain.m
 
 | Name | Declaration | What it is |
 | --- | --- | --- |
-| `sha256` | `function sha256(...parts: (string \| Pubkey \| Hash \| bigint \| boolean)[]): Hash` | sha256 over the parts concatenated: strings (UTF-8), Pubkeys/Hashes (32 bytes), integers (LE), booleans (1 byte). |
-| `keccak256` | `function keccak256(...parts: (string \| Pubkey \| Hash \| bigint \| boolean)[]): Hash` | keccak256 over the parts concatenated, encoded as for sha256. |
-| `merkleVerify` | `function merkleVerify(leaf: Hash, proof: Vec<Hash>, root: Hash): boolean` | Whether `proof` places `leaf` under `root` (keccak256, sorted pairs: the OpenZeppelin convention most airdrop tools use). |
+| `sha256` | `function sha256(...parts: HashPart[]): Hash` | Hash concatenated parts using UTF-8 strings, raw keys and hashes, little-endian integers and single-byte booleans. |
+| `keccak256` | `function keccak256(...parts: HashPart[]): Hash` | keccak256 over the parts concatenated, encoded as for sha256. |
+| `merkleVerify` | `function merkleVerify(leaf: Hash, proof: Vec<Hash> \| InstructionBytes, root: Hash): boolean` | Whether `proof` places `leaf` under `root` (keccak256, sorted pairs: the OpenZeppelin convention most airdrop tools use). |
 | `verifyEd25519` | `function verifyEd25519(instructions: InstructionsSysvar, signer: Pubkey, message: string \| Hash \| Pubkey): boolean` | Whether this transaction contains an Ed25519 precompile instruction that verified `message` signed by `signer` (offsets inside the precompile's own data). |
 | `verifySecp256k1` | `function verifySecp256k1(hash: Hash, recoveryId: u8, r: Hash, s: Hash, ethAddress: Hash): boolean` | Whether the secp256k1 signer of `hash`, recovered from (r, s, recoveryId), is an Ethereum address given left-padded to 32 bytes (12 zero bytes + 20 address bytes). |
 | `ethMessageHash` | `function ethMessageHash(message: string): Hash` | The hash an Ethereum wallet signs for `personal_sign` (EIP-191): keccak256("\x19Ethereum Signed Message:\n" + length + message). |

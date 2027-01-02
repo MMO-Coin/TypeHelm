@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "baseline": "0.55.0",
+  "candidate": "0.60.0",
+  "programs": {
+    "amm": {
+      "instructions": 3,
+      "accounts": 0,
+      "pdas": 0,
+      "errors": 8,
+      "sha256": "387823b037fbb2f9a6627965a373aedcb937e80aa4e3f059f529a6fe9784a80b"
+    },
+    "core": {
+      "instructions": 33,
+      "accounts": 3,
+      "pdas": 8,
+      "errors": 140,
+      "sha256": "8a7447f93697cd3b8b80da8f94dd3fb4dbce5d9dab42af1cf483405cf173ea7f"
+    },
+    "launch": {
+      "instructions": 13,
+      "accounts": 2,
+      "pdas": 4,
+      "errors": 46,
+      "sha256": "94979dbd98c2d8c70de70e0f3e57d7a9823c211957b248f273e47a01eae0ddbd"
+    },
+    "vault": {
+      "instructions": 17,
+      "accounts": 3,
+      "pdas": 4,
+      "errors": 49,
+      "sha256": "1dea9bf09c3969e2e0a558399030041daae27fa56327847681f2575474790fc1"
+    },
+    "match": {
+      "instructions": 12,
+      "accounts": 3,
+      "pdas": 4,
+      "errors": 50,
+      "sha256": "674a8bb798529704bbfbbc4dc1619434da16f95512cd93a2bb9e2522581e180f"
+    },
+    "simdex": {
+      "instructions": 2,
+      "accounts": 1,
+      "pdas": 1,
+      "errors": 5,
+      "sha256": "b67751808d129c333f238d6d0b8b8e68528e1548cd696408dced12aa2ca0b3ce"
+    },
+    "simmulti": {
+      "instructions": 2,
+      "accounts": 1,
+      "pdas": 2,
+      "errors": 7,
+      "sha256": "617bd4dede1ef210dffa9aa5285ea3797c39e204b70fba183924a9a702459512"
+    },
+    "simtriple": {
+      "instructions": 2,
+      "accounts": 1,
+      "pdas": 3,
+      "errors": 11,
+      "sha256": "1dc3f7050f11d89b45935898c0d67c5696d50dd310b0abc85546919698c9e147"
+    }
+  }
+}

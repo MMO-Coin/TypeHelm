@@ -1,0 +1,6 @@
+[
+  { "action": "preview-rebate", "subject": 1, "recipient": 3, "amount": "50000", "nonce": "9007199254740993" },
+  { "action": "refund-native", "subject": 1, "recipient": 3, "amount": "9007199254740995", "nonce": "9007199254740993" },
+  { "action": "refund-token", "subject": 2, "recipient": 4, "amount": "6000000000", "nonce": "9007199254740994" },
+  { "action": "rebate", "subject": 1, "recipient": 3, "amount": "50000", "nonce": "9007199254740993" }
+]

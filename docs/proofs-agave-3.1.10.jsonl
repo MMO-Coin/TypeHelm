@@ -1,0 +1,41 @@
+{"release":"solana-test-validator 3.1.10 (src:7bc9c805; feat:1620780344, client:Agave)","binaryBytes":{"f1":8648,"evidence":18984,"sessionsAndCache":78736},"deltas":[10336,59752],"peakStackBytes":null,"peakHeapBytes":null}
+{"version":0,"name":"invalid-path","rejectedCU":"5873","loaded":79504}
+{"version":0,"name":"F1","wireBytes":1159,"remaining":73,"cu":5608,"fee":5000,"writable":2,"loaded":79504,"slot":"33","signers":1}
+{"version":0,"name":"F2","wireBytes":1083,"remaining":149,"cu":5926,"fee":5000,"writable":2,"loaded":79504,"slot":"34","signers":1}
+{"version":0,"name":"sponsored-F2","wireBytes":1179,"remaining":53,"cu":5914,"fee":10000,"writable":2,"loaded":79568,"slot":"35","signers":2}
+{"version":0,"name":"depth-1","wireBytes":378,"remaining":854,"cu":2402,"fee":5000,"writable":2,"loaded":79504,"slot":"37","signers":1}
+{"version":0,"name":"full-packet","wireBytes":1232,"remaining":0,"cu":6353,"fee":5000,"writable":2,"loaded":79504,"slot":"38","signers":1}
+{"version":0,"name":"publish","wireBytes":974,"remaining":258,"cu":7269,"fee":10000,"writable":2,"loaded":79646,"slot":"39","signers":2}
+{"version":0,"name":"matched-simulations","paired":[{"f1":6269,"f2":6246,"cached":5280},{"f1":6272,"f2":6249,"cached":5283}],"meanCUSaved":966,"claimsToRecoverPublicationCU":8,"claimsToRecoverPublicationBytes":3}
+{"version":0,"name":"cached-0","wireBytes":648,"remaining":584,"cu":5280,"fee":5000,"writable":2,"loaded":79688,"slot":"41","signers":1}
+{"version":0,"name":"cached-1","wireBytes":648,"remaining":584,"cu":5283,"fee":5000,"writable":2,"loaded":79688,"slot":"41","signers":1}
+{"version":0,"name":"shared-cache","rent":"1726080","claims":2,"sameSlot":true,"sharedWritable":0}
+{"version":0,"name":"same-record","wireBytes":1083,"remaining":149,"cu":7532,"fee":5000,"writable":2,"loaded":79504,"slot":"42","signers":1}
+{"version":0,"name":"competing-claims","confirmed":1,"rejected":1,"reason":"TRANSACTION_FAILED"}
+{"version":0,"name":"temporary-0","wireBytes":445,"remaining":787,"cu":4737,"fee":5000,"writable":2,"loaded":79582,"slot":"43","signers":1}
+{"version":0,"name":"temporary-1","wireBytes":1232,"remaining":0,"cu":1280,"fee":5000,"writable":2,"loaded":85567,"slot":"44","signers":1}
+{"version":0,"name":"temporary-2","wireBytes":1232,"remaining":0,"cu":1280,"fee":5000,"writable":2,"loaded":85567,"slot":"46","signers":1}
+{"version":0,"name":"temporary-3","wireBytes":1232,"remaining":0,"cu":1280,"fee":5000,"writable":2,"loaded":85567,"slot":"47","signers":1}
+{"version":0,"name":"temporary-4","wireBytes":1232,"remaining":0,"cu":1280,"fee":5000,"writable":2,"loaded":85567,"slot":"48","signers":1}
+{"version":0,"name":"temporary-5","wireBytes":1232,"remaining":0,"cu":1280,"fee":5000,"writable":2,"loaded":85567,"slot":"49","signers":1}
+{"version":0,"name":"temporary-6","wireBytes":1232,"remaining":0,"cu":1280,"fee":5000,"writable":2,"loaded":85567,"slot":"51","signers":1}
+{"version":0,"name":"temporary-7","wireBytes":690,"remaining":542,"cu":1280,"fee":5000,"writable":2,"loaded":85567,"slot":"52","signers":1}
+{"version":0,"name":"temporary-8","wireBytes":320,"remaining":912,"cu":23330,"fee":5000,"writable":3,"loaded":85976,"slot":"53","signers":1}
+{"version":0,"name":"temporary","transactions":9,"totalFee":45000,"totalCU":37027,"bytes":8847,"rentRefunded":"45490560"}
+{"version":0,"name":"incremental-0","wireBytes":478,"remaining":754,"cu":4390,"fee":5000,"writable":2,"loaded":79582,"slot":"54","signers":1}
+{"version":0,"name":"incremental-1","wireBytes":840,"remaining":392,"cu":15994,"fee":5000,"writable":2,"loaded":83897,"slot":"56","signers":1}
+{"version":0,"name":"incremental-2","wireBytes":840,"remaining":392,"cu":16548,"fee":5000,"writable":2,"loaded":83897,"slot":"57","signers":1}
+{"version":0,"name":"incremental-3","wireBytes":840,"remaining":392,"cu":17700,"fee":5000,"writable":2,"loaded":83897,"slot":"58","signers":1}
+{"version":0,"name":"incremental-4","wireBytes":840,"remaining":392,"cu":18852,"fee":5000,"writable":2,"loaded":83897,"slot":"59","signers":1}
+{"version":0,"name":"incremental-5","wireBytes":840,"remaining":392,"cu":20004,"fee":5000,"writable":2,"loaded":83897,"slot":"60","signers":1}
+{"version":0,"name":"incremental-6","wireBytes":840,"remaining":392,"cu":21156,"fee":5000,"writable":2,"loaded":83897,"slot":"62","signers":1}
+{"version":0,"name":"incremental-7","wireBytes":840,"remaining":392,"cu":22308,"fee":5000,"writable":2,"loaded":83897,"slot":"63","signers":1}
+{"version":0,"name":"incremental-8","wireBytes":840,"remaining":392,"cu":29178,"fee":5000,"writable":2,"loaded":83897,"slot":"64","signers":1}
+{"version":0,"name":"incremental-9","wireBytes":872,"remaining":360,"cu":5757,"fee":5000,"writable":2,"loaded":83897,"slot":"65","signers":1}
+{"version":0,"name":"incremental-10","wireBytes":872,"remaining":360,"cu":5754,"fee":5000,"writable":2,"loaded":83897,"slot":"67","signers":1}
+{"version":0,"name":"incremental-11","wireBytes":872,"remaining":360,"cu":5760,"fee":5000,"writable":2,"loaded":83897,"slot":"68","signers":1}
+{"version":0,"name":"incremental-12","wireBytes":872,"remaining":360,"cu":5896,"fee":5000,"writable":2,"loaded":83897,"slot":"69","signers":1}
+{"version":0,"name":"incremental-13","wireBytes":320,"remaining":912,"cu":2734,"fee":5000,"writable":3,"loaded":83897,"slot":"70","signers":1}
+{"version":0,"name":"incremental","transactions":14,"totalFee":70000,"totalCU":192031,"bytes":11006,"rentRefunded":"31020720"}
+{"skipped":"v1 inactive"}
+{"passed":true,"release":"solana-test-validator 3.1.10 (src:7bc9c805; feat:1620780344, client:Agave)"}

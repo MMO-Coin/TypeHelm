@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "compiler": "0.60.0",
+  "sdk": "0.60.0",
+  "authorityGeneration": "9007199254740993",
+  "programSources": "7da91e77cb4301e327bf3c3f33637d447a780c9bb45d7e02a99f5d9b27c10ba3",
+  "layouts": {
+    "amm": "387823b037fbb2f9a6627965a373aedcb937e80aa4e3f059f529a6fe9784a80b",
+    "core": "e83e3d7fb36b269d7f6f9bbc2012e354fe26773814f580be75ff8eb2481ced5d",
+    "launch": "2e25d2b5b065196370f2cf02013c1d615f6d64bf442c5139e84a5c5259833180",
+    "vault": "7a9750b8172bbd05ba06b483b23b4a719840e8645549cf0f7787024e853b11d7",
+    "match": "e4f7a0f3ca337f9a5de3d365cdec890dcaeeef55f1d8cd85146fa944486b5b50",
+    "simdex": "f7181dbfe7fe4ae47480af21909579afafa8ca3f8486cd6fa31083641d0b698e",
+    "simmulti": "617bd4dede1ef210dffa9aa5285ea3797c39e204b70fba183924a9a702459512",
+    "simtriple": "1dc3f7050f11d89b45935898c0d67c5696d50dd310b0abc85546919698c9e147",
+    "simfee": "b3e49532ba73637bf07cc88e789a11284a7fbb0413d73c2c6bf73fddf7fe676d"
+  },
+  "amount": "1000000000",
+  "inventory": ["finalized", "submitted", "missed"],
+  "versions": [0, 1],
+  "adoption": ["candidate", "adopted"],
+  "rollback": ["partial", "accepted", "corrupt"]
+}

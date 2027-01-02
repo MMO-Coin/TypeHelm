@@ -52,9 +52,10 @@ export async function loadLookupTables(
   addresses: readonly Address[] | undefined,
   commitment: Commitment,
   abortSignal?: AbortSignal,
+  minContextSlot?: bigint,
 ): Promise<LookupSnapshot | undefined> {
   if (!addresses?.length) return;
-  const { slot, tables } = await readLookupStates(rpc, addresses, commitment, abortSignal);
+  const { slot, tables } = await readLookupStates(rpc, addresses, commitment, abortSignal, minContextSlot);
   return { slot, tables: tables.map((t) => ({ address: t.address, keys: activeKeys(t) })) };
 }
 
@@ -63,13 +64,17 @@ export async function readLookupStates(
   addresses: readonly Address[],
   commitment: Commitment,
   abortSignal?: AbortSignal,
+  minContextSlot?: bigint,
 ) {
   const ids = [...new Set(addresses)];
   if (ids.length > 100) throw new RangeError("At most 100 lookup tables can be fetched together");
   if (typeof rpc.getMultipleAccounts !== "function") throw new Error("RPC does not support getMultipleAccounts");
-  const { context, value } = await rpc.getMultipleAccounts(ids, { encoding: "base64", commitment }).send({ abortSignal });
+  const { context, value } = await rpc
+    .getMultipleAccounts(ids, { encoding: "base64", commitment, ...(minContextSlot !== undefined && { minContextSlot }) })
+    .send({ abortSignal });
   abortSignal?.throwIfAborted();
-  if (typeof context.slot !== "bigint" || context.slot < 0n || value.length !== ids.length) throw new Error("Invalid lookup table RPC response");
+  if (typeof context.slot !== "bigint" || context.slot < (minContextSlot ?? 0n) || value.length !== ids.length)
+    throw new Error("Invalid lookup table RPC response");
   const tables = value.map((account, i) => {
     if (!account || account.owner !== LOOKUP_PROGRAM || account.executable || account.data[1] !== "base64")
       throw new Error("Missing or invalid lookup table account " + ids[i]);

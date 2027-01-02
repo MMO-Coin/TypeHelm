@@ -45,6 +45,7 @@ program does, or instructions and a fallback.
 - The data is a read-only list of u8: `data.length`, `data.get(i)`, `data.readU8/U16/U32/U64/U128/readPubkey(offset)`
   (little-endian, bounds-checked: 5104), `for (const b of data)`, `map` / `filter` / `reduce` / `some` and the other
   list methods.
+- `data.readHash(offset)` reads 32 bytes as a hash. `data.isUtf8()` checks the entire view for valid UTF-8.
 - `data.slice(start, end?)` is a view, nothing copied. Unlike JavaScript it does not clamp: past the length it fails
   with 5104. `out.pushAll(data.slice(a, b))` copies into a local FixedVec (a memcpy).
 - A helper takes the data, or a slice of it, as an `InstructionBytes` parameter; bind it to a const first

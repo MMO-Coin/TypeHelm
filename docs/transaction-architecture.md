@@ -1,9 +1,13 @@
 # Transaction architecture
 
-TypeHelm's generated client builds Solana v0 transactions. An application can also take the generated instructions
+TypeHelm's generated client defaults to Solana v0. Pass `clientTransactionOptions` to select v0 or v1 with
+resource estimation and signature checks. An application can also take the generated instructions
 and assemble a transaction itself. The [client guide](client.md) covers optional fee estimates, swap planning and delivery.
-This page describes the generated client and its v0 regression tests.
-The [compatibility inventory](transaction-compatibility.md) lists the other places that build or read transactions.
+This page covers both paths and the fixtures that protect the default v0 wire format.
+
+The [proof SDK](proof-architecture.md) plans claims over these same transaction versions. The [execution SDK](execution-architecture.md) adds a journal, explicit per-step approval, fee limits and receipt reconciliation. Use one submission path for a prepared packet. A journal signature cannot recreate a signed packet or authorize a replacement.
+The [compatibility inventory](transaction-compatibility.md) records the qualification results.
+See [transaction planning](transaction-planning.md) for manual approval and [v1](transaction-v1.md) for endpoint requirements.
 
 ## Where the program ends and the client begins
 
@@ -31,7 +35,7 @@ ordinary transaction signing.
 The SBPF target selects the program's machine code. Changing that target does not select a transaction format.
 The compiler, program ABI and IDL have no transaction version setting.
 
-## Generated client paths
+## Default generated client paths
 
 | Call | What happens |
 | --- | --- |
@@ -42,8 +46,38 @@ The compiler, program ABI and IDL have no transaction version setting.
 | `eventsOf` | Read logs and match inner instructions to the program using the transaction's account keys. Without those keys only log events can be attributed. |
 
 Passing a bare address for a signer can be useful while building or simulating instructions. Sending requires
-a signing source for every required address. The helpers have no wallet capability negotiation, version selection,
-automatic lookup table selection or retry in a different format.
+a signing source for every required address. The default calls use Kit directly. Passing `{ version: 0 }`
+to `simulate` or `sendInstructions` keeps the same wire format and RPC calls.
+
+## Selecting a transaction version
+
+Regenerate the client with `typehelm build` or `typehelm client`. The generated file still imports only Kit.
+Import the optional helper in your application. Here, `expectedGenesisHash` identifies the intended cluster
+and `rpcEvidence` records the provider capabilities you verified for this RPC instance, cluster and version.
+
+```ts
+import { clientTransactionOptions, readTransaction } from "@typehelm/cli/transactions";
+
+const transactions = clientTransactionOptions({ version: 1, expectedGenesisHash, rpcEvidence });
+const ix = await ledgerbook.file({ who: signer, book }, { amount: 100n, note: "rent", memo: null });
+const preview = await ledgerbook.simulate(rpc, signer.address, [ix], transactions);
+if (preview.err !== null) throw new Error(preview.logs.join("\n"));
+const signature = await ledgerbook.sendInstructions({ rpc }, signer, [ix], transactions);
+const tx = await readTransaction(rpc, signature, { expectedGenesisHash });
+if (tx && tx.err === null) console.log(ledgerbook.eventsOf(tx));
+```
+
+Simulation and views run an unsigned resource probe and return the final simulation's result.
+They can run without `rpcEvidence`. Pass the options after the view's last argument.
+For v0 views, the client places its budget instructions before the view so the RPC keeps the return data.
+For ordinary v0 batches it appends them to preserve the caller's instruction indices.
+Sending prepares a fresh transaction, checks the fee caps and collects the payer and instruction signers.
+External wallet signers need matching entries in `wallets`. The provider must support both submission and
+confirmation. The client submits once and polls for confirmation. It never retries as another version.
+
+Use `watchEvents(rpcSubscriptions, { rpc, abortSignal, transactions })` to fetch signed transaction bytes for
+CPI events. The selected version caps the history request. The reader checks the cluster and signatures.
+Execution metadata, including addresses loaded from v0 lookup tables, comes from the RPC.
 
 ## Size, fees and identity
 
@@ -57,9 +91,21 @@ adding a separate payer adds a 32-byte account key and a 64-byte signature slot.
 applies to this account list. In other cases the extra key might already be present. Measure the serialized
 transaction, including any compute budget instructions.
 
-The generated helper preserves the caller's budget instructions. It does not estimate a priority fee or split an
+The default helper preserves the caller's budget instructions. It does not estimate a priority fee or split an
 oversized batch. Simulation reports execution units, which do not establish the final fee. IDL publishing has its
 own planner and can split a large metadata update across several transactions.
+
+## Proof transactions
+
+The [proof SDK](proof-architecture.md) builds verifier instructions and compares
+qualified v0 and v1 packets. Its [planner](proof-planning.md) returns a transaction
+request and preparation settings for each selected step. The transaction runtime owns
+simulation, signing, submission and confirmation. A session needs a separate approval
+for each transaction. Confirm each step before reading the next cursor.
+
+Run `pnpm smoke:proofs` for direct, sponsored, cached and resumable claims. The
+script imports the public SDK, checks signed history against the disposable ledger
+and compares the final state with the expected claim and refund.
 
 ## What the baseline protects
 
@@ -88,7 +134,7 @@ submission even when simulation succeeds.
 With the repository's dependencies already installed, run the wire tests without a validator or SBF compiler.
 
 ```sh
-pnpm exec vitest run test/client/transaction-v0-baseline.test.ts
+pnpm exec vitest run test/client/transaction- test/client/proof- --maxWorkers=2
 ```
 
 For execution tests use a host with the LiteSVM native binding and the repository's SBF toolchain. Build the CLI
@@ -98,10 +144,40 @@ first because the parallel test starts separate CLI processes. The Anchor integr
 ```sh
 pnpm build
 pnpm exec tsc -p tsconfig.test.json
-pnpm exec vitest run test/client test/cli/testing.test.ts test/cli/testing-stake.test.ts --maxWorkers=2
+CI_REQUIRE_ALL=twins pnpm exec vitest run test/client test/cli/proof-benchmarks.test.ts test/cli/testing.test.ts test/cli/testing-stake.test.ts \
+  test/integrations/proof-f1.test.ts test/integrations/proof-f2.test.ts test/integrations/proof-planner.test.ts \
+  test/integrations/proof-temporary.test.ts test/integrations/proof-checkpoint.test.ts test/integrations/proof-hybrid.test.ts \
+  test/integrations/proof-sponsorship.test.ts test/integrations/crypto.test.ts test/cli/workspace.test.ts \
+  test/cli/release-check.test.ts --maxWorkers=2
 ```
 
 If a wire fixture fails, compare the decoded header, keys and instructions before changing the fixture. Verify any
 intentional byte change against an independently assembled Kit v0 message. Keep the prior v0 contract visible
-during review. These tests exercise local v0 behavior only. They do not establish support for another transaction
-version, a different signing scheme, a hardware wallet or a particular cluster.
+during review.
+
+For proof packet sizing, resource measurements and competing claims, see the
+[proof benchmarks](proof-benchmarks.md). Run the validator checks separately from the offline matrix.
+
+### Local validator
+
+Run `pnpm smoke:transactions` after the build. Put a compatible `solana-test-validator` on
+`PATH`. The qualified run used Agave 4.5.2 with the repository's existing SBF toolchain.
+The script starts a fresh loopback validator, preloads two test programs and a synthetic claim
+record, and funds disposable signers at genesis. Leave RPC ports 18961 and 18962, gossip port
+18970, ports 18971 through 19030 and faucet port 19961 free. No wallet file or public RPC is needed.
+
+The script waits for a finalized slot, then checks legacy history and both sponsored transaction versions. It compares the
+planned size to the signed bytes and the fee quote to the recorded fee. It reads the confirmed
+transaction, checks the log and CPI events and verifies the resulting accounts. Allow time for
+the blockhash to expire. The script stops its own validator and removes its temporary ledger.
+
+Missing v1 activation fails the default run. Use `pnpm smoke:transactions --allow-v0-only`
+on an older validator to permit an explicit skip when the feature is inactive. An unknown
+activation result or a failed v1 transaction still fails the run.
+
+### Installed package
+
+On Linux or macOS run `npm pack` followed by `pnpm test:package ./typehelm-cli-X.Y.Z.tgz`
+using the filename from npm. The package test checks the exported files and guides, compiles
+a fresh TypeScript consumer, runs v0 and v1 sizing, and exercises the starter projects.
+The installs need the npm registry or a populated cache. Run this only with a trusted local archive.

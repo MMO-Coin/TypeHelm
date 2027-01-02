@@ -1,0 +1,14 @@
+{
+  "version": 0,
+  "tables": [
+    { "id": 7, "keys": [11, 4, 2] },
+    { "id": 8, "keys": [3, 12, 5] }
+  ],
+  "accounts": [2, 4, 3, 5],
+  "writable": [2, 3],
+  "readonly": [4, 5],
+  "entries": [[7, 2, 2, true], [8, 0, 3, true], [7, 1, 4, false], [8, 2, 5, false]],
+  "lookupBytes": 72,
+  "staticWireBytes": 306,
+  "wireBytes": 250
+}

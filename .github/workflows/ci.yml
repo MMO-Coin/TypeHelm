@@ -71,6 +71,28 @@ jobs:
           pnpm history:conformance
       - run: pnpm build
       - run: pnpm lint # scripts/ typecheck against dist/
+      - name: Verify P2.14 package compatibility and journal recovery
+        run: pnpm check:production-baseline
+      - name: Verify P3.16 SDK, business identities and existing storage
+        run: pnpm check:adoption-baseline
+      - name: Check the offline MMO consumer against a fresh SDK archive
+        if: matrix.node == 24
+        run: |
+          pnpm qualify:mmo-sdk
+          pnpm test:mmo-sdk
+          pnpm test:operation-binding
+          pnpm test:execution-migration
+          pnpm test:execution-reservation
+          pnpm qualify:execution-migration
+          pnpm test:adoption-sdk
+      - name: Check frozen transaction and proof contracts, execution recovery and evidence
+        if: matrix.node == 24
+        run: |
+          node scripts/llms.ts --check
+          pnpm test:execution
+          pnpm bench:recovery
+          pnpm bench:production
+          pnpm exec vitest run test/integrations/production-sdk.test.ts test/cli/production-benchmarks.test.ts
       - run: node scripts/language-builtins.ts --check # docs/language-builtins.md is generated from lib/typesol.d.ts
       # Determinism across installs and hosts: the programs in test/golden/binaries.json (SBPF v0, and v1 and v2 for
       # four of them) build here, with the platform-tools v1.52 cargo-build-sbf installed above, to the C, IDL and bytes
@@ -120,11 +142,10 @@ jobs:
       - run: pnpm test:core
         env:
           CI_REQUIRE_ALL: programs
-      - name: Test the local archive in TypeHelm and TypeSOL starters
+      - name: Check installed SDK, MMO adoption, rollback and all starters
         run: |
           archive_dir="$(mktemp -d)"
-          npm pack --ignore-scripts --pack-destination "$archive_dir"
-          pnpm test:package "$archive_dir"/typehelm-cli-*.tgz
+          pnpm qualify:adoption --package-only --output "$archive_dir"
 
   showcase:
     # The ports under showcase/: Raydium, Jito, Marginfi and coral-xyz/multisig against their mainnet binaries

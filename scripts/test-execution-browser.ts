@@ -1,0 +1,13 @@
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+
+const cwd = fileURLToPath(new URL("../", import.meta.url));
+const require = createRequire(import.meta.url);
+const result = spawnSync(
+  process.execPath,
+  [require.resolve("@playwright/test/cli"), "test", "--config=playwright.execution.config.ts", ...process.argv.slice(2)],
+  { cwd, stdio: "inherit" },
+);
+if (result.error) throw result.error;
+process.exitCode = result.status ?? 1;

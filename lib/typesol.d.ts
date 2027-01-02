@@ -121,6 +121,8 @@ export type Option<T> = T | null;
  * (3004). As an instruction argument it is a read-only view.
  */
 export interface Vec<T> extends ListMethods<T> {
+  /** Read-only byte arguments only. The result is a bounds-checked view. */
+  slice(this: Vec<u8>, start: bigint, end?: bigint): InstructionBytes;
   readonly length: u64;
   get(index: bigint): T;
   set(index: bigint, value: T): void;
@@ -155,6 +157,8 @@ export interface Vec<T> extends ListMethods<T> {
  * nested structs, and `push` takes no payer; `push` fails (5104) when it is full. Write a whole one with `fixedVec([a, b])`.
  */
 export interface FixedVec<T, N extends number> extends ListMethods<T> {
+  /** A fixed list passed to a read-only byte helper can be sliced there. */
+  slice(this: FixedVec<u8, N>, start: bigint, end?: bigint): InstructionBytes;
   readonly length: u64;
   get(index: bigint): T;
   set(index: bigint, value: T): void;
@@ -445,18 +449,20 @@ export interface Hash {
   compare(other: Hash): i64;
 }
 
-/** sha256 over the parts concatenated: strings (UTF-8), Pubkeys/Hashes (32 bytes), integers (LE), booleans (1 byte). */
-export declare function sha256(...parts: (string | Pubkey | Hash | bigint | boolean)[]): Hash;
+/** Read-only byte arguments and instruction slices contribute only their bytes, without the Borsh length. */
+type HashPart = string | Pubkey | Hash | bigint | boolean | Vec<u8> | InstructionBytes;
+/** Hash concatenated parts using UTF-8 strings, raw keys and hashes, little-endian integers and single-byte booleans. */
+export declare function sha256(...parts: HashPart[]): Hash;
 /** keccak256 over the parts concatenated, encoded as for sha256. */
-export declare function keccak256(...parts: (string | Pubkey | Hash | bigint | boolean)[]): Hash;
+export declare function keccak256(...parts: HashPart[]): Hash;
 
 /**
  * Whether `proof` places `leaf` under `root` (keccak256, sorted pairs: the OpenZeppelin convention most airdrop tools
  * use). It does not fail by itself: write `require(merkleVerify(…), error)`; a call whose result is unused is refused.
- * `proof` must be a `Vec<Hash>` instruction argument. Leaves and inner nodes hash alike: build the leaf in the program
+ * `proof` is a read-only hash list or a byte view containing whole 32-byte hashes. Build the leaf in the program
  * as OpenZeppelin does, `keccak256(keccak256(data))`, never take it from the arguments (an inner node would pass).
  */
-export declare function merkleVerify(leaf: Hash, proof: Vec<Hash>, root: Hash): boolean;
+export declare function merkleVerify(leaf: Hash, proof: Vec<Hash> | InstructionBytes, root: Hash): boolean;
 
 /**
  * The Instructions sysvar (Sysvar1nstructions…): every instruction of the transaction being executed. Its address is
@@ -2553,6 +2559,10 @@ export interface InstructionBytes extends IndexedList<u8>, ListMethods<u8> {
   readU64(offset: u64): u64;
   readU128(offset: u64): u128;
   readPubkey(offset: u64): Pubkey;
+  /** Read exactly 32 bytes as a hash. */
+  readHash(offset: u64): Hash;
+  /** Validate the entire byte view as a Borsh string payload. */
+  isUtf8(): boolean;
 }
 
 /** Write a string, integer, Pubkey or Hash to the program log (a Pubkey or Hash as base58). */

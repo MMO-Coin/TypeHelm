@@ -326,8 +326,43 @@ export function checkPackage(text: string, version: string, candidate: boolean, 
     throw new Error("Check the public npm registry and access settings");
   if ((pkg.publishConfig.tag ?? "latest") !== (version.includes("-") ? "next" : "latest")) throw new Error("Incorrect npm distribution tag");
   if (pkg.bin?.typehelm !== "dist/bin.js" || pkg.bin.typesol !== pkg.bin.typehelm) throw new Error("Both CLI commands must use dist/bin.js");
+  for (const name of ["transactions", "proofs", "execution", "execution/node", "execution/wallet"]) {
+    const entry = pkg.exports?.["./" + name];
+    if (entry?.types !== `./dist/${name}.d.ts` || entry.default !== `./dist/${name}.js` || Object.keys(entry).length !== 2)
+      throw new Error(`Missing or incorrect ./${name} export`);
+  }
+  if (!pkg.peerDependencies?.["@noble/hashes"] || pkg.peerDependenciesMeta?.["@noble/hashes"]?.optional !== true)
+    throw new Error("Missing optional @noble/hashes proof peer");
+  const allowed = new Set([
+    ".",
+    "./compiler",
+    "./workspace",
+    "./cpi",
+    "./client",
+    "./compute",
+    "./transactions",
+    "./proofs",
+    "./execution",
+    "./execution/node",
+    "./execution/wallet",
+    "./profile",
+    "./testing",
+    "./ts-plugin",
+    "./idl",
+    "./package.json",
+  ]);
+  if (Object.keys(pkg.exports).length !== allowed.size || Object.keys(pkg.exports).some((key) => !allowed.has(key)))
+    throw new Error("Unexpected internal SDK export");
+  for (const deps of [pkg.dependencies, pkg.optionalDependencies, pkg.peerDependencies]) {
+    if (
+      Object.entries(deps ?? {}).some(([name, spec]) => name === "@noble/post-quantum" || String(spec).startsWith("npm:@noble/post-quantum@")) ||
+      deps?.["@solana/kit"]?.includes("experimental")
+    )
+      throw new Error("Experimental transaction dependency in production package");
+  }
   if (!files) return;
   const packed = new Set(files.map((f) => f.path));
+  if (packed.size !== files.length) throw new Error("Duplicate package path");
   const required = [
     "package.json",
     "LICENSE",
@@ -344,6 +379,38 @@ export function checkPackage(text: string, version: string, candidate: boolean, 
     "docker/typehelm.lock.json",
     `docker/deps/typehelm/${version}.lock.json`,
     "dist/testing.js",
+    "docs/transaction-architecture.md",
+    "docs/transaction-compatibility.md",
+    "docs/transaction-planning.md",
+    "docs/transaction-v1.md",
+    "docs/proof-architecture.md",
+    "docs/proof-formats.md",
+    "docs/proof-planning.md",
+    "docs/proof-checkpoints.md",
+    "docs/proof-benchmarks.md",
+    "docs/execution-architecture.md",
+    "docs/execution-compatibility.md",
+    "docs/execution-storage.md",
+    "docs/execution-recovery.md",
+    "docs/execution-fees.md",
+    "docs/execution-benchmarks.md",
+    "docs/production-benchmarks.md",
+    "docs/execution-security.md",
+    "docs/execution-operations.md",
+    "docs/execution-migration.md",
+    "docs/production-qualification.md",
+    "docs/adoption-qualification.md",
+    "docs/adoption-migration.md",
+    "docs/adoption-troubleshooting.md",
+    "docs/adoption-security.md",
+    "docs/adoption-benchmarks.md",
+    "docs/mmo-adoption.md",
+    "docs/mmo-rollback.md",
+    "docs/mmo-compatibility.md",
+    "docs/authorization-approvals.md",
+    "docs/ownership-migration.md",
+    "docs/proofs-agave-3.1.10.jsonl",
+    "docs/proofs-agave-4.5.2.jsonl",
     "ts-plugin/index.js",
     "llms.txt",
     "llms-full.txt",
@@ -352,6 +419,11 @@ export function checkPackage(text: string, version: string, candidate: boolean, 
     required.push(...(typeof value === "string" ? [value] : Object.values(value)));
   for (const file of required) if (!packed.has(file.replace(/^\.\//, ""))) throw new Error(`Missing package file: ${file}`);
   for (const file of packed) {
+    if (file.includes("\\") || file.split("/").some((part) => !part || part === "." || part === "..")) throw new Error("Unsafe package path");
+    if (/(^|\/)(integration|\.scratch|target|adoption-consumer\.ts|.*\.sqlite(?:-shm|-wal)?)(\/|$)/i.test(file))
+      throw new Error("Unexpected private rehearsal artifact");
+    if (/(^|\/)(experiments|verification|mmo-liquidity|test\/fixtures|mmo-workloads|mmo-execution\.ts)(\/|$)/i.test(file))
+      throw new Error(`Unexpected qualification file in package: ${file}`);
     if (/(^|\/)(\.env(?:\..*)?|\.npmrc|\.git|node_modules|wallet\.json|id\.json|.*(?:keypair\.json|\.pem|\.key|\.tgz))($|\/)/i.test(file))
       throw new Error(`Unexpected private or local file in package: ${file}`);
   }

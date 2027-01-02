@@ -1,0 +1,21 @@
+/** Node-only persistence and coordination. */
+export { openSqliteStorage, openSqliteJournal, openSqliteOperationStore, type SqliteExecutionOptions } from "./sqlite.js";
+export { openSqliteLeaseStore } from "./node/sqlite-leases.js";
+export { openSqliteKeeperStore } from "./node/sqlite-keeper.js";
+export { acquireExecutionOwnership } from "./ownership.js";
+export { validateLease as assertLeaseParameters } from "./lease.js";
+export type MigrationPolicy = NonNullable<import("./ownership-policy.js").OwnershipPolicy["migration"]>;
+export { defaultHeartbeatMs, defaultLeaseDurationMs, type ExecutionLease, type LeaseHandle, type ExecutionLeaseStore } from "./lease.js";
+export { createKeeper, createReservationKeeper } from "./keeper/scheduler.js";
+export { acquireExecutionReservation, type ExecutionReservation } from "./operation-reservation.js";
+export { executeReservedTransaction } from "./ownership-recovery.js";
+export type { OwnershipPolicy, ReservationMembers } from "./ownership-policy.js";
+export type * from "./keeper/types.js";
+export type * from "./migration/types.js";
+export { inspectExecutionMigration } from "./migration/inspect.js";
+export { reconcileExecutionMigration } from "./migration/reconcile.js";
+export { migrationReport } from "./migration/report.js";
+export { applyExecutionMigration, readExecutionMigration, openMigratedOperationStore } from "./migration/apply.js";
+export { executeProtectedBundle, recoverProtectedBundle } from "./bundle/coordinator.js";
+export type * from "./bundle/types.js";
+export { executeReservedWalletTransaction } from "./wallet/reservation.js";

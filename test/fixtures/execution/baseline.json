@@ -1,0 +1,241 @@
+{
+  "schema": 1,
+  "sha256": {
+    "test/fixtures/transactions/proof-f1.json": "42598eac06347096cf47312bb3c65acddbd99e81f02b2db32e4470a8a79fd394",
+    "test/fixtures/transactions/proof-f2.json": "ac6ad949dc8887a786d9ea511d87dbcc4ff0b44c5214cabf90e175e40fc80cf1",
+    "test/fixtures/transactions/proof-metadata.json": "6ab13d9668fd875104bea177e32fbe036d957f27b6a6ce0298eeecf40f2d2fa2",
+    "test/fixtures/transactions/v0.json": "11adea3b97686269aebe187a8ec7d640a9f8e989e24c227e87b72996913f665d",
+    "test/fixtures/transactions/v1.json": "686c44ad57b299d2bfd16d942b76dde165d8524981761499248788e2300b9a3d",
+    "test/golden/counter.client.ts": "8d9afea1b6fdd730eacc10fccab0b679f623796888632d8391e805eff7fa742f",
+    "test/golden/ledgerbook.client.ts": "87166c81690afcf4e0f0768a38827017ee60619a82dff876a936faca3f13d8a5"
+  },
+  "entrypoints": {
+    ".": {
+      "types": "./lib/typesol.d.ts",
+      "default": "./dist/stub.js"
+    },
+    "./compiler": {
+      "types": "./dist/compiler/index.d.ts",
+      "default": "./dist/compiler/index.js"
+    },
+    "./workspace": {
+      "types": "./dist/workspace.d.ts",
+      "default": "./dist/workspace.js"
+    },
+    "./cpi": {
+      "types": "./dist/tools/cpigen.d.ts",
+      "default": "./dist/tools/cpigen.js"
+    },
+    "./client": {
+      "types": "./dist/tools/clientgen.d.ts",
+      "default": "./dist/tools/clientgen.js"
+    },
+    "./compute": {
+      "types": "./dist/compute.d.ts",
+      "default": "./dist/compute.js"
+    },
+    "./transactions": {
+      "types": "./dist/transactions.d.ts",
+      "default": "./dist/transactions.js"
+    },
+    "./proofs": {
+      "types": "./dist/proofs.d.ts",
+      "default": "./dist/proofs.js"
+    },
+    "./profile": {
+      "types": "./dist/tools/profile.d.ts",
+      "default": "./dist/tools/profile.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./ts-plugin": "./ts-plugin/index.js",
+    "./idl": {
+      "types": "./dist/tools/idlpublish.d.ts",
+      "default": "./dist/tools/idlpublish.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sdk": {
+    "proofs": {
+      "functions": [
+        "ProofError",
+        "ProofFormatError",
+        "cancelProofInstruction",
+        "cancelVerificationInstruction",
+        "closeCheckpointInstruction",
+        "compactProof",
+        "computeProofRoot",
+        "decodeBinaryMetadata",
+        "decodeCompactProof",
+        "decodeCompleteProof",
+        "decodeProof",
+        "encodeBinaryMetadata",
+        "encodeCompactProof",
+        "encodeCompleteProof",
+        "estimateProofSize",
+        "getCheckpointAddress",
+        "getF1Layout",
+        "getProofLayout",
+        "hashBinaryMetadata",
+        "hashBinaryProofLeaf",
+        "hashF1Leaf",
+        "nextProofUploadStep",
+        "nextVerificationStep",
+        "planCheckpointClaim",
+        "planCheckpointPublication",
+        "planHybridProofExecution",
+        "planIncrementalProofExecution",
+        "planProofExecution",
+        "planSponsoredProofExecution",
+        "proofAccounts",
+        "proofInstructions",
+        "readProofTransaction",
+        "reconstructCompleteProof",
+        "resolveProofContext",
+        "verificationSpace"
+      ],
+      "constants": [
+        "CHECKPOINT_SPACE",
+        "F1_LIMITS",
+        "MARKET_DEPTH",
+        "OBSERVATION_DEPTH",
+        "PROOF_BUFFER_SPACE"
+      ],
+      "types": [
+        "BinaryLeafScope",
+        "BinaryMetadata",
+        "CheckpointAccount",
+        "CheckpointExecutionPlan",
+        "CheckpointPublication",
+        "CompactHeader",
+        "CompactProof",
+        "CompleteProof",
+        "F1Layout",
+        "HistoricalProofClaim",
+        "HybridCandidate",
+        "HybridProofOptions",
+        "HybridProofPlan",
+        "HybridRejection",
+        "HybridSelection",
+        "IncrementalExecutionPlan",
+        "IncrementalProofOptions",
+        "IncrementalProofPlan",
+        "MetadataProfile",
+        "ProofArchive",
+        "ProofCandidate",
+        "ProofClaim",
+        "ProofContext",
+        "ProofContextRecord",
+        "ProofErrorCode",
+        "ProofExecutionPlan",
+        "ProofExecutionRequest",
+        "ProofExecutionWithFallback",
+        "ProofFormat",
+        "ProofHistoryOptions",
+        "ProofLayout",
+        "ProofLengthErrorCode",
+        "ProofPath",
+        "ProofSelection",
+        "ProofSessionPlan",
+        "ProofSponsorship",
+        "ProofWrite",
+        "SponsoredProofState",
+        "TemporaryFailure",
+        "TemporaryProofOptions",
+        "TemporaryProofPlan",
+        "TemporaryStep",
+        "VerificationStep"
+      ]
+    },
+    "transactions": {
+      "functions": [
+        "TransactionCompatibilityError",
+        "assertTransactionCapabilities",
+        "assertTransactionLimits",
+        "buildTransactionMessage",
+        "clientTransactionOptions",
+        "confirmSubmittedTransaction",
+        "decodeTransaction",
+        "estimateTransactionResources",
+        "estimateTransactionSize",
+        "getTransactionLimits",
+        "inspectTransactionCapabilities",
+        "planTransactionFees",
+        "prepareTransaction",
+        "readTransaction",
+        "signPreparedTransaction",
+        "submitAndConfirmTransaction"
+      ],
+      "constants": [],
+      "types": [
+        "BuiltTransactionMessage",
+        "Capability",
+        "CapabilityOptions",
+        "CapabilityRpc",
+        "ClientTransactionConfig",
+        "DecodedTransaction",
+        "ExactTransactionSize",
+        "HistoricalTransaction",
+        "LoadedAddresses",
+        "PreparedTransaction",
+        "PreparedTransactionPlan",
+        "ReadableTransactionVersion",
+        "ResourceEstimationOptions",
+        "ResourceEstimationRequest",
+        "ResourceEstimationRpc",
+        "RpcCapabilityEvidence",
+        "RpcOperation",
+        "SignedTransaction",
+        "TransactionCapabilities",
+        "TransactionConfirmationOptions",
+        "TransactionErrorCode",
+        "TransactionErrorDetails",
+        "TransactionFeePlan",
+        "TransactionFeeRequest",
+        "TransactionLimits",
+        "TransactionMessageRequest",
+        "TransactionPreparationOptions",
+        "TransactionPreparationRpc",
+        "TransactionReadOptions",
+        "TransactionReadResult",
+        "TransactionReadRpc",
+        "TransactionReceipt",
+        "TransactionRequest",
+        "TransactionResourceEstimate",
+        "TransactionResourcePlan",
+        "TransactionSigningOptions",
+        "TransactionSizeReport",
+        "TransactionSubmissionOptions",
+        "TransactionUsage",
+        "TransactionVersion",
+        "WalletOperation",
+        "WalletRequirement"
+      ]
+    }
+  },
+  "wire": {
+    "v0": {
+      "ownerPays": 221,
+      "sponsored": 317,
+      "batch": 436
+    },
+    "v1": {
+      "ownerPays": 232,
+      "zeroBid": 240,
+      "sponsored": 328,
+      "batch": 420,
+      "f1": 1294,
+      "f1FiveSigners": 1814,
+      "atLimit": 4096
+    }
+  },
+  "payload": {
+    "depth": 23,
+    "metadataBytes": 32,
+    "F1": 872,
+    "F2": 796,
+    "checkpoint": 328
+  }
+}

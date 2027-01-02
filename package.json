@@ -34,6 +34,26 @@
       "types": "./dist/compute.d.ts",
       "default": "./dist/compute.js"
     },
+    "./transactions": {
+      "types": "./dist/transactions.d.ts",
+      "default": "./dist/transactions.js"
+    },
+    "./proofs": {
+      "types": "./dist/proofs.d.ts",
+      "default": "./dist/proofs.js"
+    },
+    "./execution": {
+      "types": "./dist/execution.d.ts",
+      "default": "./dist/execution.js"
+    },
+    "./execution/node": {
+      "types": "./dist/execution/node.d.ts",
+      "default": "./dist/execution/node.js"
+    },
+    "./execution/wallet": {
+      "types": "./dist/execution/wallet.d.ts",
+      "default": "./dist/execution/wallet.js"
+    },
     "./profile": {
       "types": "./dist/tools/profile.d.ts",
       "default": "./dist/tools/profile.js"
@@ -76,6 +96,49 @@
     "typehelm": "node dist/bin.js",
     "typesol": "node dist/bin.js",
     "smoke": "node scripts/smoke.ts",
+    "smoke:transactions": "node scripts/smoke-transactions.ts",
+    "bench:proofs": "node scripts/bench-proofs.ts",
+    "smoke:proofs": "node scripts/smoke-proofs.ts",
+    "bench:execution": "node scripts/bench-execution.ts",
+    "bench:production": "node scripts/bench-production-execution.ts",
+    "bench:controlled": "node scripts/bench-execution-controlled.ts",
+    "bench:adoption": "node scripts/bench-adoption.ts",
+    "qualify:adoption-recovery": "node scripts/qualify-adoption-recovery.ts",
+    "qualify:browser-restarts": "node scripts/qualify-browser-restarts.ts",
+    "test:adoption": "vitest run test/integrations/adoption-failure.test.ts test/integrations/adoption-concurrency.test.ts test/cli/adoption-benchmarks.test.ts",
+    "qualify:production": "node scripts/qualify-production.ts",
+    "qualify:adoption": "node scripts/qualify-adoption.ts",
+    "test:adoption-sdk": "vitest run test/integrations/adoption-sdk.test.ts",
+    "bench:recovery": "node scripts/bench-recovery.ts",
+    "smoke:execution": "node scripts/smoke-execution.ts",
+    "check:production-baseline": "node scripts/check-production-baseline.ts",
+    "check:adoption-baseline": "node scripts/check-adoption-baseline.ts",
+    "test:operation": "vitest run test/client/execution-operation.test.ts test/client/execution-deduplication.test.ts test/integrations/execution-deduplication.test.ts",
+    "test:transaction-execution": "vitest run test/client/transaction-coordinator.test.ts test/integrations/transaction-coordinator",
+    "test:execution-sqlite": "vitest run test/client/execution-sqlite.test.ts test/integrations/execution-sqlite.test.ts",
+    "test:execution-lease": "vitest run test/client/execution-lease.test.ts test/integrations/execution-concurrency.test.ts test/integrations/execution-worker-crash.test.ts test/integrations/execution-lease-proof.test.ts",
+    "test:keeper": "vitest run test/client/keeper-scheduler.test.ts test/integrations/keeper-",
+    "test:execution-wallet": "vitest run test/client/wallet-execution.test.ts test/integrations/wallet-execution.test.ts",
+    "test:execution-browser": "tsc -p test/browser/tsconfig.json && node scripts/test-execution-browser.ts",
+    "test:execution-protected": "vitest run test/integrations/protected-execution.test.ts test/integrations/presigned-authorization.test.ts",
+    "test:execution-history": "vitest run test/integrations/execution-history.test.ts test/integrations/execution-evidence-conflict.test.ts",
+    "test:mmo-execution": "vitest run test/integrations/mmo-execution-adapter.test.ts test/integrations/mmo-execution-shadow.test.ts",
+    "test:mmo-workloads": "vitest run test/integrations/mmo-amm-execution.test.ts test/integrations/mmo-lp-execution.test.ts test/integrations/mmo-opening-execution.test.ts test/integrations/mmo-graduation-execution.test.ts test/integrations/mmo-settlement-execution.test.ts test/integrations/mmo-matching-execution.test.ts test/integrations/mmo-routing-execution.test.ts test/integrations/mmo-keeper-execution.test.ts test/integrations/mmo-recovery-execution.test.ts test/integrations/mmo-proof-execution.test.ts",
+    "qualify:mmo-workloads": "node scripts/qualify-mmo-workloads.ts",
+    "qualify:mmo-sdk": "node scripts/qualify-mmo-sdk.ts",
+    "test:mmo-adoption": "vitest run test/integrations/mmo-adoption.test.ts test/integrations/mmo-rollback.test.ts",
+    "qualify:mmo-adoption": "node scripts/qualify-mmo-adoption.ts",
+    "qualify:mmo-rollback": "node scripts/qualify-mmo-rollback.ts",
+    "test:operation-binding": "vitest run test/client/operation-binding.test.ts test/integrations/operation-cross-client.test.ts",
+    "test:execution-migration": "vitest run test/integrations/execution-migration.test.ts",
+    "test:execution-reservation": "vitest run test/integrations/execution-cross-worker.test.ts test/integrations/execution-reservation.test.ts test/integrations/execution-takeover.test.ts",
+    "qualify:execution-migration": "node scripts/qualify-execution-migration.ts",
+    "qualify:wallet-recovery": "node scripts/qualify-wallet-recovery.ts",
+    "test:execution-economic": "vitest run test/integrations/execution-economic-effects.test.ts test/integrations/execution-proof-settlement.test.ts test/integrations/execution-history.test.ts test/integrations/execution-evidence-conflict.test.ts",
+    "test:mmo-sdk": "vitest run test/integrations/wallet-keeper.test.ts test/integrations/transaction-landing.test.ts test/integrations/rpc-disagreement.test.ts test/integrations/execution-bundle.test.ts test/integrations/execution-bundle-recovery.test.ts test/integrations/execution-alt-recovery.test.ts test/integrations/mmo-alt-routes.test.ts test/client/transaction-isolated.test.ts test/integrations/mmo-oracle-isolated.test.ts test/integrations/mmo-recovery-execution.test.ts test/integrations/mmo-public-sdk.test.ts test/integrations/mmo-execution-adapter.test.ts test/integrations/mmo-execution-shadow.test.ts",
+    "qualify:transaction-landing": "node scripts/qualify-transaction-landing.ts",
+    "qualify:execution-recovery": "node scripts/qualify-execution-recovery.ts",
+    "test:execution": "node scripts/check-execution-baseline.ts && vitest run test/client/execution- test/client/checkpoint-lifecycle.test.ts test/cli/execution-benchmarks.test.ts test/integrations/execution- test/integrations/proof-execution.test.ts test/integrations/proof-session-history.test.ts test/integrations/checkpoint-lifecycle.test.ts test/integrations/authorization-approvals.test.ts test/integrations/ownership-migration.test.ts test/integrations/mmo-compatibility.test.ts",
     "fuzz": "FUZZ_RUNS=2000 FUZZ_STEPS=600 FUZZ_VERBOSE=1 vitest run test/verification/fuzz-arith.test.ts test/verification/fuzz-state.test.ts test/verification/fuzz-layout.test.ts test/verification/differential.test.ts showcase/test/fuzz-jito.test.ts showcase/test/fuzz-marginfi.test.ts showcase/test/phoenix-fuzz.test.ts showcase/test/percolator-fuzz.test.ts --silent=false",
     "build:twins": "cd test/anchor-twins && cargo-build-sbf",
     "release:check": "node scripts/release-check.ts",
@@ -130,9 +193,13 @@
     "typescript": "6.0.3"
   },
   "peerDependencies": {
+    "@noble/hashes": "^2.4.0",
     "litesvm": "^1.6.1"
   },
   "peerDependenciesMeta": {
+    "@noble/hashes": {
+      "optional": true
+    },
     "litesvm": {
       "optional": true
     }
@@ -141,10 +208,13 @@
     "@anchor-lang/core": "1.2.1",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
+    "@playwright/test": "1.64.1",
     "@solana-program/system": "^0.16.0",
     "@solana-program/token": "~0.18.0",
     "@solana-program/token-2022": "^0.20.0",
+    "@solana/webcrypto-ed25519-polyfill": "8.5.0",
     "@types/node": "^26.6.5",
+    "fake-indexeddb": "6.2.4",
     "fflate": "0.8.4",
     "litesvm": "1.6.1",
     "prettier": "^3.9.10",
@@ -165,7 +235,9 @@
     "type": "git",
     "url": "git+https://github.com/MMO-Coin/TypeHelm.git"
   },
-  "bugs": { "url": "https://github.com/MMO-Coin/TypeHelm/issues" },
+  "bugs": {
+    "url": "https://github.com/MMO-Coin/TypeHelm/issues"
+  },
   "homepage": "https://github.com/MMO-Coin/TypeHelm#readme",
   "publishConfig": {
     "access": "public",

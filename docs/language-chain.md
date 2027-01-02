@@ -49,6 +49,10 @@ export function stamp(s: Mut<Stamp>): void {
 
 ## Hashing
 
+For the [proof SDK](proof-architecture.md), match the verifier's
+[leaf encoding](proof-formats.md#hash-inputs) and tree depth. Pass the same metadata
+bytes to the client and program. The profile determines which fields enter the hash.
+
 ```ts
 import { type Hash, type Mut, type Pubkey, type u64, keccak256, sha256 } from "typehelm";
 
@@ -67,11 +71,15 @@ export function commit(c: Mut<Commit>, owner: Pubkey, text: string, n: u64): voi
 
 - `sha256(...parts)` and `keccak256(...parts)` hash the concatenation of 1 to 16 parts (strings as UTF-8, Pubkeys and
   Hashes as 32 bytes, integers little-endian at their width, a bare literal as a u64, booleans as one byte) and return
-  a `Hash`.
+  a `Hash`. A read-only `Vec<u8>` argument or `InstructionBytes` slice contributes its raw bytes without
+  a length prefix. Include an explicit length when the protocol requires one. The
+  [compact verifier](proof-formats.md#on-chain-test-verifier) hashes a bounded metadata slice this way.
 - A `Hash` is a PDA seed too (its 32 bytes), as Marginfi seeds an order with the hash of its bank keys.
 - `a.compare(b)` orders Pubkeys and Hashes as Rust orders their 32 bytes (-1, 0 or 1).
-- `merkleVerify(leaf, proof, root)`, with `proof` a `Vec<Hash>` instruction argument, returns whether the proof
-  places `leaf` under `root`, with sorted-pair keccak (OpenZeppelin's convention). Inner nodes and leaves are hashed
+- `merkleVerify(leaf, proof, root)` accepts a read-only `Vec<Hash>` or a named `InstructionBytes` view.
+  A byte view must contain whole 32-byte siblings. A partial hash returns false. Check the expected depth
+  separately. The function checks whether the proof places `leaf` under `root` using sorted-pair keccak
+  (OpenZeppelin's convention). Inner nodes and leaves are hashed
   alike, so hash leaves as OpenZeppelin does, `keccak256(keccak256(data))`, and never take the leaf itself from the
   arguments: an inner node would pass as a leaf.
 

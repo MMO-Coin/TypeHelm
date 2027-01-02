@@ -72,7 +72,12 @@ export async function getSwapStatus(rpc: Rpc<GetSignatureStatusesApi>, signature
   return { slot: context.slot, status };
 }
 
-function retryable(error: unknown) {
+export function retryLimit(maxAttempts = 2) {
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3) throw new RangeError("Invalid swap retry limits");
+  return maxAttempts;
+}
+
+export function retryable(error: unknown) {
   if (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR)) return [408, 502, 503, 504].includes(error.context.statusCode);
   return (
     isSolanaError(error, SOLANA_ERROR__JSON_RPC__SERVER_ERROR_NODE_UNHEALTHY) ||
@@ -81,7 +86,7 @@ function retryable(error: unknown) {
   );
 }
 
-function pause(ms: number, signal?: AbortSignal) {
+export function pause(ms: number, signal?: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     signal?.throwIfAborted();
     const timer = setTimeout(() => {
@@ -110,8 +115,8 @@ export async function submitSwapWithRetry(plan: ProtectedSwapPlan, signed: Trans
   const { maxAttempts = 2, delayMs = 400, sendTimeoutMs = 1500, abortSignal: signal } = options;
   signal?.throwIfAborted();
   if (!Number.isInteger(sendTimeoutMs) || sendTimeoutMs < 200 || sendTimeoutMs > 10000) throw new RangeError("Invalid send timeout");
-  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3 || !Number.isInteger(delayMs) || delayMs < 200 || delayMs > 2000)
-    throw new RangeError("Invalid swap retry limits");
+  retryLimit(maxAttempts);
+  if (!Number.isInteger(delayMs) || delayMs < 200 || delayMs > 2000) throw new RangeError("Invalid swap retry limits");
   const binding = bindings.get(plan);
   if (!binding) throw new Error("Expected an unused original public RPC swap plan");
   const { rpc, preflight, expected, commitment } = binding;

@@ -2,6 +2,14 @@
 
 TypeHelm inherits the design described here from TypeSOL. Earlier reviews apply to upstream releases only.
 
+## Execution and recovery
+
+Pin the verifier, cluster, fee payer, beneficiary and proof policy independently of RPC responses. The [execution coordinator](execution-architecture.md) checks the approved plan and observations. Program authorization and replay protection remain necessary even when two tabs share a journal. Application operation IDs cannot prevent a different client from spending on chain.
+
+Treat [journal entries](execution-storage.md) and imported evidence as lookup hints. Reconcile uncertain sends before opening a new attempt. Preserve the original delivery channel. A sponsor pays approved costs without gaining authority to claim. Review cancellation and rent destinations separately.
+
+The [approval](authorization-approvals.md) and [migration](ownership-migration.md) examples run against synthetic reference programs. The public SDK grants no authority to move an existing program's positions. Do not substitute a new signer into a historical proof leaf.
+
 What a program compiled by TypeHelm can rely on, who is trusted, and what is left to the program's author. This is the
 specification the tests check and an audit measures the compiler against; [audit.md](audit.md) is the package for
 auditors, [SECURITY.md](../SECURITY.md) how to report a problem.
@@ -18,6 +26,37 @@ auditors, [SECURITY.md](../SECURITY.md) how to report a problem.
 Everything a transaction carries is attacker-controlled: the instruction data, which accounts are passed in which
 slots (any account, repeated or not), the flags the runtime then enforces, the data of accounts the program does not
 own, remaining accounts, and what another program returns or writes.
+
+## Transaction approval
+
+The payer and each authority sign the same message. A sponsor should check every program address,
+instruction, writable account, recipient, amount and resource bid before signing. Check the cluster,
+recent blockhash, signer list and total fee separately. A fee cap covers network fees. A transfer
+or account creation can debit the payer in addition to that fee.
+
+The [planned signing flow](transaction-planning.md) checks the original message bytes, lifetime and
+required signatures. A change to the payer, instructions, budget or blockhash requires a new review.
+For v0 lookups, verify the table and resolved addresses against a trusted snapshot. A signed lookup
+references a table and indices. Execution metadata and the provider's account data remain outside
+the signed message.
+
+The program must enforce its own ownership and signer constraints. A successful simulation can
+run with empty signatures. It grants no authority and cannot guarantee that the same state will
+exist at execution. If confirmation times out, reconcile by the payer signature before authorizing
+a replacement.
+
+## Proof authorization
+
+The [proof SDK](proof-architecture.md) checks the supplied evidence against independent
+expectations. The application authenticates those inputs. Pin the cluster, verifier,
+record PDA, tree, profile, selectors and root before reconstruction. Check the live
+authority, membership, validity and replay flag on chain. A sponsor pays fees without
+acquiring the beneficiary's claim. A checkpoint publication or session write grants no claim.
+
+Direct, cached and session routes share one consumption flag within the test deployment.
+Only the final transaction can roll back its own effects. Reconcile earlier writes and
+signatures before retrying. For historical reconstruction, retain authenticated snapshots
+from the instruction's execution slot. A successful receipt alone cannot restore missing evidence.
 
 ## SBPF v3 builds
 

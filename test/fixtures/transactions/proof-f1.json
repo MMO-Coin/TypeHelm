@@ -1,0 +1,63 @@
+{
+  "profile": "Synthetic F1 feasibility fixture only. Tags and siblings use SHA-256 of F1-test:<name> and F1-test:sibling:<zero-based index>. Metadata repeats ASCII m.",
+  "discriminator": [62, 198, 214, 193, 213, 159, 108, 210],
+  "vectors": [
+    {
+      "depth": 1,
+      "metadataBytes": 32,
+      "proofBytes": 168,
+      "sha256": "649b3cb3ad9403da698df2831ab0e07464c596f9b921a85891b30ca55b8283f9"
+    },
+    {
+      "depth": 9,
+      "metadataBytes": 32,
+      "proofBytes": 424,
+      "sha256": "3c0ba5705181ecb1e674c1b02b29d9e96768f4071ef3d146d78b35bfce6678b0"
+    },
+    {
+      "depth": 14,
+      "metadataBytes": 32,
+      "proofBytes": 584,
+      "sha256": "c475a2b952b61e8a80e417ccecd53eb4522b6aec6b77606803d203eb2abcc1d6"
+    },
+    {
+      "depth": 23,
+      "metadataBytes": 32,
+      "proofBytes": 872,
+      "sha256": "ac7b377f336c5444f151510055d25266f70b1a10144a6725a514e5b601c6f705",
+      "proofBase64": "MQCMXLLOQ+mOxW5W/G4fuQMpQS+PvKIXx24fFVGhoX5aDYe6pTtZWado5besmsu97yPs+ymcO7/iKPS2RZZOIrem0L6/G8TsH47vLxyL5G+9vVArwAoQkls96RWMO2AZIAAAAG1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tFwAAAJ7jvWgS6Y6Qm+fVlwp1ygemwXeUAn+rBk2m3tOLYd2Keeatstuh51k5XYZrNIi9JNL2DIXGyXpuJNv5wwxyQqdup2tRlh7h6yC+XtLUJL2lYmHpiK0ovkhWNkS8mTJzRdWl2/ie8f1NGtm0FL9kg8MGRhWf53Nf3d0TdbXCoTFiS/agy4kRbNIWYIbL92wPHrYKLQFCDcOPp+NnYpNrRyR/xfombtQoKpCuhPIBgiGL5eDJG4ML9OoQTsNng5MnwiY8OTmz/v6FL5XXVkOdf54vZuhFQH2D3xRhS8QmtQ0eYc3FUkqSn0fpBlzRxl0ZdYWXxE+UreEthOL08fZf24D59xLLIGuCN2zdvq0Qsd+mZpR1B0eVTPttMXDjxvlHW4DPuVMs7yAekum0IVLbB4MYmFLP5p7oY/9v0Tj96gI/OduYzs+AmwwFrSYq89GPmsZK8j8hBMgukpB4/XRMVF87pY2WZbacekMnnVKIPvcwi++tNkkyq53XdlZehyRn/HOgfkiR2RvetX2IAxY35uYMEnTDm+qABnbm8CZGXmrfxkKLaF1njr1rn0ioRMvHCLN4hMDhqvo11Dk9iUHv8wBECtS/3g3wf6ZPRq84QW27GcLkyOdZ66VsZQQAXitUx64z/cIqpVXIHHp6VQBuVMcFgfI285EMtUZZgilXOaNX+JHAEu5Y3Gq4QHd+mOoC6zgZHWMvagw78XFLwkN0ODi406dszvwRZReJiD2dpWMqEJdL8aU7YrTthsiafXSaiBuxsomKoIJgnsSuWuGZTfAAnfqzaDQkpaPfrcmNWdgT7LCTSU9ayL7JM3+pN8dEBoBtY/CVu7EEZYCDKUKDcyt5hKjMehHwPsEEzyo/qwJrJLjasextnjprLPMU+PmMXlygOqC2fCB3bx0hq5vWe3tymga2pcUOHRcxpkqRGX61qiSm9H5YYye/uiuiXesC6KL3cWx+y5zpNSJXspR3I0g="
+    },
+    {
+      "depth": 32,
+      "metadataBytes": 32,
+      "proofBytes": 1160,
+      "sha256": "35ad46cd83656ca14b74035e858c4800ef49ae3156cf97d80b680be8d66d1019"
+    },
+    {
+      "depth": 64,
+      "metadataBytes": 32,
+      "proofBytes": 2184,
+      "sha256": "d35fb1cdb1d65403949e17acd4a8dc7ca0700cef7eb24e5c03557f5ea3a04757"
+    },
+    {
+      "depth": 64,
+      "metadataBytes": 4096,
+      "proofBytes": 6248,
+      "sha256": "2b2568db881b5500825031ea9ce5c25b4a8b2fcabbec77c4236fd44e2c33f07f"
+    }
+  ],
+  "standardWire": [
+    {
+      "accounts": 8,
+      "signers": 1,
+      "v0": 1284,
+      "v1": 1294
+    },
+    {
+      "accounts": 16,
+      "signers": 5,
+      "v0": 1804,
+      "v1": 1814
+    }
+  ]
+}

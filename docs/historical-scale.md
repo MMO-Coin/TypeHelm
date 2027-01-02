@@ -51,4 +51,4 @@ The manual stages retain 50M, 100M and 300M records. Run the following only duri
 pnpm history:qualify packages/history/.qualification 300000000 8
 ```
 
-Only the full retained run qualifies the 300M storage target. See the [audit](../packages/history/P3-AUDIT.md) for measured results and the [storage guide](historical-storage.md) for observer operations.
+Only the full retained run qualifies the 300M storage target. See the [audit](https://github.com/MMO-Coin/TypeHelm/blob/main/packages/history/P3-AUDIT.md) for measured results and the [storage guide](historical-storage.md) for observer operations.

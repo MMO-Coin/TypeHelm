@@ -1,0 +1,101 @@
+{
+  "input": "ce7b49ba471213b7c3cdb3f72f7c962cb6f26237673574c3f43124a55acce88a",
+  "programs": 9,
+  "layoutChanges": [
+    "core",
+    "launch",
+    "vault",
+    "match",
+    "simdex"
+  ],
+  "baseline": "0.55.0",
+  "candidate": "0.60.0",
+  "tests": 320,
+  "ammVectors": 1018,
+  "expectedErrors": 10,
+  "traceDigest": "8129c6bfd24ef3863642ab2c455b07bf51350d1f45089a2cb5532ecca23e92ba",
+  "matrix": [
+    {
+      "version": 0,
+      "tests": 22,
+      "completed": {
+        "buy": 4,
+        "deposit": 5,
+        "sell": 2,
+        "withdraw": 3,
+        "claim": 4,
+        "fund": 36,
+        "allocate": 33,
+        "claim-opening": 3,
+        "launch-buy": 17,
+        "refund": 22,
+        "sponsor": 3,
+        "rebate": 3,
+        "funding": 1,
+        "batch": 2,
+        "sample": 2,
+        "route": 1,
+        "settle-fees": 2,
+        "vest": 9
+      },
+      "rejected": {
+        "claim": 6,
+        "deposit": 1,
+        "withdraw": 3,
+        "buy": 2,
+        "fund": 3,
+        "allocate": 2,
+        "launch-buy": 5,
+        "claim-opening": 3,
+        "refund": 3,
+        "rebate": 3,
+        "refresh-venues": 1,
+        "route": 1,
+        "vest": 2,
+        "settle-fees": 1
+      },
+      "recovered": 3
+    },
+    {
+      "version": 1,
+      "tests": 22,
+      "completed": {
+        "buy": 4,
+        "deposit": 5,
+        "sell": 2,
+        "withdraw": 3,
+        "claim": 4,
+        "fund": 36,
+        "allocate": 33,
+        "claim-opening": 3,
+        "launch-buy": 17,
+        "refund": 22,
+        "sponsor": 3,
+        "rebate": 3,
+        "funding": 1,
+        "refresh-venues": 1,
+        "batch": 2,
+        "sample": 2,
+        "route": 1,
+        "settle-fees": 2,
+        "vest": 9
+      },
+      "rejected": {
+        "claim": 6,
+        "deposit": 1,
+        "withdraw": 3,
+        "buy": 2,
+        "fund": 3,
+        "allocate": 2,
+        "launch-buy": 5,
+        "claim-opening": 3,
+        "refund": 3,
+        "rebate": 3,
+        "route": 1,
+        "vest": 2,
+        "settle-fees": 1
+      },
+      "recovered": 3
+    }
+  ]
+}

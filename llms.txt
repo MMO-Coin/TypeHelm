@@ -26,6 +26,49 @@ The rules and the whole reference in one file: https://github.com/MMO-Coin/TypeH
 - [cli](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/cli.md): the typehelm commands
 - [applications](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/applications.md): full-stack starters and their local LiteSVM workflows
 - [client](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/client.md): the typed client every build writes
+- [proof-architecture](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/proof-architecture.md): the proof SDK, verifier ABI and local qualification
+- [proof-planning](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/proof-planning.md): direct, sponsored and resumable claims on v0 and v1
+- [execution-architecture](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-architecture.md): the execution SDK and per-step approval
+- [execution-compatibility](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-compatibility.md): frozen packets and public API contracts
+- [production-execution](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/production-execution.md): the execution contract and P2.14 compatibility checks
+- [production-adoption](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/production-adoption.md): P3.16 package, storage and application integration contracts
+- [adoption-invariants](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/adoption-invariants.md): ownership, approval and reconciliation rules for application adoption
+- [execution-wallets](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-wallets.md): wallet eligibility, transaction review and interrupted signing
+- [protected-execution](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/protected-execution.md): protected relay delivery and application-owned pre-signed permits
+- [execution-evidence](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-evidence.md): historical coverage, proof reconstruction and application effects
+- [execution-invariants](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-invariants.md): approval, delivery, recovery and storage rules
+- [execution-failure-matrix](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-failure-matrix.md): recovery after interrupted writes, delivery failures and disputed evidence
+- [execution-recovery](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-recovery.md): reconciliation, retries and historical evidence
+- [execution-storage](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-storage.md): journal persistence, retention and redacted evidence
+- [execution-fees](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-fees.md): fee estimates, spending limits and rent refunds
+- [execution-benchmarks](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-benchmarks.md): local performance and failure qualification
+- [production-benchmarks](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/production-benchmarks.md): matched validator packets, storage and contention measurements
+- [adoption-benchmarks](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/adoption-benchmarks.md): measuring MMO recovery, browser restarts, transaction landing and bundles
+- [adoption-security](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/adoption-security.md): checking authority, evidence, package contents and protected delivery
+- [adoption-qualification](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/adoption-qualification.md): qualifying a local SDK archive and checking reproducible results
+- [adoption-migration](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/adoption-migration.md): moving MMO operations to the installed SDK
+- [adoption-troubleshooting](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/adoption-troubleshooting.md): diagnosing wallet, reservation, migration and package failures
+- [execution-operations](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-operations.md): journal health, rent and dispute handling
+- [execution-security](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-security.md): execution trust boundaries and local review
+- [execution-migration](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-migration.md): adopting durable transaction coordination
+- [production-qualification](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/production-qualification.md): installed SDK, browser and release checks
+- [authorization-approvals](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/authorization-approvals.md): reference multisignature approval records
+- [ownership-migration](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/ownership-migration.md): reference ownership and authority migration
+- [mmo-compatibility](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/mmo-compatibility.md): private integration replay methodology and limits
+- [mmo-execution](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/mmo-execution.md): isolated MMO compiler and execution comparison
+- [mmo-workloads](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/mmo-workloads.md): MMO transaction workloads, recovery and local qualification limits
+- [mmo-public-sdk](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/mmo-public-sdk.md): running MMO Liquidity with the public SDK from a local archive
+- [execution-data-migration](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-data-migration.md): inspecting legacy receipts and protecting unresolved operations after restart
+- [execution-wallet-keeper](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-wallet-keeper.md): wallet review, keeper recovery and browser storage diagnostics
+- [execution-economic-effects](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-economic-effects.md): economic settlement and authenticated proof claims
+- [mmo-adoption](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/mmo-adoption.md): rehearsing a local MMO journal migration and switching writers
+- [mmo-rollback](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/mmo-rollback.md): recovering pending refunds after an interrupted migration
+- [execution-landing](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-landing.md): blockhash review, RPC failover and transaction landing
+- [execution-bundles](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-bundles.md): protected bundle approval, delivery and recovery
+- [execution-lookup-tables](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-lookup-tables.md): v0 lookup table review, signing and historical recovery
+- [transaction-instruction-policy](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/transaction-instruction-policy.md): isolated transactions, reviewed budgets and protected delivery
+- [execution-ownership](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/execution-ownership.md): sharing SQLite ownership and recovering multi-operation transactions across workers
+- [proof-checkpoints](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/proof-checkpoints.md): authenticated checkpoint publication, reuse and cleanup
 - [migrate-from-anchor](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/migrate-from-anchor.md): each Anchor construct and its TypeHelm form
 - [troubleshooting](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/troubleshooting.md): common problems
 - [mainnet](https://github.com/MMO-Coin/TypeHelm/blob/main/docs/mainnet.md): deploying, verifying and publishing the IDL

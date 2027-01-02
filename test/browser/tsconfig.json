@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.test.json",
+  "include": ["execution/*.ts", "../../playwright.execution.config.ts"]
+}

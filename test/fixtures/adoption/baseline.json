@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "source": "P3.16",
+  "archive": {
+    "filename": "typehelm-cli-0.60.0.tgz",
+    "sha256": "01e6a516e1b693ecbfff9d0abf04097e426251a120e7e7ba2b56998b7a51e62f",
+    "integrity": "sha512-pBl0q6HaI5/u4CHiwSXADLQJade5s0nZLpHSLBAfLFWX1o7GbmKLnEkTdee6nIugmzfqrE03E2Z5xZW7RTGoEQ==",
+    "files": 587,
+    "entries": 16,
+    "starters": 11
+  },
+  "package": {
+    "name": "@typehelm/cli",
+    "version": "0.60.0",
+    "engines": {
+      "node": ">=22.12"
+    },
+    "dependencies": {
+      "@solana-program/program-metadata": "0.11.0",
+      "@solana/kit": "^8.5.0",
+      "typescript": "6.0.3"
+    },
+    "peerDependencies": {
+      "@noble/hashes": "^2.4.0",
+      "litesvm": "^1.6.1"
+    },
+    "peerDependenciesMeta": {
+      "@noble/hashes": {
+        "optional": true
+      },
+      "litesvm": {
+        "optional": true
+      }
+    },
+    "bin": {
+      "typehelm": "dist/bin.js",
+      "typesol": "dist/bin.js"
+    },
+    "types": "./lib/typesol.d.ts"
+  },
+  "profiles": {
+    "development": {
+      "tag": 0,
+      "members": 5,
+      "threshold": 3
+    },
+    "governance": {
+      "tag": 1,
+      "members": 9,
+      "threshold": 5
+    },
+    "council": {
+      "tag": 2,
+      "members": 3,
+      "threshold": 2
+    }
+  },
+  "retention": {
+    "successMs": 2592000000,
+    "failureMs": 604800000,
+    "maxSettled": 1000
+  },
+  "leaseMs": 30000,
+  "heartbeatMs": 10000,
+  "sha256": {
+    "test/fixtures/adoption/sdk-api.json": "66604a839d85636f6f0c729382fb2b99d6236e1d5a527005e51f1619c8b5b0c0",
+    "test/fixtures/adoption/operation-v1.json": "242dc30968385898323a2666002c7e01410d816357525d2aaf94249515c0f8d2",
+    "test/fixtures/adoption/execution-journals.json": "0afe63117ae5883bd76544d10fdfbab9ea6623cc18e7a61ed8ee301260e5f660",
+    "test/fixtures/adoption/storage-schemas.json": "8288136ecf131d2a0ebfc458f0f508ce5067c9ae31ba1630177c478691c8af84",
+    "test/fixtures/adoption/mmo-workloads.json": "c4b6dd75d05a678db5f0c66ef4232b06b3a0bd4ed82ba4b95cae9fba7701097e",
+    "test/fixtures/production/baseline.json": "cca9fca0c429102c414c284514b6727fe7e09ce06b35bd6f8e6328c77bf770e7",
+    "test/fixtures/production/execution-api.json": "a2fef7cb5faecee34a69251b657e1ad312cae8bb7ff58bfe3fd1f315676d8224",
+    "test/fixtures/production/journal-v1.json": "21236a8f33450da3da0c0fcbb03cec236622d75f8c06cb0808080278a56768d3",
+    "test/fixtures/production/mmo-operations.json": "4a3ec22d5e85ca120f2d72e1c9335931cc4b3c1d782d21a3d5aac8210bb7719e",
+    "test/fixtures/production/mmo-effects.json": "4163ea6e9a531d3764360ca89aab76afd84095f29a6998e422d6eecf14d28c2f",
+    "test/fixtures/production/operations.ts": "5e4cec1f159f7a424d79c1043526c70befa3d51d97af59bbdd00328f320c34f6",
+    "test/fixtures/production/failure-matrix.ts": "6e96ab4dfd63c94488445ca4860dc7201123a2ca3d927527fee31e079ffd07f8"
+  }
+}

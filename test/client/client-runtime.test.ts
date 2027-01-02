@@ -29,6 +29,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { writeClient } from "../../src/tools/clientgen.js";
 import { build } from "../../src/compiler/index.js";
 import { svmConnection } from "../../src/tools/svmrpc.js";
+import { clientTransactionOptions, readTransaction } from "../../src/transactions.js";
 import { fundedSigner } from "../harness.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -105,6 +106,33 @@ describe("generated client: runtime helpers", () => {
     });
     expect(sent).toHaveBeenCalledTimes(1);
     expect((await c.accounts.Tally.fetch(connection.rpc, tally)).count).toBe(7n);
+  });
+
+  it("runs the opt-in v0 pipeline with generated instructions, a sponsored send and a view", async () => {
+    const verified = new LiteSVM().withSigverify(true);
+    verified.addProgramFromFile(programId, soPath);
+    const payer = await fundedSigner(verified);
+    const owner = await fundedSigner(verified);
+    const [tally] = await c.pdas.tally({ owner });
+    const connection = svmConnection(verified);
+    const expectedGenesisHash = verified.latestBlockhash();
+    const rpc = {
+      ...connection.rpc,
+      getGenesisHash: () => ({ send: async () => expectedGenesisHash }),
+      getBlockHeight: () => ({ send: async () => 0n }),
+    } as unknown as typeof connection.rpc;
+    const options = clientTransactionOptions({
+      version: 0,
+      expectedGenesisHash,
+      rpcEvidence: { rpc, genesisHash: expectedGenesisHash, version: 0, operations: { submit: true, confirm: true } },
+    });
+    const instructions = [await c.open({ owner }), await c.add({ owner, tally }, { by: 3n }), await c.addCpi({ owner, tally }, { by: 4n })];
+    const signature = await c.sendInstructions({ rpc }, payer, instructions, options);
+    const tx = await readTransaction(rpc, signature, { expectedGenesisHash });
+    expect(tx?.signerAddresses).toEqual([payer.address, owner.address]);
+    expect(c.eventsOf(tx).map((e: Any) => e.data.count)).toEqual([3n, 7n]);
+    expect(await c.views.total(rpc, payer, { tally }, options)).toBe(7n);
+    expect(connection.transactions).toHaveLength(1);
   });
 
   it("sends, lists, fetches, views and watches accounts", async () => {

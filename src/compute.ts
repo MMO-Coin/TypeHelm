@@ -97,7 +97,7 @@ import {
 } from "./multi-dex.js";
 import type { SwapFeeOptions } from "./swap-protection.js";
 export type { SwapFeeOptions } from "./swap-protection.js";
-export { transferFee, mintTransferFee, withTransferFees, type TransferFee } from "./transfer-fees.js";
+export { transferFee, mintTransferFee, validateVaultExtensions, withTransferFees, type TransferFee } from "./transfer-fees.js";
 export type { AdaptiveQuote } from "./adaptive-fees.js";
 import { hopRoutes, type IntermediateAccount, type HopOptions, type SwapHop } from "./multi-hop.js";
 import type { DiscoveredPool } from "./liquidity-discovery.js";

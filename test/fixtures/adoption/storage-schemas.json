@@ -1,0 +1,58 @@
+{
+  "sqlite": [
+    {
+      "version": 1,
+      "applicationId": 1414022488,
+      "ddl": [
+        "CREATE TABLE executions (id TEXT PRIMARY KEY, payload BLOB NOT NULL) STRICT, WITHOUT ROWID",
+        "CREATE TABLE operations (id TEXT PRIMARY KEY, payload BLOB NOT NULL) STRICT, WITHOUT ROWID"
+      ]
+    },
+    {
+      "version": 2,
+      "applicationId": 1414022488,
+      "ddl": [
+        "CREATE TABLE execution_leases (\n  id TEXT PRIMARY KEY, payload BLOB, worker TEXT, generation INTEGER NOT NULL,\n  acquired INTEGER NOT NULL, expires INTEGER NOT NULL, revision INTEGER NOT NULL, observed INTEGER NOT NULL,\n  CHECK (generation >= 0 AND revision >= generation AND acquired >= 0 AND observed >= acquired AND expires >= acquired)\n) STRICT, WITHOUT ROWID",
+        "CREATE TABLE executions (id TEXT PRIMARY KEY, payload BLOB NOT NULL) STRICT, WITHOUT ROWID"
+      ]
+    },
+    {
+      "version": 3,
+      "applicationId": 1414022488,
+      "ddl": [
+        "CREATE TABLE execution_leases (\n  id TEXT PRIMARY KEY, payload BLOB, worker TEXT, generation INTEGER NOT NULL,\n  acquired INTEGER NOT NULL, expires INTEGER NOT NULL, revision INTEGER NOT NULL, observed INTEGER NOT NULL,\n  CHECK (generation >= 0 AND revision >= generation AND acquired >= 0 AND observed >= acquired AND expires >= acquired)\n) STRICT, WITHOUT ROWID",
+        "CREATE TABLE executions (id TEXT PRIMARY KEY, payload BLOB NOT NULL) STRICT, WITHOUT ROWID",
+        "CREATE TABLE keeper_tasks (\n  id TEXT PRIMARY KEY, market TEXT NOT NULL, descriptor TEXT NOT NULL, token TEXT NOT NULL,\n  phase TEXT NOT NULL CHECK (phase IN ('queued','running','pending','paused')),\n  since INTEGER NOT NULL, due INTEGER NOT NULL, failures INTEGER NOT NULL, generation INTEGER,\n  CHECK (since >= 0 AND due >= 0 AND failures >= 0 AND (phase='running')=(generation IS NOT NULL))\n) STRICT, WITHOUT ROWID"
+      ],
+      "queued": {
+        "id": "op:v1:c79fb651a37bb78c5ca752ee6b9e704628d47722f2013cda2c05d7a5eb13077a",
+        "market": "3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh",
+        "descriptor": "{\"operation\":{\"genesisHash\":\"7gyGAp71YXQRoxmFBaHxofQXAipvgHyBKPyxmdSJxyvz\",\"programAddress\":\"7ktZK7a28phex41kcsct6YBHQt38MMezsoecq1UuiKFh\",\"scope\":\"3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh\",\"subject\":\"3uWi9x2SRpmjztkpkr2WWeBoVq3exjXG2YfDWLvm8KsQ\",\"action\":\"refund\",\"nonce\":\"9007199254740993\",\"beneficiary\":\"CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8\"},\"kind\":\"transaction\",\"priority\":\"normal\",\"readLimit\":64}",
+        "token": "1eec18c5-b4ea-4fe2-b170-23deded539e5",
+        "phase": "queued",
+        "since": 1798781256933,
+        "due": 1798781256933,
+        "failures": 0,
+        "generation": null
+      }
+    }
+  ],
+  "indexedDB": [
+    {
+      "name": "typehelm-execution",
+      "version": 1,
+      "table": "executions",
+      "keyPath": null,
+      "autoIncrement": false,
+      "indexes": []
+    },
+    {
+      "name": "typehelm-business-operations",
+      "version": 1,
+      "table": "operations",
+      "keyPath": null,
+      "autoIncrement": false,
+      "indexes": []
+    }
+  ]
+}

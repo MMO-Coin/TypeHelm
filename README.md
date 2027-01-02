@@ -68,6 +68,21 @@ npx --no-install typehelm --version
 The npm package is `@typehelm/cli`. The alias lets your code import from `"typehelm"` and `"typehelm/testing"`.
 For local program tests, install the optional peer dependency with `npm install -D litesvm@1.6.1`.
 
+For [proof planning and verification](docs/proof-architecture.md), install `npm install @noble/hashes@^2.4.0`
+and import from `@typehelm/cli/proofs`. The [route guide](docs/proof-planning.md) compares direct
+claims, shared checkpoints and resumable sessions on v0 and v1.
+
+Use [`@typehelm/cli/execution`](docs/execution-architecture.md) with the same hash peer to review each claim step,
+persist progress and reconcile interrupted sends. See the [recovery guide](docs/execution-recovery.md) before retrying.
+
+For ordinary transactions, [bind a business operation](docs/execution-migration.md) before the first wallet review.
+Use `@typehelm/cli/execution/node` for SQLite and keepers or `@typehelm/cli/execution/wallet` for browser wallets.
+The [operations guide](docs/execution-operations.md) explains how to inspect pending sends and disputed receipts.
+For an MMO integration, follow the [SDK migration guide](docs/adoption-migration.md), then
+[test the packed candidate](docs/adoption-qualification.md) before switching writers.
+Use the [troubleshooting guide](docs/adoption-troubleshooting.md) if recovery stalls.
+See the [qualification checklist](docs/production-qualification.md) for local checks and limitations.
+
 ## Run a full-stack app
 
 Choose an [application starter](docs/applications.md) to try a token launchpad, staking, an NFT marketplace,
@@ -237,6 +252,10 @@ The runtime, IDL marker, environment variables and release records keep their up
 Docker runs this checkout's native TypeHelm compiler. Both `typehelm build --docker` and
 `typehelm verify --docker` read `"typehelm"` and `"typesol"` imports directly, even in the same program.
 For an older deployment, see [reproducing a TypeSOL build](docs/cli.md#build---docker-and-verify---docker).
+
+## Historical verification
+
+Use the [history SDK and independent observer](docs/historical-verification.md) to check archived transactions against finalized evidence and resume a scan from SQLite. Both are private workspace packages. Run `pnpm history:examples` from a source checkout to try the offline example.
 
 ## Status
 

@@ -569,8 +569,10 @@ export function parseCpiEvents(instructionData: Iterable<ReadonlyUint8Array | st
   }
   return found;
 }
-/** A transaction as getTransaction returns it (json encoding), as far as events need it. */
+/** RPC JSON or a decoded transaction with its complete, ordered account list. */
 export interface FetchedTransaction {
+  accountKeys?: readonly Address[];
+  err?: unknown;
   transaction?: { message: { accountKeys: readonly (string | { pubkey: string })[] } } | null;
   meta: {
     logMessages?: readonly string[] | null;
@@ -580,7 +582,7 @@ export interface FetchedTransaction {
 }
 /** The data of the inner instructions of `tx` that call this program (found by their program's account index). */
 function cpiData(tx: FetchedTransaction): string[] {
-  const keys = [
+  const keys = tx.accountKeys ?? [
     ...(tx.transaction?.message.accountKeys ?? []).map((k) => (typeof k === "string" ? k : k.pubkey)),
     ...(tx.meta?.loadedAddresses?.writable ?? []),
     ...(tx.meta?.loadedAddresses?.readonly ?? []),
@@ -590,11 +592,11 @@ function cpiData(tx: FetchedTransaction): string[] {
   );
 }
 /**
- * Every event of a fetched transaction (getTransaction, json encoding): its log events, then the `emitCpi` events of
- * its inner instructions that call this program (read only when `tx.transaction` gives the account keys).
+ * Read log events first, then emitCpi events from inner instructions that call this program.
+ * CPI attribution needs either JSON message keys or the complete keys from readTransaction.
  */
 export function eventsOf(tx: FetchedTransaction | null): Event[] {
-  if (!tx?.meta) return [];
+  if (!tx?.meta || (tx.accountKeys && tx.err !== null)) return [];
   return [...parseEvents(tx.meta.logMessages ?? []), ...parseCpiEvents(cpiData(tx))];
 }
 /**
@@ -604,9 +606,11 @@ export function eventsOf(tx: FetchedTransaction | null): Event[] {
  */
 export async function* watchEvents(
   rpcSubscriptions: RpcSubscriptions<LogsNotificationsApi>,
-  options: { abortSignal: AbortSignal; commitment?: Commitment; rpc?: Rpc<GetTransactionApi> },
+  options: { abortSignal: AbortSignal; commitment?: Commitment; rpc?: Rpc<GetTransactionApi>; transactions?: TransactionOptions },
 ): AsyncGenerator<{ signature: Signature; event: Event }> {
-  const logs = await rpcSubscriptions.logsNotifications({ mentions: [PROGRAM_ADDRESS] }, options.commitment ? { commitment: options.commitment } : {}).subscribe({ abortSignal: options.abortSignal });
+  const runtime = transactionRuntime(options.transactions ?? {});
+  const commitment = options.commitment ?? options.transactions?.commitment;
+  const logs = await rpcSubscriptions.logsNotifications({ mentions: [PROGRAM_ADDRESS] }, commitment ? { commitment } : {}).subscribe({ abortSignal: options.abortSignal });
   const selfInvoke = new RegExp("^Program " + PROGRAM_ADDRESS + " invoke \\[([2-9]|\\d{2,})\\]$");
   for await (const n of logs) {
     if (n.value.err !== null) continue;
@@ -614,10 +618,11 @@ export async function* watchEvents(
     if (!options.rpc || !n.value.logs.some((l) => selfInvoke.test(l))) continue;
     // The transaction can trail its logs by a moment: a few tries.
     for (let attempt = 0; attempt < 5 && !options.abortSignal.aborted; attempt++) {
-      const tx = await options.rpc
-        .getTransaction(n.value.signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: options.commitment === "finalized" ? "finalized" : "confirmed" })
-        .send();
+      const tx: FetchedTransaction | null = runtime
+        ? await runtime.read(options.rpc, n.value.signature, { commitment: commitment ?? "confirmed", abortSignal: options.abortSignal })
+        : await options.rpc.getTransaction(n.value.signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: commitment === "finalized" ? "finalized" : "confirmed" }).send();
       if (tx) {
+        if (runtime && tx.err !== null) break;
         for (const event of parseCpiEvents(cpiData(tx))) yield { signature: n.value.signature, event };
         break;
       }
@@ -627,13 +632,35 @@ export async function* watchEvents(
 }
 
 // ---- Transactions ----
+type TransactionCall = { commitment?: Commitment; abortSignal?: AbortSignal };
+type SimulationValue = { err: unknown; logs?: readonly string[] | null; unitsConsumed?: bigint; returnData?: { programId: Address; data: readonly [string, "base64"] } | null };
+interface TransactionRuntime {
+  readonly version: 0 | 1;
+  send(rpc: Rpc<GetLatestBlockhashApi>, payer: TransactionSigner, instructions: readonly Instruction[], call: TransactionCall): Promise<Signature>;
+  simulate(rpc: Rpc<GetLatestBlockhashApi>, payer: Address, instructions: readonly Instruction[], call: TransactionCall, mode: "transaction" | "view"): Promise<SimulationValue>;
+  read(rpc: Rpc<GetTransactionApi>, signature: Signature, call: TransactionCall): Promise<FetchedTransaction | null>;
+}
+/** Pass clientTransactionOptions from @typehelm/cli/transactions to use the version-aware pipeline. */
+export type TransactionOptions = TransactionCall & ({ version?: 0; runtime?: never } | { version: 0 | 1; runtime: TransactionRuntime });
+function transactionRuntime(options: TransactionOptions) {
+  const { version = 0, runtime } = options;
+  if ((version !== 0 && version !== 1) || (runtime ? runtime.version !== version : version !== 0))
+    throw new Error("Supply matching clientTransactionOptions for the requested transaction version");
+  return runtime;
+}
+type SendConnection = { rpc: Rpc<GetEpochInfoApi & GetLatestBlockhashApi & GetSignatureStatusesApi & SendTransactionApi>; rpcSubscriptions: RpcSubscriptions<SignatureNotificationsApi & SlotNotificationsApi> };
 /** Send instructions in one transaction paid by `feePayer` (signers in the accounts sign too) and wait for confirmation. */
+export function sendInstructions(connection: { rpc: Rpc<GetLatestBlockhashApi> }, feePayer: TransactionSigner, instructions: readonly Instruction[], options: TransactionOptions & { runtime: TransactionRuntime }): Promise<Signature>;
+export function sendInstructions(connection: SendConnection, feePayer: TransactionSigner, instructions: readonly Instruction[], options?: TransactionOptions): Promise<Signature>;
 export async function sendInstructions(
-  connection: { rpc: Rpc<GetEpochInfoApi & GetLatestBlockhashApi & GetSignatureStatusesApi & SendTransactionApi>; rpcSubscriptions: RpcSubscriptions<SignatureNotificationsApi & SlotNotificationsApi> },
+  connection: SendConnection | { rpc: Rpc<GetLatestBlockhashApi> },
   feePayer: TransactionSigner,
   instructions: readonly Instruction[],
-  options: { commitment?: Commitment; abortSignal?: AbortSignal } = {},
+  options: TransactionOptions = {},
 ): Promise<Signature> {
+  const runtime = transactionRuntime(options);
+  if (runtime) return runtime.send(connection.rpc, feePayer, instructions, options);
+  if (!("rpcSubscriptions" in connection)) throw new Error("The default v0 sender requires RPC subscriptions");
   const { value: latestBlockhash } = await connection.rpc.getLatestBlockhash().send();
   const message = pipe(
     createTransactionMessage({ version: 0 }),
@@ -651,7 +678,25 @@ export async function simulate(
   rpc: Rpc<SimulateTransactionApi & GetLatestBlockhashApi>,
   feePayer: Address | TransactionSigner,
   instructions: readonly Instruction[],
+  options: TransactionOptions = {},
 ): Promise<{ err: unknown; logs: readonly string[]; unitsConsumed: bigint | null; returnData: ReadonlyUint8Array | null }> {
+  return simulateProgram(rpc, feePayer, instructions, options, "transaction");
+}
+async function simulateProgram(
+  rpc: Rpc<SimulateTransactionApi & GetLatestBlockhashApi>, feePayer: Address | TransactionSigner,
+  instructions: readonly Instruction[], options: TransactionOptions, mode: "transaction" | "view",
+) {
+  const runtime = transactionRuntime(options);
+  const value = runtime ? await runtime.simulate(rpc, key(feePayer), instructions, options, mode) : await simulateV0(rpc, feePayer, instructions);
+  const ret = value.returnData;
+  return {
+    err: value.err,
+    logs: value.logs ?? [],
+    unitsConsumed: value.unitsConsumed ?? null,
+    returnData: ret && ret.programId === PROGRAM_ADDRESS ? getBase64Encoder().encode(ret.data[0]) : null,
+  };
+}
+async function simulateV0(rpc: Rpc<SimulateTransactionApi & GetLatestBlockhashApi>, feePayer: Address | TransactionSigner, instructions: readonly Instruction[]) {
   const { value: latestBlockhash } = await rpc.getLatestBlockhash().send();
   const message = pipe(
     createTransactionMessage({ version: 0 }),
@@ -661,13 +706,7 @@ export async function simulate(
   );
   const wire = getBase64EncodedWireTransaction(compileTransaction(message));
   const { value } = await rpc.simulateTransaction(wire, { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true }).send();
-  const ret = value.returnData;
-  return {
-    err: value.err,
-    logs: value.logs ?? [],
-    unitsConsumed: value.unitsConsumed ?? null,
-    returnData: ret && ret.programId === PROGRAM_ADDRESS ? getBase64Encoder().encode(ret.data[0]) : null,
-  };
+  return value;
 }
 
 /** The ledgerbook program: instructions, accounts, PDAs, errors, events, return values and transactions. */
@@ -692,8 +731,8 @@ export const ledgerbook = {
   },
   views: {
     /** total's return value, by simulation (nothing is sent). */
-    async total(rpc: Rpc<SimulateTransactionApi & GetLatestBlockhashApi>, feePayer: Address | TransactionSigner, input: TotalAccounts, args: TotalArgs): Promise<bigint> {
-      const res = await simulate(rpc, feePayer, [await buildTotal(input, args)]);
+    async total(rpc: Rpc<SimulateTransactionApi & GetLatestBlockhashApi>, feePayer: Address | TransactionSigner, input: TotalAccounts, args: TotalArgs, options: TransactionOptions = {}): Promise<bigint> {
+      const res = await simulateProgram(rpc, feePayer, [await buildTotal(input, args)], options, "view");
       if (res.err !== null) throw new Error("total failed in simulation: " + JSON.stringify(res.err, (_, v) => (typeof v === "bigint" ? v.toString() : v)) + "\n" + res.logs.join("\n"));
       if (res.returnData === null) throw new Error("total returned nothing");
       return getU64Codec().decode(res.returnData);

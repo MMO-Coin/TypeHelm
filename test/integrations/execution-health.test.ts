@@ -1,0 +1,22 @@
+import { expect, it } from "vitest";
+import { createMemoryJournal, inspectExecutionHealth } from "../../src/execution.js";
+import { append, example, submitting } from "../execution-journal.js";
+it.each([0, 1] as const)("reports an interrupted v%i execution without mutating it", async (version) => {
+  const journal = createMemoryJournal();
+  expect((await inspectExecutionHealth(journal)).health).toBe("clear");
+  const { intent, attempt, executionId } = await example("health", version);
+  const handle = await journal.begin(intent, attempt);
+  await submitting(handle);
+  expect(await inspectExecutionHealth(journal)).toMatchObject({ health: "pending", metrics: { pending: 1, feeLamports: "0" } });
+  await append(handle, { status: "unknown" });
+  const before = await journal.list();
+  const report = await inspectExecutionHealth(journal);
+  expect(report).toMatchObject({ health: "attention", metrics: { unknown: 1 } });
+  expect(JSON.stringify(report)).not.toContain(executionId);
+  expect(JSON.stringify(report)).not.toContain(handle.entry.state.signature!);
+  expect(await journal.list()).toEqual(before);
+  await append(handle, { status: "disputed" });
+  expect((await inspectExecutionHealth(journal)).health).toBe("disputed");
+  journal.close();
+  expect((await inspectExecutionHealth(journal)).health).toBe("unavailable");
+});

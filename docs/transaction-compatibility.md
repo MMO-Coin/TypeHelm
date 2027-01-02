@@ -1,9 +1,36 @@
 # Transaction compatibility inventory
 
-This inventory tracks the v0 client and wallet interfaces. Use it with the
-[transaction architecture and test instructions](transaction-architecture.md) when reviewing changes to Kit,
-wallets, RPCs or generated clients. The baseline covers v0. TypeHelm exposes no v1 or v2 switch, ML-DSA-44
-signer, or migration API. A dependency's capabilities alone do not establish end-to-end support.
+Generated clients default to v0. The [transaction runtime](transaction-planning.md) adds planned v0
+and [opt-in v1](transaction-v1.md). The reader also accepts legacy transactions. The compiler and
+IDL keep the same signer roles. There is no v2 builder, ML-DSA-44 signer or migration API.
+
+## Qualification results
+
+| Environment | What passed | Scope |
+| --- | --- | --- |
+| Offline, Kit 8.5.0 | Three frozen v0 transactions and [seven v1 vectors](proof-formats.md#transaction-compatibility), exact sizing, resource and fee policy, legacy/v0/v1 history, wallet and RPC rejection | Deterministic vectors and test doubles |
+| LiteSVM 1.6.1 | Signed F1 claim at 1,294 bytes on v1 and 1,086 bytes on v0 with fewer accounts. Invalid proofs, replay and atomic rollback checked. | Native program execution with a preloaded claim record |
+| Local Agave 3.1.10 | Legacy history and sponsored v0 (412 bytes) | Explicit v0-only run. The v1 feature was inactive. |
+| Local Agave 4.5.2 | Legacy history, sponsored v0 (412 bytes) and v1 (1,342 bytes), fee quotes matched receipts, signature checks, confirmation, log and CPI events, views, owner rejection and blockhash expiry | Fresh loopback ledger, generated clients, disposable Kit signers |
+| Public clusters and external wallets | Untested | Qualify each provider, wallet and signing method independently |
+
+The [proof SDK](proof-architecture.md) also passed direct F1 and F2, sponsored F2,
+shared checkpoint claims, complete uploads and incremental verification on Agave
+3.1.10 (v0) and 4.5.2 (v0 and v1). Each confirmed transaction was read back through
+the public API. The tests distinguish successful claims from staging writes and
+check the [historical evidence requirements](proof-formats.md#historical-claim-decoding).
+The isolated V2 experiment contributes no runtime dependencies or production versions.
+
+The [standard F1 proof](proof-formats.md#f1-payload)
+contains 872 bytes with 23 siblings and 32 bytes of metadata. With eight instruction accounts and one
+signer, the same claim measures 1,284 bytes on v0 and 1,294 on v1. v0 exceeds its ceiling by 52 bytes.
+Removing six read-only sizing references lets the two-account v0 case execute. The local validator
+case uses a different batch. It combines a signed claim, two tally updates, a separate payer and
+a 500-lamport priority fee. The claim succeeds in one transaction without a temporary proof account.
+The fixture uses a synthetic tree and a trusted root set at genesis. Production accounts, proof data
+and fees need their own measurements.
+
+Follow the [qualification commands](transaction-architecture.md#running-the-checks) to repeat these checks.
 
 ## Programs and IDLs
 
@@ -19,12 +46,12 @@ signer, or migration API. A dependency's capabilities alone do not establish end
 | Source | Current contract | What to check during review |
 | --- | --- | --- |
 | [Client generator](https://github.com/MMO-Coin/TypeHelm/blob/main/src/tools/clientgen.ts), [client API](client.md) | Builders return Kit instructions. A required signer input can be a `TransactionSigner` or an `Address`. The resolver can supply a default signer. | Preserve account order, roles, optional placeholders, PDA derivation, remaining accounts and discriminators. An address does not supply a signature. |
-| [Generated send and simulation](https://github.com/MMO-Coin/TypeHelm/blob/main/src/tools/clientgen.ts) | `sendInstructions` and `simulate` each construct v0 independently. Views call simulation. Kit owns wire encoding, signature slots and signing. | Check both paths. An unsigned simulation cannot verify wallet support, signature validity or fee affordability. Existing clients contain their own copy of the generated helpers. |
-| [Generated event readers](https://github.com/MMO-Coin/TypeHelm/blob/main/src/tools/clientgen.ts) | `watchEvents` uses the notification signature and a JSON [getTransaction](https://solana.com/developers/docs/rpc/http/gettransaction) request capped at version 0. `cpiData` resolves static keys, then loaded writable and read-only keys. | The RPC read cap is independent of message construction. Parsing loaded addresses from a response does not mean the sender builds [lookup table transactions](https://solana.com/developers/docs/core/transactions/versioned-transactions). |
+| [Generated send and simulation](https://github.com/MMO-Coin/TypeHelm/blob/main/src/tools/clientgen.ts) | Default calls use Kit v0. With `clientTransactionOptions`, sends, simulations and views use the selected runtime. | Rebuild old clients to opt in. An unsigned simulation cannot verify wallet support, signature validity or fee affordability. |
+| [Generated event readers](https://github.com/MMO-Coin/TypeHelm/blob/main/src/tools/clientgen.ts) | `watchEvents` defaults to JSON history capped at v0. With transaction options it fetches signed base64 history up to the chosen version. | Check log and CPI attribution with static keys followed by loaded writable and read-only keys. |
 | [IDL publishing](https://github.com/MMO-Coin/TypeHelm/blob/main/src/tools/idlpublish.ts) | `publishIdl` uses a separate Kit v0 planner and executor. Each write gets a blockhash, signatures and a wire payload. `rpcChain` submits base64 and polls status by signature. | Canonical publication requires the upgrade authority. Non-canonical metadata is scoped to the author. Check direct writes and multi-transaction buffer updates separately. Success returns the metadata address. |
 | [Keys](https://github.com/MMO-Coin/TypeHelm/blob/main/src/keys.ts), [CLI](https://github.com/MMO-Coin/TypeHelm/blob/main/src/cli.ts) | `readKeypair` expects a 64-byte Solana CLI keypair file. `loadOrCreateKeypair` generates Ed25519 keys. IDL publication imports the configured bytes with Kit. | The 64 bytes here store local key material. The separate 64-byte v0 signature is part of the wire transaction. Never copy private key files into fixtures. |
 | [Deployment](https://github.com/MMO-Coin/TypeHelm/blob/main/src/workspace.ts), [CLI checks](https://github.com/MMO-Coin/TypeHelm/blob/main/src/tools/doctor.ts) | `deployArgs` delegates deployment to the Solana CLI. The CLI can resolve signer URIs that TypeHelm passes through. | Deployment has its own wallet and transport requirements. The generated client tests cannot certify the external CLI's transaction version. |
-| [Local validator smoke tests](https://github.com/MMO-Coin/TypeHelm/blob/main/scripts/smoke.ts) | `sendRaw` builds v0 and derives the signature. Both JSON and base64 transaction reads specify version 0 as the maximum. | Preserve confirmation, event attribution and fee inspection. These tests require a validator and are separate from the local LiteSVM checks. |
+| [Existing smoke tests](https://github.com/MMO-Coin/TypeHelm/blob/main/scripts/smoke.ts) and [transaction qualification](https://github.com/MMO-Coin/TypeHelm/blob/main/scripts/smoke-transactions.ts) | The original smoke path stays on v0. Transaction qualification starts its own validator and requires v1 by default. | A v0-only run leaves v1 unqualified. |
 
 There is no general authority rotation workflow in the generated client. Programs define which authority can
 change state. A migration would need program-specific authorization, proof of the replacement authority,
@@ -36,6 +63,7 @@ not transfer an existing program's authority.
 | Path | What the baseline checks | Limit |
 | --- | --- | --- |
 | [Wire suite](https://github.com/MMO-Coin/TypeHelm/blob/main/test/client/transaction-v0-baseline.test.ts), [vectors](https://github.com/MMO-Coin/TypeHelm/blob/main/test/fixtures/transactions/v0.json) | Three deterministic v0 messages, exact unsigned wire sizes, signer roles, PDA, compute budget instruction, batch order and simulation options. | Mock RPC. No execution, confirmation or fee quote. |
+| [v1 wire suite](https://github.com/MMO-Coin/TypeHelm/blob/main/test/client/transaction-v1-baseline.test.ts), [vectors](https://github.com/MMO-Coin/TypeHelm/blob/main/test/fixtures/transactions/v1.json) | Counter simulations, priority fee omission versus explicit zero, sponsored batch, F1 signer layouts and the 4,096-byte boundary. | Unsigned bytes. The F1 addresses serve only to measure wire size. |
 | [Client runtime](https://github.com/MMO-Coin/TypeHelm/blob/main/test/client/client-runtime.test.ts), [LiteSVM RPC](https://github.com/MMO-Coin/TypeHelm/blob/main/src/tools/svmrpc.ts) | Verified sponsored send, missing signer rejection, payer signature, views, errors, log and CPI events, and the RPC version cap. | The adapter indexes successes by signature, records failed logs, reports synthetic slots and returns only the primary signature and static account keys in its JSON view. It cannot validate a real RPC's version handling. |
 | [Client tests](https://github.com/MMO-Coin/TypeHelm/blob/main/test/client/client.test.ts), [harness](https://github.com/MMO-Coin/TypeHelm/blob/main/test/harness.ts) | The harness sends single and batched v0 instructions. Client generation is compared with the [counter](https://github.com/MMO-Coin/TypeHelm/blob/main/test/golden/counter.client.ts) and [ledgerbook](https://github.com/MMO-Coin/TypeHelm/blob/main/test/golden/ledgerbook.client.ts) snapshots. | Snapshots protect emitted source. The wire suite checks serialized output separately. |
 | [Testing API](https://github.com/MMO-Coin/TypeHelm/blob/main/src/testing.ts), [tests](https://github.com/MMO-Coin/TypeHelm/blob/main/test/cli/testing.test.ts) | `programHarness` builds v0. Tests cover optional accounts supplied and omitted, return values and events after an Ed25519 precompile. | The precompile fixture uses Ed25519-specific offsets. They belong to its instruction data. |
@@ -45,8 +73,7 @@ not transfer an existing program's authority.
 
 ## Dependency and release checks
 
-The [manifest](https://github.com/MMO-Coin/TypeHelm/blob/main/package.json) and [lockfile](https://github.com/MMO-Coin/TypeHelm/blob/main/pnpm-lock.yaml) define the baseline. No upgrade is required
-for these v0 checks.
+The [manifest](https://github.com/MMO-Coin/TypeHelm/blob/main/package.json) and [lockfile](https://github.com/MMO-Coin/TypeHelm/blob/main/pnpm-lock.yaml) define the baseline. Test the packed archive in a fresh consumer before release. The consumer compiles against the public declarations and runs both size estimates.
 
 | Dependency | Baseline | Evidence needed before broadening support |
 | --- | --- | --- |

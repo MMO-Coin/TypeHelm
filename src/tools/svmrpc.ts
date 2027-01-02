@@ -20,6 +20,7 @@ import {
   type RpcSubscriptions,
   type SolanaRpcApi,
   type SolanaRpcSubscriptionsApi,
+  type TransactionVersion,
   getAddressDecoder,
   getBase58Decoder,
   getBase58Encoder,
@@ -105,8 +106,15 @@ export function svmConnection(svm: LiteSVM, options: { includeTokenBalances?: bo
   const known = new Set<Address>();
   // Every transaction sent (failed ones too) for log subscriptions, the account keys of each, and live subscribers.
   const sent: Sent[] = [];
-  const accountKeys = new Map<string, readonly Address[]>();
-  const loadedKeys = new Map<string, { writable: Address[]; readonly: Address[] }>();
+  const history = new Map<
+    string,
+    {
+      wire: string;
+      version: TransactionVersion;
+      staticKeys: readonly Address[];
+      loaded: { writable: Address[]; readonly: Address[] };
+    }
+  >();
   const logListeners = new Set<(n: Sent) => void>();
   const accountListeners = new Map<Address, Set<() => void>>();
   const record = (n: Sent) => {
@@ -134,7 +142,13 @@ export function svmConnection(svm: LiteSVM, options: { includeTokenBalances?: bo
         load(lookup.writableIndexes, writable);
         load(lookup.readonlyIndexes, readonly);
       }
-    return { tx, staticKeys: message.staticAccounts, keys: [...message.staticAccounts, ...writable, ...readonly], loaded: { writable, readonly } };
+    return {
+      tx,
+      version: message.version,
+      staticKeys: message.staticAccounts,
+      keys: [...message.staticAccounts, ...writable, ...readonly],
+      loaded: { writable, readonly },
+    };
   };
   const encoded = (a: Address) => {
     const acct = svm.getAccount(a);
@@ -164,7 +178,7 @@ export function svmConnection(svm: LiteSVM, options: { includeTokenBalances?: bo
     getBalance: (a: Address) => reply({ context: { slot: 0n }, value: svm.getBalance(a) ?? 0n }),
     sendTransaction: (wire: string) => ({
       send: async () => {
-        const { tx, keys, staticKeys, loaded } = decode(wire);
+        const { tx, keys, version, staticKeys, loaded } = decode(wire);
         const res = svm.sendTransaction(tx as never);
         svm.expireBlockhash();
         if (res instanceof FailedTransactionMetadata) {
@@ -175,8 +189,7 @@ export function svmConnection(svm: LiteSVM, options: { includeTokenBalances?: bo
         for (const k of keys) known.add(k);
         const signature = getBase58Decoder().decode(res.signature());
         transactions.push({ signature, meta: res });
-        accountKeys.set(signature, staticKeys);
-        if (loaded.writable.length || loaded.readonly.length) loadedKeys.set(signature, loaded);
+        history.set(signature, { wire, version, staticKeys, loaded });
         record({ signature, logs: res.logs(), err: null, keys });
         return signature;
       },
@@ -261,19 +274,22 @@ export function svmConnection(svm: LiteSVM, options: { includeTokenBalances?: bo
             });
           }),
       ),
-    // The json shape: account keys, log messages, and inner instructions with their program and base58 data (what
-    // `eventsOf` reads).
-    getTransaction: (signature: string) => {
+    // Keep the original wire for base64 reads and the JSON shape used by eventsOf.
+    getTransaction: (signature: string, config?: { encoding?: string }) => {
       const t = transactions.find((x) => x.signature === signature);
+      const entry = history.get(signature);
+      const binary = config?.encoding === "base64";
       return reply(
-        t
+        t && entry
           ? {
               slot: 0n,
               blockTime: null,
-              transaction: { signatures: [signature], message: { accountKeys: accountKeys.get(signature) ?? [] } },
+              ...(binary
+                ? { version: entry.version, transaction: [entry.wire, "base64"] }
+                : { transaction: { signatures: [signature], message: { accountKeys: entry.staticKeys } } }),
               meta: {
                 err: null,
-                ...(loadedKeys.has(signature) ? { loadedAddresses: loadedKeys.get(signature) } : {}),
+                ...(binary || entry.loaded.writable.length || entry.loaded.readonly.length ? { loadedAddresses: entry.loaded } : {}),
                 logMessages: t.meta.logs(),
                 computeUnitsConsumed: t.meta.computeUnitsConsumed(),
                 innerInstructions: t.meta.innerInstructions().map((group, index) => ({

@@ -1,0 +1,19 @@
+{
+  "legacyLeaf": "27468414a01b646a94ed1141b22ed6ab7a8a89afd2c1defd551fac499c903ebf",
+  "vectors": [
+    {
+      "payloadHex": "",
+      "metadata": "ff01000000000000010203040506070820304050607080901032547698badcfe",
+      "metadataHash": "5dbaf3ea7fc404914a15676688b27348af456448f3f32b33f80ee321bee278c7",
+      "leaf": "b3661ecda53af1ab596ef47bdbda321c94c2cab762f676fe64da87a3dac1f209",
+      "root": "cea18cfb0e71f9d6310fcf28dbb5cf6914bd85c24c7a9088ef222cd379006cee"
+    },
+    {
+      "payloadHex": "00ff80fe4100",
+      "metadata": "ff01000006000000010203040506070820304050607080901032547698badcfe00ff80fe4100",
+      "metadataHash": "dd36aa8661287a690d74a209bcd2123e31b472fe104170a48c02493209380151",
+      "leaf": "a298f18bb430d87cf75f42cf8b14a6a26b58d6a909693b004b8a2f4a124f7ab0",
+      "root": "01c7eb9dc07cd7e1aff13f906eef26383a3f1b8e80fd41e820cccc0507532a87"
+    }
+  ]
+}

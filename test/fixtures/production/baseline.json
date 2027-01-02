@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "source": "P2.14",
+  "archiveSha256": "33b9bf6844ac55c742b187a978925d1c1d6badd16fc00c7a95331a574168efde",
+  "name": "@typehelm/cli",
+  "version": "0.60.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "entrypoints": {
+    ".": {
+      "types": "./lib/typesol.d.ts",
+      "default": "./dist/stub.js"
+    },
+    "./compiler": {
+      "types": "./dist/compiler/index.d.ts",
+      "default": "./dist/compiler/index.js"
+    },
+    "./workspace": {
+      "types": "./dist/workspace.d.ts",
+      "default": "./dist/workspace.js"
+    },
+    "./cpi": {
+      "types": "./dist/tools/cpigen.d.ts",
+      "default": "./dist/tools/cpigen.js"
+    },
+    "./client": {
+      "types": "./dist/tools/clientgen.d.ts",
+      "default": "./dist/tools/clientgen.js"
+    },
+    "./compute": {
+      "types": "./dist/compute.d.ts",
+      "default": "./dist/compute.js"
+    },
+    "./transactions": {
+      "types": "./dist/transactions.d.ts",
+      "default": "./dist/transactions.js"
+    },
+    "./proofs": {
+      "types": "./dist/proofs.d.ts",
+      "default": "./dist/proofs.js"
+    },
+    "./execution": {
+      "types": "./dist/execution.d.ts",
+      "default": "./dist/execution.js"
+    },
+    "./profile": {
+      "types": "./dist/tools/profile.d.ts",
+      "default": "./dist/tools/profile.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./ts-plugin": "./ts-plugin/index.js",
+    "./idl": {
+      "types": "./dist/tools/idlpublish.d.ts",
+      "default": "./dist/tools/idlpublish.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@solana-program/program-metadata": "0.11.0",
+    "@solana/kit": "^8.5.0",
+    "typescript": "6.0.3"
+  },
+  "peerDependencies": {
+    "@noble/hashes": "^2.4.0",
+    "litesvm": "^1.6.1"
+  },
+  "peerDependenciesMeta": {
+    "@noble/hashes": {
+      "optional": true
+    },
+    "litesvm": {
+      "optional": true
+    }
+  },
+  "sha256": {
+    "test/fixtures/execution/baseline.json": "8abbc5cd2caa122cbbc66b594650acffc80f005be499eed378104c5abe3cab97",
+    "test/fixtures/execution/mmo-layouts.json": "e76066c11e1fc155802b4ff7540ae03103b5132f1e6594898224a592fecf1073",
+    "test/fixtures/production/journal-v1.json": "21236a8f33450da3da0c0fcbb03cec236622d75f8c06cb0808080278a56768d3",
+    "test/fixtures/production/execution-api.json": "a2fef7cb5faecee34a69251b657e1ad312cae8bb7ff58bfe3fd1f315676d8224"
+  }
+}

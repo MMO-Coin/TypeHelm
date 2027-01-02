@@ -74,6 +74,27 @@ describe("release check", () => {
     checkPackage(manifest({}), pkg.version, false);
     expect(() => checkPackage(manifest({ private: true }), pkg.version, false)).toThrow(/private package/);
     expect(() => checkPackage(manifest({ bin: { typehelm: "dist/bin.js" } }), pkg.version, true)).toThrow(/Both CLI/);
+    for (const name of ["transactions", "proofs", "execution", "execution/node", "execution/wallet"]) {
+      for (const entry of [undefined, { types: `./dist/${name}.d.ts` }, { default: `./dist/${name}.js` }, pkg.exports["./client"]]) {
+        const exports = { ...pkg.exports, ["./" + name]: entry };
+        expect(() => checkPackage(manifest({ exports }), pkg.version, true)).toThrow(name + " export");
+      }
+    }
+    expect(() => checkPackage(manifest({ peerDependencies: {} }), pkg.version, true)).toThrow(/@noble\/hashes/);
+    for (const key of [
+      "./execution/*",
+      "./execution/node/internal",
+      "./execution/wallet/session",
+      "./execution/sqlite",
+      "./alias",
+      "./authorization",
+      "./experiments",
+    ]) {
+      expect(() => checkPackage(manifest({ exports: { ...pkg.exports, [key]: pkg.exports["./execution"] } }), pkg.version, true)).toThrow(/internal SDK/);
+    }
+    for (const dependency of [{ "@solana/kit": "8.7.0-experimental-test" }, { "@noble/post-quantum": "0.8.0" }]) {
+      expect(() => checkPackage(manifest({ dependencies: { ...pkg.dependencies, ...dependency } }), pkg.version, true)).toThrow(/Experimental transaction/);
+    }
     expect(() => checkPackage(text, pkg.version, true, [])).toThrow(/Missing package file/);
     const mixed = spawnSync(process.execPath, [SCRIPT, "0.51.0", "--verify", "--lock"], { encoding: "utf8" });
     expect(mixed.status).toBe(1);

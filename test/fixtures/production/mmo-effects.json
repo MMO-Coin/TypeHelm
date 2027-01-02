@@ -1,0 +1,24 @@
+[
+  { "action": "preview-rebate", "lamports": "0", "tokens": "0", "refund": "0", "sponsorReturn": "0", "outstanding": "50000", "fee": "0", "error": 6001 },
+  {
+    "action": "refund-native",
+    "lamports": "9007199254740995",
+    "tokens": "0",
+    "refund": "9007199254740995",
+    "sponsorReturn": "0",
+    "outstanding": "50000",
+    "fee": "5000",
+    "error": null
+  },
+  {
+    "action": "refund-token",
+    "lamports": "0",
+    "tokens": "6000000000",
+    "refund": "6000000000",
+    "sponsorReturn": "0",
+    "outstanding": "50000",
+    "fee": "5000",
+    "error": null
+  },
+  { "action": "rebate", "lamports": "0", "tokens": "0", "refund": "0", "sponsorReturn": "50000", "outstanding": "0", "fee": "5000", "error": null }
+]
